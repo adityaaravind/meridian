@@ -1,11 +1,10 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,9 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +64,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -84,9 +80,15 @@ import com.noop.analytics.BreathProtocolCategory
 import com.noop.analytics.BreathProtocolMode
 import com.noop.analytics.BreathProtocolPlayer
 import com.noop.analytics.BreathStage
-import com.noop.analytics.Hrv
+import com.noop.analytics.HrvAnalyzer
 import com.noop.analytics.ResonanceEngine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.viewModelScope
+import com.noop.mind.Practice
+import com.noop.mind.PracticeStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,10 +102,12 @@ private sealed class PaceSelection {
 }
 
 private enum class SessionLength(val targetSeconds: Int?) {
-    Open(null),
+    One(60),
+    Three(3 * 60),
     Five(5 * 60),
     Ten(10 * 60),
-    Fifteen(15 * 60);
+    Fifteen(15 * 60),
+    Open(null);
 
     companion object {
         fun fromRecommended(recommendedMs: Int): SessionLength = when {
@@ -114,12 +118,8 @@ private enum class SessionLength(val targetSeconds: Int?) {
     }
 }
 
-private fun sessionLengthLabel(length: SessionLength): String = when (length) {
-    SessionLength.Open -> uiString(R.string.l10n_breathe_screen_session_open_e5f6a7b8)
-    SessionLength.Five -> uiString(R.string.l10n_breathe_screen_session_5_min_c9d0e1f2)
-    SessionLength.Ten -> uiString(R.string.l10n_breathe_screen_session_10_min_a3b4c5d6)
-    SessionLength.Fifteen -> uiString(R.string.l10n_breathe_screen_session_15_min_e7f8a9b0)
-}
+private fun sessionLengthLabel(length: SessionLength): String =
+    length.targetSeconds?.let { (it / 60).toString() } ?: uiString(R.string.l10n_breathe_screen_session_open_e5f6a7b8)
 
 private enum class UiPhase { Inhale, Hold, Exhale, TextOnly }
 
@@ -190,13 +190,6 @@ private fun paceCaption(pace: PaceSelection, lockedBpm: Double?): String = when 
 
 private const val REDUCED_STEADY_ORB = 0.5f
 
-// MARK: - Liquid hero tokens (the liquid Breathe restyle)
-//
-// The frosted hero panel the breathe vessel floats on, matching the liquid Today heroCard. `heroFill` is a
-// translucent near-black (mock rgba(13,14,20,.80)) so it floats over the day-of-sky and the vessel + white
-// count-up read crisp on it; radius 26 + a white@0.11 hairline give the frosted-glass edge. Declared here
-// (not shared from Today) because the Today copies are file-private — same values, kept in lockstep.
-private val LIQUID_HERO_RADIUS = 26.dp
 
 /** The three biofeedback layers as a mode switch (mirrors BreathingView.Mode). */
 private enum class BreatheMode {
@@ -227,8 +220,9 @@ fun BreatheScreen(viewModel: AppViewModel) {
     // The user's locked resonance pace (br/min), or null — read fresh; the sweep writes it.
     var lockedBpm by remember { mutableStateOf(BiofeedbackPrefs.lockedPace(context)) }
 
-    var pace by remember { mutableStateOf<PaceSelection>(PaceSelection.Catalog("coherence_5_5")) }
-    var sessionLength by remember { mutableStateOf(SessionLength.Ten) }
+    var pace by remember { mutableStateOf<PaceSelection>(PaceSelection.Catalog(BreathGoal.suggested(context))) }
+    var goal by remember { mutableStateOf((pace as PaceSelection.Catalog).id.let(BreathGoal::of)) }
+    var sessionLength by remember { mutableStateOf(SessionLength.fromRecommended(selectedProtocol(pace)?.recommendedDurationMs ?: 0)) }
     var showEdu by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
 
@@ -290,6 +284,9 @@ fun BreatheScreen(viewModel: AppViewModel) {
             peak = sessionRmssdPeak,
             seconds = sessionSeconds,
         )
+        val seconds = sessionSeconds
+        // Outlives this page: leaving it is one of the ways a session ends.
+        viewModel.viewModelScope.launch { runCatching { PracticeStore.log(viewModel.repo, Practice.Breathe, seconds) } }
         endedOutcome = core
         if (core != null && core != "—") {
             lastStoredOutcome = core
@@ -311,7 +308,8 @@ fun BreatheScreen(viewModel: AppViewModel) {
         currentStageDurationMs = stage.durationMs
         phaseDeadlineMs = fromMs + stage.durationMs
         when (phase) {
-            UiPhase.Inhale -> orbTarget = 1f
+            // Two breaths in after each other: the first leaves room for the second.
+            UiPhase.Inhale -> orbTarget = if (stages[(stageIndex + 1) % stages.size].type == BreathPhase.INHALE) 0.75f else 1f
             UiPhase.Exhale -> orbTarget = 0f
             UiPhase.Hold, UiPhase.TextOnly -> Unit
         }
@@ -329,7 +327,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
     }
 
     fun advanceStage(nowMs: Long) {
-        if (guided) return
+        if (isGuided(pace)) return
         val stages = currentStages(pace, lockedBpm)
         if (stages.isEmpty()) return
         val completed = stages[stageIndex % stages.size]
@@ -339,6 +337,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
     }
 
     fun startSession() {
+        (pace as? PaceSelection.Catalog)?.let { BreathGoal.remember(context, it.id) }
         running = true
         sessionSeconds = 0
         breathCount = 0
@@ -349,9 +348,10 @@ fun BreatheScreen(viewModel: AppViewModel) {
         sessionRmssdSum = 0.0
         sessionRmssdCount = 0
         sessionRmssdPeak = 0.0
-        if (guided) {
+        // Read fresh: a session can start in the same moment its technique was picked.
+        if (isGuided(pace)) {
             phase = UiPhase.TextOnly
-            phaseLabel = proto?.let { localizedBreathTitle(it.id) }
+            phaseLabel = selectedProtocol(pace)?.let { localizedBreathTitle(it.id) }
             phaseDeadlineMs = Long.MAX_VALUE
             orbTarget = REDUCED_STEADY_ORB
         } else {
@@ -386,7 +386,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
             .collect { rr ->
                 val merged = (rrBuffer.value + rr).takeLast(rrWindow)
                 rrBuffer.value = merged
-                val r = if (merged.size >= 2) Hrv.rmssd(merged) else null
+                val r = HrvAnalyzer.liveRmssd(merged)
                 rmssd = r
                 // Outcome capture: while running, lock the baseline (first value
                 // inside ~60s when none was available at start) and stream the
@@ -425,14 +425,11 @@ fun BreatheScreen(viewModel: AppViewModel) {
         }
     }
 
-    // When pace changes: stop any live session and reset session length from catalog recommendation.
-    LaunchedEffect(pace) {
+    /** Picks a technique: ends a running session and takes the length that technique suggests. */
+    fun choose(next: PaceSelection) {
         if (running) stopSession()
-        if (pace is PaceSelection.Catalog) {
-            selectedProtocol(pace)?.let { p ->
-                sessionLength = SessionLength.fromRecommended(p.recommendedDurationMs)
-            }
-        }
+        pace = next
+        selectedProtocol(next)?.let { sessionLength = SessionLength.fromRecommended(it.recommendedDurationMs) }
     }
 
     DisposableEffect(Unit) {
@@ -497,7 +494,8 @@ fun BreatheScreen(viewModel: AppViewModel) {
                 mode = BreatheMode.Breathe
                 val useLocked = BiofeedbackPrefs.checkInLockedPace(
                     BiofeedbackPrefs.useResonancePace(context), lockedBpm) != null
-                pace = if (useLocked) PaceSelection.Resonance else PaceSelection.Catalog("coherence_5_5")
+                choose(if (useLocked) PaceSelection.Resonance else PaceSelection.Catalog("coherence_5_5"))
+                sessionLength = SessionLength.One
                 startSession()
             },
         )
@@ -515,154 +513,112 @@ fun BreatheScreen(viewModel: AppViewModel) {
             BreatheMode.Breathe -> Unit // fall through to the shipped trainer below
         }
 
-        // Status row.
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            StatePill(
-                if (running) "Session live" else "Ready",
-                tone = if (running) StrandTone.Accent else StrandTone.Neutral,
-                pulsing = running,
-            )
-            Spacer(Modifier.width(8.dp))
-            if (live.bonded) {
-                StatePill("Haptics on", tone = StrandTone.Positive)
-            } else {
-                StatePill("Visual only", tone = StrandTone.Warning)
-            }
-            Spacer(Modifier.weight(1f))
-            val target = sessionLength.targetSeconds
-            Text(
-                if (target != null) {
-                    uiString(
-                        R.string.l10n_breathe_screen_elapsed_target_b1c2d3e4,
-                        timeString(sessionSeconds),
-                        timeString(target),
-                    )
-                } else {
-                    timeString(sessionSeconds)
-                },
-                style = NoopType.number(15f),
-                color = Palette.textPrimary,
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(uiString(R.string.l10n_breathe_screen_breathcount_breaths_ce036831, breathCount), style = NoopType.captionNumber, color = Palette.textSecondary)
-        }
-
         // The liquid hero CARD: a translucent near-black frosted panel (mock rgba(13,14,20,.80), radius 26,
         // white@0.11 hairline) that floats over the day-of-sky so the breathe vessel + white count-up stay
         // crisp — the card does the contrast work, not a muted sky. Mirrors the iOS liquid heroCard.
-        Box(
+        // The pacer: a glowing orb that swells on the inhale and sinks on the exhale, driven by the same
+        // eased [orbProgress] the phase timer has always used. The card stays dark in the light theme.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(LIQUID_HERO_RADIUS))
-                .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-                .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIQUID_HERO_RADIUS))
-                .padding(24.dp),
+                .clip(Squircle(60.dp))
+                .auraFlow(goal.flow, orb = floatArrayOf(0.5f, 0.5f, 0.36f, 0.38f), orbScale = { 0.7f + 0.32f * orbProgress })
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(paceSelectionLabel(pace), style = AuraType.cardTitle, color = Color.White)
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { showEdu = true },
+                    enabled = pace !is PaceSelection.Resonance || proto != null,
+                ) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = uiString(R.string.l10n_breathe_screen_protocol_info_c1d2e3f4),
+                        tint = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                when {
+                    bpmSelected > 0 -> Text(
+                        String.format(Locale.US, "%.1f br/min", bpmSelected),
+                        style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.72f),
+                    )
+                    guided -> Text(
+                        uiString(R.string.l10n_breathe_screen_guided_k9l0m1n2),
+                        style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.72f),
+                    )
+                }
+            }
             Column(
+                modifier = Modifier.fillMaxWidth().height(350.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Overline(paceSelectionLabel(pace))
-                    Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = { showEdu = true },
-                        enabled = pace !is PaceSelection.Resonance || proto != null,
-                    ) {
-                        Icon(
-                            Icons.Filled.Info,
-                            contentDescription = uiString(R.string.l10n_breathe_screen_protocol_info_c1d2e3f4),
-                            tint = Palette.textSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    when {
-                        bpmSelected > 0 -> Text(
-                            String.format(Locale.US, "%.1f br/min", bpmSelected),
-                            style = NoopType.captionNumber, color = Palette.textSecondary,
-                        )
-                        guided -> Text(
-                            uiString(R.string.l10n_breathe_screen_guided_k9l0m1n2),
-                            style = NoopType.captionNumber, color = Palette.textSecondary,
-                        )
-                    }
-                }
-
-                // The breathe pacer is now a liquid VESSEL: it FILLS on the inhale and EMPTIES on the exhale,
-                // driven by the SAME eased `orbProgress` the orb used (0..1, from the phase-duration tween), so
-                // the breath timing is untouched — the fluid just replaces the scaling orb. Only animates while
-                // a session is live (posed/static otherwise, so the still hero costs nothing). The live BPM
-                // counts up over it (white, tabular, soft shadow, hit-transparent so a tap falls to the vessel,
-                // which owns its own splash+haptic). Rest-tinted (restBright), matching the iOS breathe hero.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LiquidVessel(
-                        value = orbProgress.toDouble(),
-                        tint = Palette.restBright,
-                        animated = running,
-                        modifier = Modifier.height(280.dp),
-                    )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    ) {
-                        Text(
-                            bpm?.toString() ?: "—",
-                            style = NoopType.number(40f, weight = FontWeight.Bold)
-                                .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
-                            color = Color.White,
-                        )
-                        Text("BPM", style = NoopType.footnote.copy(letterSpacing = 0.8.sp), color = Palette.textTertiary)
-                    }
-                }
-
                 Text(
-                    text = if (running) phaseWord(phase, phaseLabel) else selectedTagline(pace, lockedBpm),
-                    style = NoopType.subhead,
-                    color = if (running) Palette.restBright else Palette.textSecondary,
-                    textAlign = TextAlign.Center,
+                    if (running) phaseWord(phase, phaseLabel) else uiString(R.string.l10n_breathe_screen_breathe_282be568),
+                    style = NoopType.display(if (guided && running) 28f else 52f).copy(fontWeight = FontWeight.Light), color = Color.White, textAlign = TextAlign.Center,
                 )
-
-                val availablePaces = buildList {
-                    BreathProtocolCatalog.pickerProtocols.forEach { add(PaceSelection.Catalog(it.id)) }
-                    if (lockedBpm != null) add(PaceSelection.Resonance)
+                if (bpm != null) {
+                    Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+                        Text("$bpm", style = AuraType.dot(30f), color = Color.White)
+                        Text(" BPM", style = NoopType.caption, color = Color.White.copy(alpha = 0.78f))
+                    }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    SegmentedPillControl(
-                        items = availablePaces,
-                        selection = pace,
-                        label = { paceSelectionLabel(it) },
-                        onSelect = { newPace ->
-                            if (running) stopSession()
-                            pace = newPace
-                        },
-                    )
-                }
+            }
+            Text(
+                selectedTagline(pace, lockedBpm), style = NoopType.body, color = Color.White.copy(alpha = 0.72f),
+                textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 12.dp),
+            )
+            // The session as dots: lit ones are done. An open session has no end, so it only counts up.
+            val target = sessionLength.targetSeconds
+            if (target != null) {
+                val done = (sessionSeconds / target.toFloat()).coerceIn(0f, 1f)
+                Canvas(Modifier.fillMaxWidth().height(18.dp)) { dotProgress(8 * density, size.width - 8 * density, center.y, 40, done, marker = if (running) Aura.Lime else null) }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(timeString(sessionSeconds), style = NoopType.headline, color = Color.White)
+                if (running) Text(uiString(R.string.l10n_breathe_screen_breathcount_breaths_ce036831, breathCount), style = NoopType.subhead, color = Color.White.copy(alpha = 0.72f))
+                if (target != null) Text(timeString(target), style = NoopType.headline, color = Color.White.copy(alpha = 0.72f))
+            }
+        }
+        AuraCta(
+            if (running) "Stop session" else "Start session", Modifier.fillMaxWidth(),
+            icon = if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+        ) { if (running) stopSession() else startSession() }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val caution = proto?.let { breathProtocolCopyIds(it.id)?.caution }
+        if (caution != null && !running) NoopCard(padding = 16.dp, tint = Palette.statusWarning) {
+            Text(uiString(caution), style = NoopType.footnote, color = Palette.textPrimary)
+        }
+
+        // While a session runs there is nothing to choose, so the page is only the breath.
+        if (!running) {
+            BeadChoice(SessionLength.entries.toList(), sessionLength, { sessionLengthLabel(it) }, { sessionLength = it }, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BreathGoal.entries.forEach { g ->
+                    val on = g == goal
                     Text(
-                        uiString(R.string.l10n_breathe_screen_session_length_a1b2c3d4),
-                        style = NoopType.caption,
-                        color = Palette.textTertiary,
-                    )
-                    SegmentedPillControl(
-                        items = SessionLength.entries.toList(),
-                        selection = sessionLength,
-                        label = { sessionLengthLabel(it) },
-                        onSelect = { sessionLength = it },
-                        enabled = { !running },
+                        uiString(g.title), style = NoopType.headline, color = if (on) Color.White else Palette.textSecondary,
+                        modifier = Modifier.clip(RoundedCornerShape(50))
+                            .then(if (on) Modifier.bead(Color(0xFF000000.toInt() or g.flow.a)) else Modifier.background(Palette.textPrimary.copy(alpha = 0.09f)))
+                            .selectable(on, role = Role.Tab) { goal = g; choose(PaceSelection.Catalog(g.ids.first())) }
+                            .padding(horizontal = 20.dp, vertical = 13.dp),
                     )
                 }
+            }
+            goal.ids.mapNotNull { BreathProtocolCatalog.protocolById(it) }.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+                    pair.forEach { p -> TechniqueCard(p, goal.preset, (pace as? PaceSelection.Catalog)?.id == p.id, Modifier.weight(1f)) { choose(PaceSelection.Catalog(p.id)) } }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (lockedBpm != null) AuraCta(paceSelectionLabel(PaceSelection.Resonance), Modifier.fillMaxWidth(), icon = Icons.Filled.Favorite) { choose(PaceSelection.Resonance) }
 
-                // Opt-in audio pacer toggle — soft tone on each phase, honours the ringer mode.
+            PracticeCard(viewModel, Practice.Breathe)
+            // Opt-in audio pacer toggle — soft tone on each phase, honours the ringer mode.
+            NoopCard {
                 AudioCueToggle(
                     checked = audioCues,
                     onChange = {
@@ -670,34 +626,6 @@ fun BreatheScreen(viewModel: AppViewModel) {
                         NoopPrefs.of(context).edit().putBoolean(KEY_BREATHE_AUDIO_CUES, it).apply()
                     },
                 )
-            }
-        }
-
-        // Controls.
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { if (running) stopSession() else startSession() },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (running) Palette.statusCritical else Palette.accent,
-                    contentColor = Palette.surfaceBase,
-                ),
-            ) {
-                Icon(
-                    if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
-                )
-                Text(if (running) "Stop session" else "Start session", style = NoopType.headline)
-            }
-
-            OutlinedButton(
-                onClick = { viewModel.buzz(loops = 1) },
-                enabled = live.bonded,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-            ) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                Text(uiString(R.string.l10n_breathe_screen_test_buzz_deeab5ae), style = NoopType.body)
             }
         }
 
@@ -721,7 +649,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
                         Icons.Filled.Air,
                         contentDescription = null,
                         tint = Palette.restBright,
-                        modifier = Modifier.size(16.dp).padding(end = 8.dp),
+                        modifier = Modifier.padding(end = 8.dp).size(16.dp),
                     )
                     Text(
                         outcomeLine,
@@ -740,44 +668,15 @@ fun BreatheScreen(viewModel: AppViewModel) {
             }
         }
 
-        // Readout tiles.
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            ReadoutTile(
-                modifier = Modifier.weight(1f),
-                label = uiString(R.string.l10n_breathe_screen_heart_rate_410aa15c),
-                value = bpm?.toString() ?: "—",
-                unit = "bpm",
-                accent = Palette.metricRose,
-                caption = if (live.worn) "Live" else "Strap not worn",
-            )
-            ReadoutTile(
-                modifier = Modifier.weight(1f),
-                label = uiString(R.string.l10n_breathe_screen_hrv_rmssd_51014f87),
-                value = rmssd?.let { String.format(Locale.US, "%.0f", it) } ?: "—",
-                unit = "ms",
-                accent = Palette.metricPurple,
-                caption = if (rrBuffer.value.isEmpty()) "Waiting for R-R" else "Last ${rrBuffer.value.size} beats",
-            )
-            ReadoutTile(
-                modifier = Modifier.weight(1f),
-                label = uiString(R.string.l10n_breathe_screen_pace_7a9a6226),
-                value = when {
-                    bpmSelected > 0 -> String.format(Locale.US, "%.1f", bpmSelected)
-                    guided -> "—"
-                    else -> "—"
-                },
-                unit = "br/min",
-                accent = Palette.restBright,
-                caption = when {
-                    guided -> uiString(R.string.l10n_breathe_screen_guided_timer_g7h8i9j0)
-                    paceCaption(pace, lockedBpm) == "guided" -> uiString(R.string.l10n_breathe_screen_guided_timer_g7h8i9j0)
-                    else -> paceCaption(pace, lockedBpm)
-                },
-            )
-        }
-
-        // Coherence estimate.
-        CoherenceCard(rmssd)
+        // Live numbers only once the strap sends some.
+        if (bpm != null || rmssd != null) NumberRow(
+            listOf(
+                Triple(uiString(R.string.l10n_breathe_screen_heart_rate_410aa15c), bpm?.toString() ?: "--", "bpm"),
+                Triple("HRV", rmssd?.let { String.format(Locale.US, "%.0f", it) } ?: "--", "ms"),
+            ),
+        )
+        if (rmssd != null) CoherenceCard(rmssd)
+        if (live.bonded) NoopButton(text = uiString(R.string.l10n_breathe_screen_test_buzz_deeab5ae), leadingIcon = Icons.Filled.GraphicEq, kind = NoopButtonKind.Secondary) { viewModel.buzz(loops = 1) }
 
         if (!live.bonded) HapticHint()
     }
@@ -792,14 +691,10 @@ private fun AudioCueToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
             if (checked) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
             contentDescription = null,
             tint = if (checked) Palette.restBright else Palette.textTertiary,
-            modifier = Modifier.size(16.dp).padding(end = 10.dp),
+            modifier = Modifier.padding(end = 10.dp).size(16.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(uiString(R.string.l10n_breathe_screen_audio_cues_74430aec), style = NoopType.footnote, color = Palette.textSecondary)
-            Text(
-                uiString(R.string.l10n_breathe_screen_soft_tone_on_each_phase_honours_2a02c284),
-                style = NoopType.caption, color = Palette.textTertiary, maxLines = 1,
-            )
+            Text(uiString(R.string.l10n_breathe_screen_audio_cues_74430aec), style = NoopType.headline, color = Palette.textPrimary)
         }
         Switch(
             checked = checked,
@@ -817,32 +712,6 @@ private fun AudioCueToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 // MARK: - Readout tile
-
-@Composable
-private fun ReadoutTile(
-    label: String,
-    value: String,
-    unit: String,
-    accent: Color,
-    caption: String,
-    modifier: Modifier = Modifier,
-) {
-    NoopCard(modifier = modifier.height(Metrics.tileHeight), padding = 14.dp) {
-        Column {
-            Overline(label)
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, style = NoopType.number(26f), color = accent, maxLines = 1)
-                Spacer(Modifier.width(4.dp))
-                Text(unit, style = NoopType.caption, color = Palette.textTertiary)
-            }
-            Text(
-                caption, style = NoopType.footnote, color = Palette.textTertiary,
-                maxLines = 1, modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
-}
 
 // MARK: - Coherence card
 
@@ -865,10 +734,6 @@ private fun CoherenceCard(rmssd: Double?) {
                 tint = Palette.restBright,
                 animated = false,
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                uiString(R.string.l10n_breathe_screen_estimate_only_a_higher_rmssd_while_bfd71bb8),
-                style = NoopType.footnote, color = Palette.textTertiary,
             )
         }
     }
@@ -924,20 +789,9 @@ internal fun leadingSignedPercent(s: String): Int? {
 
 @Composable
 private fun HapticHint() {
-    val shape = RoundedCornerShape(Metrics.cardRadius)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Palette.statusWarning.copy(alpha = 0.08f), shape)
-            .border(1.dp, Palette.statusWarning.copy(alpha = 0.25f), shape)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Palette.statusWarning)
-        Text(
-            uiString(R.string.l10n_breathe_screen_connect_your_strap_for_haptic_guidance_65660684),
-            style = NoopType.footnote, color = Palette.textSecondary,
-        )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = Palette.textSecondary, modifier = Modifier.size(18.dp))
+        Text(uiString(R.string.breathe_connect), style = NoopType.footnote, color = Palette.textSecondary)
     }
 }
 
@@ -1027,7 +881,7 @@ private fun StressCheckInCard(onBreatheNow: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Air, contentDescription = null, tint = Palette.restBright,
-                    modifier = Modifier.size(16.dp).padding(end = 8.dp))
+                    modifier = Modifier.padding(end = 8.dp).size(16.dp))
                 Overline("Stress check-in")
                 Spacer(Modifier.weight(1f))
                 StatePill("Passive", tone = StrandTone.Neutral)

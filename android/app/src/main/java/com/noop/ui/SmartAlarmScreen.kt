@@ -1,32 +1,29 @@
 package com.noop.ui
 
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import com.noop.R
+import com.noop.alarm.SmartAlarmScheduler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +33,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.ble.PuffinExperiment
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 
 /**
  * Smart alarm (#207) — Android phone-based wake, with a guaranteed hard-deadline fallback.
@@ -63,6 +64,7 @@ fun SmartAlarmScreen(vm: AppViewModel) {
     val targetMinutes by vm.phoneAlarmTargetMinutes.collectAsStateWithLifecycle()
     val windowMinutes by vm.phoneAlarmWindowMinutes.collectAsStateWithLifecycle()
     val phoneAlarmWeekdays by vm.phoneAlarmWeekdays.collectAsStateWithLifecycle()
+    val skipUntil by vm.phoneAlarmSkipUntilMs.collectAsStateWithLifecycle()
     val phoneAlarmDayOverrides by vm.phoneAlarmDayOverrides.collectAsStateWithLifecycle()
     val buzzWhoop4 by vm.buzzWhoop4Enabled.collectAsStateWithLifecycle()
     // #536: the hint adapts to bond state — the strap can only be armed when a WHOOP 4.0 is connected.
@@ -73,9 +75,17 @@ fun SmartAlarmScreen(vm: AppViewModel) {
     // else (a 4.0, or nothing connected yet) keeps "WHOOP 4.0", so the label never claims the wrong device.
     val strapName = if (liveState.whoop5Detected) "WHOOP 5/MG" else "WHOOP 4.0"
 
-    // True when exact alarms are permitted. Re-read on each (re)composition because the user can grant
-    // it in Settings and come back — there's no result callback for this special-access permission.
+    // Whether exact alarms and the alarm notification are permitted. Re-read on resume because the user
+    // can change both in Settings and come back — neither has a result callback.
     var canSchedule by remember { mutableStateOf(vm.canScheduleExactAlarms()) }
+    var canNotify by remember { mutableStateOf(vm.canNotifyAlarm()) }
+    var canFullScreen by remember { mutableStateOf(SmartAlarmScheduler.canFullScreen(context)) }
+    LifecycleResumeEffect(Unit) {
+        canSchedule = vm.canScheduleExactAlarms()
+        canNotify = vm.canNotifyAlarm()
+        canFullScreen = SmartAlarmScheduler.canFullScreen(context)
+        onPauseOrDispose { }
+    }
 
     // PERF (#707): lazy scaffold — each of the four cards is one `item { }` (all unconditional). Order +
     // spacing unchanged (LazyColumn reproduces the eager `spacedBy(20.dp)`); only on-screen cards compose +
@@ -84,9 +94,8 @@ fun SmartAlarmScreen(vm: AppViewModel) {
         // #766: "Alarms" because this screen now holds the phone Wake Window, the strap's firmware
         // wake-alarm (moved here from Automations), and the wind-down reminder, so the broader title fits.
         title = uiString(R.string.l10n_smart_alarm_screen_alarms_131dd3d6),
-        subtitle = "Your wake window, the strap wake-alarm, and the evening wind-down reminder, in one place.",
     ) {
-        // The guaranteed-wake card always shows so the safety promise is the first thing read.
+        // The guaranteed-wake card always shows so the safety promise is the first thing read. It holds the switch.
         item {
             // #1858: the card names a specific time ("a backup alarm is set for 04:45"), so with per-day
             // wake times it has to show the NEXT one rather than the default — on a day whose time was
@@ -107,10 +116,10 @@ fun SmartAlarmScreen(vm: AppViewModel) {
             // countdown already naming tomorrow. Two lines disagreeing about one fact is the whole defect
             // this screen has been fixing.
             val nextTargetMinutes = remember(
-                nowMs, targetMinutes, windowMinutes, phoneAlarmWeekdays, phoneAlarmDayOverrides,
+                nowMs, skipUntil, targetMinutes, windowMinutes, phoneAlarmWeekdays, phoneAlarmDayOverrides,
             ) {
-                com.noop.alarm.SmartAlarmScheduler.nextWindowStartMinutes(
-                    now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs },
+                SmartAlarmScheduler.nextWindowStartMinutes(
+                    now = java.util.Calendar.getInstance().apply { timeInMillis = maxOf(nowMs, skipUntil) },
                     weekdays = phoneAlarmWeekdays,
                     windowMinutes = windowMinutes,
                     defaultTarget = targetMinutes,
@@ -118,7 +127,8 @@ fun SmartAlarmScreen(vm: AppViewModel) {
             }
             val countdown = alarmCountdown(
                 nowMs = nowMs,
-                armed = enabled && canSchedule,
+                skipUntilMs = skipUntil,
+                armed = enabled && canSchedule && canNotify,
                 weekdays = phoneAlarmWeekdays,
                 windowMinutes = windowMinutes,
                 targetForDay = { phoneAlarmDayOverrides[it] ?: targetMinutes },
@@ -128,21 +138,16 @@ fun SmartAlarmScreen(vm: AppViewModel) {
                 targetMinutes = nextTargetMinutes,
                 windowMinutes = windowMinutes,
                 countdown = countdown,
-            )
-        }
-
-        item {
-        AlarmSettingsCard {
-            ToggleRowLocal(
-                label = uiString(R.string.l10n_smart_alarm_screen_wake_me_with_a_smart_alarm_bbbd082d),
-                help = "A guaranteed OS alarm is set for the end of your window; the strap stream can move it earlier if you're sleeping lightly.",
-                checked = enabled,
+                skipped = skipUntil > nowMs,
+                onSkip = { if (it) vm.skipPhoneAlarm() else vm.unskipPhoneAlarm() },
                 onChange = { want ->
                     if (want && !vm.canScheduleExactAlarms()) {
                         // No callback for this special-access grant — send the user to the system page,
                         // and re-read the state when they return (canSchedule recomputes on recompose).
                         requestExactAlarmAccess(context)
                         canSchedule = vm.canScheduleExactAlarms()
+                    } else if (want && !vm.canNotifyAlarm()) {
+                        openNotificationSettings(context)
                     } else {
                         val ok = vm.setPhoneAlarmEnabled(want)
                         canSchedule = vm.canScheduleExactAlarms()
@@ -150,92 +155,72 @@ fun SmartAlarmScreen(vm: AppViewModel) {
                     }
                 },
             )
+        }
 
-            if (enabled && !canSchedule) {
-                RowDividerLocal()
-                Text(
-                    uiString(R.string.l10n_smart_alarm_screen_noop_doesn_t_have_permission_to_5b67cef0),
-                    style = NoopType.footnote,
-                    color = Palette.statusWarning,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            requestExactAlarmAccess(context)
-                            canSchedule = vm.canScheduleExactAlarms()
-                        },
-                )
+        // Shown while the alarm is off too: it is why the switch won't turn on.
+        if (!canNotify) item {
+            WarningCard(uiString(R.string.smart_alarm_notifications_off)) { openNotificationSettings(context) }
+        }
+        if (enabled && !canSchedule) item {
+            WarningCard(uiString(R.string.l10n_smart_alarm_screen_noop_doesn_t_have_permission_to_5b67cef0)) {
+                requestExactAlarmAccess(context)
+                canSchedule = vm.canScheduleExactAlarms()
             }
+        }
 
-            if (enabled) {
-                RowDividerLocal()
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(uiString(R.string.l10n_smart_alarm_screen_wake_me_no_earlier_than_67411622), style = NoopType.body, color = Palette.textPrimary)
-                        Text(uiString(R.string.l10n_smart_alarm_screen_the_earliest_noop_will_wake_you_b641a2d4), style = NoopType.footnote, color = Palette.textTertiary)
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    TimeChip(
-                        minutes = targetMinutes,
-                        accessibilityLabel = "Earliest wake time",
-                        onPicked = { vm.setPhoneAlarmTargetMinutes(it) },
-                    )
-                }
+        if (enabled && canNotify && !canFullScreen) item {
+            WarningCard(uiString(R.string.smart_alarm_full_screen_off)) { requestFullScreenAccess(context) }
+        }
 
-                RowDividerLocal()
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(uiString(R.string.l10n_smart_alarm_screen_window_length_46179fcb), style = NoopType.body, color = Palette.textPrimary)
-                        Text(
-                            uiString(R.string.l10n_smart_alarm_screen_the_guaranteed_alarm_fires_this_long_b0c51052),
-                            style = NoopType.footnote, color = Palette.textTertiary,
+        if (enabled) item {
+            NoopCard(padding = 20.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ControlRow(uiString(R.string.l10n_smart_alarm_screen_wake_me_no_earlier_than_67411622)) {
+                        TimeChip(
+                            minutes = targetMinutes,
+                            accessibilityLabel = "Earliest wake time",
+                            onPicked = { vm.setPhoneAlarmTargetMinutes(it) },
                         )
                     }
-                    Spacer(Modifier.width(16.dp))
-                    WindowStepper(
-                        windowMinutes = windowMinutes,
-                        onChange = { vm.setPhoneAlarmWindowMinutes(it) },
+                    ControlRow(uiString(R.string.l10n_smart_alarm_screen_window_length_46179fcb)) {
+                        WindowStepper(windowMinutes = windowMinutes, onChange = { vm.setPhoneAlarmWindowMinutes(it) })
+                    }
+                    // Days this alarm fires on. The SAME shared picker the strap alarm below uses, and the
+                    // same empty-means-every-day contract, so identical-looking circles behave identically on
+                    // one screen. Lets a weekend be switched off without disabling the alarm and having to
+                    // remember to switch it back on.
+                    AlarmWeekdayPicker(
+                        selected = phoneAlarmWeekdays,
+                        onToggle = { dow ->
+                            vm.setPhoneAlarmWeekdays(toggledSmartAlarmWeekday(dow, phoneAlarmWeekdays))
+                        },
                     )
+                    // #1858: per-day wake times, the SAME picker and the same contract the strap alarm below
+                    // has had since #554. Both alarms sit on this one screen, so one of them supporting a
+                    // different time on different days and the other not is read as the feature being broken —
+                    // which is exactly how it was reported ("I want 04:45 on three days and 03:30 on two
+                    // others… the smart alarm basically never works").
+                    Fold(uiString(R.string.l10n_automations_screen_per_day_wake_time_873c81e1), startOpen = phoneAlarmDayOverrides.isNotEmpty()) {
+                        AlarmDayOverridePicker(
+                            defaultMinutes = targetMinutes,
+                            enabledDays = phoneAlarmWeekdays,
+                            overrides = phoneAlarmDayOverrides,
+                            onSetOverride = { dow, minutes -> vm.setPhoneAlarmDayOverride(dow, minutes) },
+                        )
+                    }
                 }
-
-                // Days this alarm fires on. The SAME shared picker the strap alarm below uses, and the
-                // same empty-means-every-day contract, so identical-looking circles behave identically on
-                // one screen. Lets a weekend be switched off without disabling the alarm and having to
-                // remember to switch it back on.
-                RowDividerLocal()
-                AlarmWeekdayPicker(
-                    selected = phoneAlarmWeekdays,
-                    onToggle = { dow ->
-                        vm.setPhoneAlarmWeekdays(toggledSmartAlarmWeekday(dow, phoneAlarmWeekdays))
-                    },
-                )
-                RowDividerLocal()
-                // #1858: per-day wake times, the SAME picker and the same contract the strap alarm below
-                // has had since #554. Both alarms sit on this one screen, so one of them supporting a
-                // different time on different days and the other not is read as the feature being broken —
-                // which is exactly how it was reported ("I want 04:45 on three days and 03:30 on two
-                // others… the smart alarm basically never works").
-                AlarmDayOverridePicker(
-                    defaultMinutes = targetMinutes,
-                    enabledDays = phoneAlarmWeekdays,
-                    overrides = phoneAlarmDayOverrides,
-                    onSetOverride = { dow, minutes -> vm.setPhoneAlarmDayOverride(dow, minutes) },
-                )
             }
-
-            // #536: companion strap-buzz, always visible so it's discoverable. Arms the strap's own firmware
-            // alarm at the earliest wake time, so the strap buzzes first and the OS alarm backs it up.
-            // #821: label + copy name the CONNECTED strap generation (strapName), not a hardcoded "WHOOP 4".
-            RowDividerLocal()
-            ToggleRowLocal(
-                label = uiString(R.string.l10n_smart_alarm_screen_buzz_strapname_813772f4, strapName),
-                help = if (bonded)
-                    "Also arms your $strapName to buzz at your earliest wake time, so the strap wakes you first and the phone alarm is the guaranteed backup."
-                else
-                    "Connect your strap to use this. It arms the strap to buzz at your earliest wake time as a gentler first wake-up.",
-                checked = buzzWhoop4,
-                onChange = { vm.setBuzzWhoop4Enabled(it) },
-            )
         }
+
+        // #536: companion strap-buzz, always visible so it's discoverable. Arms the strap's own firmware
+        // alarm at the earliest wake time, so the strap buzzes first and the OS alarm backs it up.
+        // #821: label + copy name the CONNECTED strap generation (strapName), not a hardcoded "WHOOP 4".
+        item {
+            SwitchCard(
+                uiString(R.string.l10n_smart_alarm_screen_buzz_strapname_813772f4, strapName),
+                uiString(if (bonded) R.string.alarm_buzz_note else R.string.alarm_buzz_connect),
+                buzzWhoop4,
+            ) { vm.setBuzzWhoop4Enabled(it) }
         }
 
         // #766: the strap's own firmware wake-alarm (its own time + weekdays + per-day overrides). Moved
@@ -245,7 +230,10 @@ fun SmartAlarmScreen(vm: AppViewModel) {
         item { StrapAlarmCard(vm) }
 
         // The cross-platform wind-down nudge lives here too.
-        item { WindDownCard(vm) }
+        item {
+            val windDown by vm.windDownEnabled.collectAsStateWithLifecycle()
+            SwitchCard(uiString(R.string.l10n_smart_alarm_screen_wind_down_nudge_5ca87a0f), uiString(R.string.alarm_wind_note), windDown) { vm.setWindDownEnabled(it) }
+        }
 
         // #821: the "how the smart wake works" explainer sat in the MIDDLE of the page (between the wake-alarm
         // settings and the strap alarm), which read as an interruption. It's reference detail, not a control,
@@ -267,55 +255,41 @@ private fun StrapAlarmCard(vm: AppViewModel) {
     val alarmMinutes by vm.smartAlarmMinutes.collectAsStateWithLifecycle()
     val alarmWeekdays by vm.smartAlarmWeekdays.collectAsStateWithLifecycle()
     val alarmDayOverrides by vm.smartAlarmDayOverrides.collectAsStateWithLifecycle()
+    val skipUntil by vm.strapAlarmSkipUntilMs.collectAsStateWithLifecycle()
     val live = vm.live.collectAsStateWithLifecycle().value
     // The firmware alarm is EXPERIMENTAL on a WHOOP 5/MG: it only arms when Experimental probes are on,
     // otherwise enabling it silently arms nothing (#111), so the UI says so instead of promising a wake.
     val protocolProbesOn = PuffinExperiment.from(context).isEnabled
 
-    NoopCard(padding = 20.dp, tint = if (smartAlarm) Palette.accent else null) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Morning")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Alarm, contentDescription = null, tint = Palette.accent)
-                    Spacer(Modifier.width(10.dp))
-                    Text(uiString(R.string.l10n_smart_alarm_screen_strap_wake_alarm_1828fff3), style = NoopType.title2, color = Palette.textPrimary)
-                }
-            }
+    NoopCard(padding = 20.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Truth-sync (#535): the WHOOP 4.0 alarm payload was captured from the official app and
             // confirmed buzzing on a real 4.0 by the capture author, so the copy no longer calls the
             // 4.0 path experimental. The 5/MG Experimental-gate branch below is deliberately untouched.
-            ToggleRowLocal(
-                label = uiString(R.string.l10n_smart_alarm_screen_wake_me_with_a_strap_buzz_1681ba1d),
-                help = "Arms the strap to buzz at your wake time, even if NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.",
-                checked = smartAlarm,
-                onChange = { vm.setSmartAlarmEnabled(it) },
-            )
+            SwitchRow(uiString(R.string.l10n_smart_alarm_screen_strap_wake_alarm_1828fff3), uiString(R.string.alarm_strap_note), smartAlarm) { vm.setSmartAlarmEnabled(it) }
             if (smartAlarm) {
-                RowDividerLocal()
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(uiString(R.string.l10n_smart_alarm_screen_wake_at_49089991), style = NoopType.body, color = Palette.textPrimary)
-                    Spacer(Modifier.weight(1f))
+                ControlRow(uiString(R.string.l10n_smart_alarm_screen_wake_at_49089991)) {
                     TimeChip(
                         minutes = alarmMinutes,
                         accessibilityLabel = "Strap alarm wake time",
                         onPicked = { vm.setSmartAlarmMinutes(it) },
                     )
                 }
-                RowDividerLocal()
                 AlarmWeekdayPicker(
                     selected = alarmWeekdays,
                     onToggle = { dow -> vm.setSmartAlarmWeekdays(toggledSmartAlarmWeekday(dow, alarmWeekdays)) },
                 )
-                RowDividerLocal()
                 // Per-weekday wake-time OVERRIDES (#554): a different time for any day the alarm fires on.
-                AlarmDayOverridePicker(
-                    defaultMinutes = alarmMinutes,
-                    enabledDays = alarmWeekdays,
-                    overrides = alarmDayOverrides,
-                    onSetOverride = { dow, minutes -> vm.setSmartAlarmDayOverride(dow, minutes) },
-                )
-                RowDividerLocal()
+                Fold(uiString(R.string.l10n_automations_screen_per_day_wake_time_873c81e1), startOpen = alarmDayOverrides.isNotEmpty()) {
+                    AlarmDayOverridePicker(
+                        defaultMinutes = alarmMinutes,
+                        enabledDays = alarmWeekdays,
+                        overrides = alarmDayOverrides,
+                        onSetOverride = { dow, minutes -> vm.setSmartAlarmDayOverride(dow, minutes) },
+                    )
+                }
+                // The strap keeps its own copy of the alarm, so it must be connected to hear about a skip.
+                if (live.bonded) SkipButton(skipUntil > System.currentTimeMillis()) { if (it) vm.skipStrapAlarm() else vm.unskipStrapAlarm() }
                 if (live.whoop5Detected && !protocolProbesOn) {
                     Text(
                         uiString(R.string.l10n_smart_alarm_screen_your_whoop_5_mg_won_t_75029bae),
@@ -335,28 +309,18 @@ private fun StrapAlarmCard(vm: AppViewModel) {
                     )
                 } else {
                     Text(
-                        if (live.bonded)
-                            // Truth-sync (#535): confirmed buzzing on a real WHOOP 4.0; byte-identical
-                            // wording to the Swift SmartAlarmView.
-                            "Armed on the strap itself, so it can buzz at your wake time even if your phone is asleep or NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss."
-                        else
-                            "Connect your strap to arm this; it's set on the strap's own firmware alarm. Confirmed working on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss.",
-                        style = NoopType.footnote, color = Palette.textTertiary,
+                        uiString(if (live.bonded) R.string.alarm_strap_armed else R.string.alarm_strap_connect),
+                        style = NoopType.footnote, color = Palette.textSecondary,
                     )
                     // #1706: ask the strap what it actually has stored. The readback was previously only
                     // reachable by ARMING, so anyone whose alarm is off could not produce the evidence
                     // that explains a wrong reported time. 4.0 only — the 5/MG readback is not decoded.
                     if (live.bonded) {
-                        RowDividerLocal()
                         NoopButton(
                             text = uiString(R.string.smart_alarm_check_strap_alarm),
                             kind = NoopButtonKind.Secondary,
                             fullWidth = true,
                             onClick = { vm.ble.getStrapAlarm() },
-                        )
-                        Text(
-                            uiString(R.string.smart_alarm_check_strap_alarm_help),
-                            style = NoopType.footnote, color = Palette.textTertiary,
                         )
                     }
                 }
@@ -367,56 +331,88 @@ private fun StrapAlarmCard(vm: AppViewModel) {
 
 // MARK: - Cards
 
-/**
- * The always-visible "you WILL be woken by" guarantee card — a small Rest-world frosted hero. The
- * wake window reads as a clean earliest→deadline time pairing in big rounded numerals over a scenic
- * Rest backdrop (it's about waking, so it lives in the indigo world, not the brand-green chrome).
- */
+/** The wake window as one card: its switch, the earliest and latest time, and how long until it fires. */
 @Composable
 private fun WindowCard(
     enabled: Boolean,
     targetMinutes: Int,
     windowMinutes: Int,
     countdown: Pair<String, String>? = null,
+    skipped: Boolean,
+    onSkip: (Boolean) -> Unit,
+    onChange: (Boolean) -> Unit,
 ) {
+    val title = uiString(R.string.l10n_smart_alarm_screen_wake_alarm_37af3ecf)
     val deadline = (targetMinutes + windowMinutes) % (24 * 60)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Metrics.cardRadius)),
-    ) {
-        ScenicHeroBackground(modifier = Modifier.matchParentSize(), domain = DomainTheme.Rest)
-        Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Shield, contentDescription = null, tint = DomainTheme.Rest.color)
-            Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Overline("Guaranteed wake")
-                if (enabled) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(hhmm(targetMinutes), style = NoopType.number(28f), color = DomainTheme.Rest.color)
-                        Text("→", style = NoopType.title2, color = Palette.textTertiary)
-                        Text(hhmm(deadline), style = NoopType.number(28f), color = DomainTheme.Rest.bright)
-                    }
-                    // The countdown leads, with the absolute date and time under it, the way a clock
-                    // app pairs them. Both come from one resolver, so the two lines cannot disagree.
-                    countdown?.let { (relative, stamp) ->
-                        Text(relative, style = NoopType.number(22f), color = Palette.accent)
-                        Text(stamp, style = NoopType.footnote, color = Palette.textSecondary)
-                    }
-                    Text(
-                        uiString(R.string.l10n_smart_alarm_screen_a_backup_alarm_is_set_for_cf8b94fb, hhmm(deadline)),
-                        style = NoopType.footnote, color = Palette.textSecondary,
-                    )
-                } else {
-                    Text(uiString(R.string.l10n_smart_alarm_screen_off_e3de5ab0), style = NoopType.title2, color = Palette.textSecondary)
-                    Text(
-                        uiString(R.string.l10n_smart_alarm_screen_turn_on_the_smart_alarm_to_65700430),
-                        style = NoopType.footnote, color = Palette.textTertiary,
-                    )
-                }
+    val ink = Palette.textPrimary
+    Column(Modifier.fillMaxWidth().heroSurface(Aura.Rest).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = AuraType.cardTitle, color = ink, modifier = Modifier.weight(1f))
+            BeadSwitch(enabled, title, onChange)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            WakeTime(uiString(R.string.alarm_earliest), targetMinutes, enabled, Alignment.Start)
+            WakeTime(uiString(R.string.alarm_latest), deadline, enabled, Alignment.End)
+        }
+        // One dot per minute of the window. The bright end is the alarm that always rings.
+        Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+            val n = windowMinutes.coerceIn(5, 60)
+            for (i in 0..n) {
+                val end = i == n
+                drawCircle(
+                    if (end && enabled) Aura.Lime else ink, (if (end) 4.5f else 1.6f) * density,
+                    Offset(5 * density + (size.width - 10 * density) * i / n, center.y), alpha = if (enabled) 0.35f + 0.65f * i / n else 0.3f,
+                )
             }
         }
+        // The countdown leads, with the date beside it. Both come from one resolver, so they cannot disagree.
+        if (enabled) countdown?.let { (relative, stamp) ->
+            Text(relative, style = NoopType.title2, color = ink)
+            Text(stamp, style = NoopType.footnote, color = heroText)
+            SkipButton(skipped, onSkip)
+        }
+        Text(
+            if (enabled) uiString(R.string.l10n_smart_alarm_screen_a_backup_alarm_is_set_for_cf8b94fb, ClockPrefs.timeLabel(LocalContext.current, deadline))
+            else uiString(R.string.l10n_smart_alarm_screen_turn_on_the_smart_alarm_to_65700430),
+            style = NoopType.footnote, color = heroText,
+        )
     }
+}
+
+/** Leaves out the next alarm only. While one is left out, the same button brings it back. */
+@Composable
+private fun SkipButton(skipped: Boolean, onSkip: (Boolean) -> Unit) = NoopButton(
+    uiString(if (skipped) R.string.alarm_unskip else R.string.alarm_skip), modifier = Modifier.fillMaxWidth(), kind = NoopButtonKind.Secondary,
+) { onSkip(!skipped) }
+
+@Composable
+private fun WakeTime(label: String, minutes: Int, enabled: Boolean, side: Alignment.Horizontal) {
+    Column(horizontalAlignment = side) {
+        Text(label, style = NoopType.footnote, color = heroText)
+        val time = ClockPrefs.timeLabel(LocalContext.current, minutes)
+        // AM or PM is small, so two times still fit side by side.
+        val text = buildAnnotatedString {
+            append(time.substringBefore(' '))
+            if (' ' in time) withStyle(SpanStyle(fontSize = 17.sp)) { append(" " + time.substringAfter(' ')) }
+        }
+        Text(text, style = AuraType.dot(46f), color = Palette.textPrimary.copy(alpha = if (enabled) 1f else 0.45f), maxLines = 1, softWrap = false)
+    }
+}
+
+/** Something the user must fix before an alarm can ring. The whole card opens the right system page. */
+@Composable
+private fun WarningCard(text: String, onClick: () -> Unit) {
+    NoopCard(Modifier.clickable(role = Role.Button, onClick = onClick), tint = Palette.statusWarning) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(Icons.Filled.Warning, null, tint = Palette.statusWarning, modifier = Modifier.size(22.dp))
+            Text(text, style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SwitchCard(label: String, note: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    NoopCard(padding = 20.dp) { SwitchRow(label, note, on, onChange) }
 }
 
 /**
@@ -431,8 +427,9 @@ private fun WindowCard(
  * One resolver, so the readout cannot drift from what is actually armed.
  *
  * [armed] carries the honesty gate. A countdown is a promise, and without the exact-alarm permission the
- * OS alarm is never scheduled, so the caller passes `enabled && canSchedule` and the card's existing
- * permission warning stands alone rather than sitting under a promise it cannot keep.
+ * OS alarm is never scheduled (and without notifications it is silent), so the caller passes
+ * `enabled && canSchedule && canNotify` and the screen's permission warning stands alone rather than
+ * sitting under a promise it cannot keep.
  *
  * Long-form units rather than the app's compact "17h 47m" (`SleepFormatting.durationText`) on purpose:
  * this is a headline, not a data cell, and it is read once at a glance. Long form also means the unit
@@ -441,14 +438,15 @@ private fun WindowCard(
 @Composable
 private fun alarmCountdown(
     nowMs: Long,
+    skipUntilMs: Long,
     armed: Boolean,
     weekdays: Set<Int>,
     windowMinutes: Int,
     targetForDay: (Int) -> Int,
 ): Pair<String, String>? {
     if (!armed) return null
-    val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-    val next = com.noop.alarm.SmartAlarmScheduler.nextDeadline(
+    val now = java.util.Calendar.getInstance().apply { timeInMillis = maxOf(nowMs, skipUntilMs) }
+    val next = SmartAlarmScheduler.nextDeadline(
         now = now,
         weekdays = weekdays,
         windowMinutes = windowMinutes,
@@ -485,60 +483,15 @@ private fun alarmCountdown(
 }
 
 @Composable
-private fun AlarmSettingsCard(content: @Composable () -> Unit) {
-    NoopCard(padding = 20.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Alarm, contentDescription = null, tint = Palette.accent)
-                Spacer(Modifier.width(10.dp))
-                Text(uiString(R.string.l10n_smart_alarm_screen_wake_alarm_37af3ecf), style = NoopType.headline, color = Palette.textPrimary)
-            }
-            content()
-        }
-    }
-}
-
-/** The cross-platform evening wind-down nudge — a gentle reminder, not an alarm. Rest-tinted when on. */
-@Composable
-private fun WindDownCard(vm: AppViewModel) {
-    val enabled by vm.windDownEnabled.collectAsStateWithLifecycle()
-    NoopCard(padding = 20.dp, tint = if (enabled) DomainTheme.Rest.color else null) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Evening")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Bedtime, contentDescription = null, tint = DomainTheme.Rest.color)
-                    Spacer(Modifier.width(10.dp))
-                    Text(uiString(R.string.l10n_smart_alarm_screen_wind_down_nudge_5ca87a0f), style = NoopType.title2, color = Palette.textPrimary)
-                }
-            }
-            ToggleRowLocal(
-                label = uiString(R.string.l10n_smart_alarm_screen_remind_me_to_wind_down_4839f0d0),
-                help = "A gentle evening notification, timed from your wake time and usual sleep need, so you can settle in time. It's a suggestion, not an alarm.",
-                checked = enabled,
-                onChange = { vm.setWindDownEnabled(it) },
-            )
-        }
-    }
-}
-
-@Composable
 private fun ExplanationCard() {
-    NoopCard(padding = 20.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Bedtime, contentDescription = null, tint = Palette.accent)
-                Spacer(Modifier.width(10.dp))
-                Text(uiString(R.string.l10n_smart_alarm_screen_how_the_smart_wake_works_8cf34930), style = NoopType.headline, color = Palette.textPrimary)
-            }
-            Text(
-                uiString(R.string.l10n_smart_alarm_screen_while_you_re_inside_the_window_8700ca3b),
-                style = NoopType.footnote, color = Palette.textSecondary,
-            )
-            Text(
-                uiString(R.string.l10n_smart_alarm_screen_this_is_a_coarse_cue_from_d6bbabe7),
-                style = NoopType.footnote, color = Palette.textTertiary,
-            )
+    FoldCard(uiString(R.string.l10n_smart_alarm_screen_how_the_smart_wake_works_8cf34930)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                R.string.l10n_smart_alarm_screen_while_you_re_inside_the_window_8700ca3b,
+                R.string.l10n_smart_alarm_screen_this_is_a_coarse_cue_from_d6bbabe7,
+                R.string.l10n_smart_alarm_screen_the_guaranteed_alarm_fires_this_long_b0c51052,
+                R.string.smart_alarm_check_strap_alarm_help,
+            ).forEach { Text(uiString(it), style = NoopType.footnote, color = Palette.textSecondary) }
         }
     }
 }
@@ -557,45 +510,28 @@ private fun WindowStepper(windowMinutes: Int, onChange: (Int) -> Unit) {
     }
 }
 
-// MARK: - Local toggle / divider (mirror the AutomationsScreen idiom, kept local to this lane's file)
+// MARK: - Helpers
 
-@Composable
-private fun ToggleRowLocal(label: String, help: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = NoopType.body, color = Palette.textPrimary)
-            Text(help, style = NoopType.footnote, color = Palette.textTertiary)
-        }
-        Spacer(Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Palette.surfaceBase,
-                checkedTrackColor = Palette.accent,
-                uncheckedThumbColor = Palette.textSecondary,
-                uncheckedTrackColor = Palette.surfaceInset,
-                uncheckedBorderColor = Palette.hairline,
-            ),
+/** Open NOOP's notification settings, where the user can allow the wake alarm to be heard. */
+internal fun openNotificationSettings(context: android.content.Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 }
 
-@Composable
-private fun RowDividerLocal() {
-    Spacer(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(Palette.hairline),
-    )
-}
-
-// MARK: - Helpers
-
-private fun hhmm(minutes: Int): String {
-    val m = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60)
-    return "%02d:%02d".format(m / 60, m % 60)
+/** Open the system page where the user lets the alarm light up a locked screen (API 34+). */
+private fun requestFullScreenAccess(context: android.content.Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 /** Open the system page where the user grants the exact-alarm special-access permission (API 31+).

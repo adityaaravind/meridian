@@ -1,5 +1,12 @@
 package com.noop.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import android.widget.Toast
@@ -70,7 +77,6 @@ import androidx.compose.ui.text.AnnotatedString
 import com.noop.ble.WhoopBleClient
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.ble.SourceCoordinator
@@ -103,13 +109,6 @@ import kotlinx.coroutines.launch
 // The registry's reads are one-shot suspend (not a Flow), so the screen keeps the list in a remembered
 // state and reloads it after every mutation via [reload].
 
-// MARK: - Liquid hero tokens (the liquid Devices restyle)
-//
-// The ACTIVE device card is the screen's hero: it floats over the day-of-sky as a translucent near-black
-// frosted card so the strap name + the live battery tube stay crisp on it. Same tokens as the liquid Today
-// hero (heroFill = rgba(13,14,20,.80), radius 26, white@0.11 hairline). Those Today constants are private to
-// TodayScreen, so the identical values are declared here. Mirrors the iOS liquid heroCard.
-private val LIQUID_HERO_RADIUS: Dp = 26.dp
 
 @Composable
 fun DevicesScreen(
@@ -180,7 +179,6 @@ fun DevicesScreen(
     // Conditional rows use `if (cond) { item/items }` so a hidden section adds no row.
     LazyScreenScaffold(
         title = uiString(R.string.l10n_devices_screen_devices_df485c87),
-        subtitle = "Pair and manage the bands NOOP reads from.",
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the flat canvas behind the top of the screen so the frosted device cards float over it. The
         // static sky (LiquidSkyStatic inside the helper) carries no per-frame cost on this scrolling list.
@@ -200,8 +198,8 @@ fun DevicesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Palette.surfaceRaised, RoundedCornerShape(12.dp))
-                        .border(1.dp, Palette.statusWarning.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .background(Palette.surfaceRaised, RoundedCornerShape(18.dp))
+                        .border(1.dp, Palette.statusWarning.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -220,7 +218,7 @@ fun DevicesScreen(
             item {
             DataPendingNote(
                 title = uiString(R.string.l10n_devices_screen_getting_your_devices_ready_bd391949),
-                body = "NOOP is opening your on-device data. Your paired bands will appear here in a moment.",
+                body = "Meridian is opening your on-device data. Your paired bands will appear here in a moment.",
             )
             }
             return@LazyScreenScaffold
@@ -423,7 +421,7 @@ fun DevicesScreen(
     removeTarget?.let { device ->
         ConfirmDialog(
             title = uiString(R.string.l10n_devices_screen_remove_this_device_dd9dbda9),
-            message = "Remove ${displayName(device)}? NOOP will stop connecting to it. Its recorded data is " +
+            message = "Remove ${displayName(device)}? Meridian will stop connecting to it. Its recorded data is " +
                 "kept and you can re-add it any time.",
             confirmLabel = "Remove",
             destructive = true,
@@ -693,29 +691,12 @@ private fun StrapSwitcher(devices: List<PairedDeviceRow>, onSelect: (PairedDevic
     // #1300: a compact segmented switcher over the paired straps. The active one is highlighted; tapping
     // another opens the SAME "Make active?" confirmation the per-card action uses (via switchTarget) — no
     // accidental switch, history preserved. Switching-not-combining: scores stay single-owner-per-day.
-    val shape = RoundedCornerShape(50)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        devices.forEach { device ->
-            val isActive = device.status == DeviceStatus.active.name
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .background(if (isActive) Palette.accent.copy(alpha = 0.18f) else Color.Transparent)
-                    .border(1.dp, if (isActive) Palette.accent.copy(alpha = 0.45f) else Palette.hairline, shape)
-                    .then(if (isActive) Modifier else Modifier.clickable { onSelect(device) })
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    displayName(device),
-                    style = NoopType.caption,
-                    color = if (isActive) Palette.accent else Palette.textSecondary,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    val active = devices.firstOrNull { it.status == DeviceStatus.active.name } ?: devices.first()
+    SegmentedPillControl(
+        items = devices, selection = active, label = { displayName(it) },
+        onSelect = { if (it != active) onSelect(it) },
+        modifier = Modifier.fillMaxWidth(), adaptsToAvailableWidth = true,
+    )
 }
 
 @Composable
@@ -797,8 +778,7 @@ private fun DeviceCard(
     // The ACTIVE device is the hero: the liquid translucent-black frosted card (rgba(13,14,20,.80), radius
     // 26, white@0.11 hairline) so it floats over the day-of-sky, matching the liquid Today hero. Every other
     // card (paired / removed) keeps the crisp neutral NoopCard frosted surface.
-    val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val header: @Composable () -> Unit = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top,
@@ -806,15 +786,15 @@ private fun DeviceCard(
                 Icon(
                     imageVector = deviceIcon(device),
                     contentDescription = null,
-                    tint = if (isActive) Palette.accent else Palette.textSecondary,
+                    tint = if (isActive) Palette.textPrimary else Palette.textSecondary,
                     modifier = Modifier.size(28.dp),
                 )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Text(displayName(device), style = NoopType.headline, color = Palette.textPrimary)
-                    Text(profile.displayModel, style = NoopType.subhead, color = Palette.textSecondary)
+                    Text(displayName(device), style = AuraType.cardTitle, color = Palette.textPrimary)
+                    if (profile.displayModel != displayName(device)) Text(profile.displayModel, style = NoopType.subhead, color = if (isActive) heroText else Palette.textSecondary)
                 }
                 // Locally-adopted Oura is Beta: a non-dot Beta chip sits beside the usual state pill.
                 if (device.sourceKind == SourceKind.oura.name) {
@@ -823,6 +803,10 @@ private fun DeviceCard(
                 }
                 StatePill(device, isActive, isLiveConnected, bondRefused, isReconnecting)
             }
+    }
+    val body: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!isActive) header()
 
             // Honest local-takeover state row for an adopted Oura ring that is paired but not the
             // active+connected source right now. States the single-owner reality plainly (if the ring was
@@ -837,26 +821,19 @@ private fun DeviceCard(
 
             // What this device CAPTURES — honest, per-model (not the generic stored set, which would
             // mislabel e.g. a "Blood oxygen" chip when no SpO₂ % ever comes off the strap).
-            CapabilityInfoRow(Icons.Filled.FavoriteBorder, profile.captures)
-            // What NOOP USES it for — the scores / screens this device drives.
-            CapabilityInfoRow(Icons.Filled.Bolt, profile.powers)
-            // Honest footnote: the "*" estimates + the SpO₂/steps caveats.
-            if (profile.footnote.isNotEmpty()) {
-                Text(profile.footnote, style = NoopType.footnote, color = Palette.textTertiary)
+            CaptureChips(profile.captures.split(" · "))
+            // What NOOP USES it for, and the honest footnote: the "*" estimates + the SpO₂/steps caveats.
+            Fold(uiString(R.string.devices_about)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(profile.powers, style = NoopType.subhead, color = Palette.textPrimary)
+                    if (profile.footnote.isNotEmpty()) Text(profile.footnote, style = NoopType.footnote, color = Palette.textSecondary)
+                }
             }
 
             // #221: the full #78 pairing-refusal guidance, self-service right on the card instead of
             // buried in the strap log — only when the bond was genuinely refused.
             if (bondRefused && pairingHint != null) {
                 Text(pairingHint, style = NoopType.footnote, color = Palette.statusWarning)
-            }
-
-            // Live battery as a small liquid TUBE — the active+connected device's reported % (WHOOP, a
-            // generic strap or an FTMS machine all funnel into live.batteryPct). A genuine single-value
-            // progress bar, so a static (posed) LiquidTube is exactly right; it replaces the "· Battery x%"
-            // that used to sit in the text line below. The SAME `liveBatteryPct` binding drives it.
-            if (liveBatteryPct != null) {
-                BatteryTube(pct = liveBatteryPct)
             }
 
             // #592: strap pack voltage (mV → volts, 2dp) beside the percent, when the battery event has
@@ -909,15 +886,12 @@ private fun DeviceCard(
     }
 
     if (isActive) {
-        Box(
-            modifier = cardModifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(LIQUID_HERO_RADIUS))
-                .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-                .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIQUID_HERO_RADIUS))
-                .padding(18.dp),
-        ) {
-            body()
+        Column(modifier = cardModifier, verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            Column(Modifier.fillMaxWidth().heroSurface(Aura.Sage, 60.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                header()
+                BatteryDial(liveBatteryPct, device)
+            }
+            NoopCard(padding = 18.dp) { body() }
         }
     } else {
         NoopCard(
@@ -929,27 +903,25 @@ private fun DeviceCard(
     }
 }
 
-/**
- * The active+connected device's live battery as a small liquid tube. A posed (static) [LiquidTube] fills to
- * the reported percent in the accent, with a leading "Battery" label + the trailing %, so the same figure
- * that used to read as "· Battery x%" in the meta line now reads as the liquid vessel the design calls for.
- */
+/** The active device's dial: ticks filled to the live battery level around a white disc. Unlit when not connected. */
 @Composable
-private fun BatteryTube(pct: Int) {
-    val clamped = pct.coerceIn(0, 100)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.semantics { contentDescription = uiString(R.string.l10n_devices_screen_battery_clamped_2494c8c9, clamped) },
-    ) {
-        Text(uiString(R.string.l10n_devices_screen_battery_4a9be042), style = NoopType.footnote, color = Palette.textTertiary)
-        LiquidTube(
-            frac = clamped / 100.0,
-            tint = Palette.accent,
-            animated = false,
-            modifier = Modifier.weight(1f),
-        )
-        Text(uiString(R.string.l10n_devices_screen_clamped_1f39cebb, clamped), style = NoopType.footnote, color = Palette.textSecondary)
+private fun BatteryDial(pct: Int?, device: PairedDeviceRow) {
+    val spoken = pct?.let { uiString(R.string.l10n_devices_screen_battery_clamped_2494c8c9, it.coerceIn(0, 100)) }
+    Box(Modifier.size(268.dp).clearAndSetSemantics { if (spoken != null) contentDescription = spoken }, contentAlignment = Alignment.Center) {
+        AuraDial(pct?.let { it / 100.0 }, Modifier.matchParentSize())
+        Column(
+            Modifier.size(124.dp).shadow(18.dp, CircleShape)
+                .background(Brush.radialGradient(listOf(Color.White, Color(0xFFE4E6E8), Color(0xFFBFC4C8)), Offset(120f, 95f), 420f), CircleShape)
+                .border(4.dp, Color.White, CircleShape),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            val ink = Color(0xFF23262A)
+            if (pct == null) Icon(deviceIcon(device), contentDescription = null, tint = ink, modifier = Modifier.size(40.dp))
+            else {
+                Text("${pct.coerceIn(0, 100)}", style = AuraType.dot(44f), color = ink)
+                Text(uiString(R.string.l10n_devices_screen_battery_4a9be042), style = NoopType.caption, color = ink)
+            }
+        }
     }
 }
 
@@ -1156,22 +1128,8 @@ private fun AddDeviceButton(onClick: () -> Unit) {
 
 @Composable
 private fun WhoopFirstFooter() {
-    Row(
-        modifier = Modifier.padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            Icons.Filled.FavoriteBorder,
-            contentDescription = null,
-            tint = Palette.textTertiary,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            uiString(R.string.l10n_devices_screen_whoop_is_noop_s_primary_fully_1c9e67fd),
-            style = NoopType.footnote,
-            color = Palette.textTertiary,
-        )
+    FoldCard(uiString(R.string.devices_other)) {
+        Text(uiString(R.string.l10n_devices_screen_whoop_is_noop_s_primary_fully_1c9e67fd), style = NoopType.footnote, color = Palette.textSecondary)
     }
 }
 
@@ -1774,7 +1732,7 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
             captures = "Heart rate (live, best-effort)",
             powers = "Powers the live console + Effort. No Charge, Rest or Sleep",
             footnote = "Experimental: live heart rate where the band exposes it. Some bands need a pairing " +
-                "we can't do yet. NOOP will say so honestly and never show a made-up number. No sleep, " +
+                "we can't do yet. Meridian will say so honestly and never show a made-up number. No sleep, " +
                 "recovery, skin temp, SpO₂ or steps.",
         )
     }
@@ -1847,15 +1805,17 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
     )
 }
 
-/** One icon-prefixed info row (captures / powers) for a device card, matching the caption style. */
+/** What the device can measure, one small pill each. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CapabilityInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(icon, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(14.dp))
-        Text(text, style = NoopType.caption, color = Palette.textSecondary)
+private fun CaptureChips(names: List<String>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        names.forEach {
+            Text(
+                it, style = NoopType.caption, color = Palette.textPrimary,
+                modifier = Modifier.background(Palette.textPrimary.copy(alpha = 0.10f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 

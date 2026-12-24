@@ -1,19 +1,27 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.PermissionController
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,35 +31,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoGraph
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,730 +61,350 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import com.noop.analytics.Baselines
 import com.noop.ble.WhoopModel
 import com.noop.data.ImportSummary
 import com.noop.ingest.AppleHealthImporter
 import com.noop.ingest.HealthConnectImporter
 import com.noop.ingest.WhoopCsvImporter
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// MARK: - OnboardingScreen
+// MARK: - Setup
 //
-// Android's first-run flow mirrors the macOS OnboardingWizard shape: a paged,
-// full-screen sequence that sets expectations, scans/connects to the strap, captures
-// the profile values that power zones/calories, imports history, and then hands off to
-// the app shell. It uses the same AppViewModel/Repository/BLE client as the app itself.
+// Six pages between accepting the terms and the app: what it is, what to expect, the strap, you, your
+// history and alerts, and the look. Each page has its own moving colour, and the colour flows from one
+// page to the next. Everything can be skipped and changed later in Settings.
+
+private enum class SetupPage(val flow: FlowPreset, val titleRes: Int, val ctaRes: Int) {
+    Welcome(Flow.Welcome, 0, R.string.onboarding_cta_begin),
+    Expect(FlowPreset(0x6B62C8, 0x121A66, 0xC35399, 0), R.string.l10n_onboarding_screen_what_to_expect_ed98f851, R.string.onboarding_cta_continue),
+    Strap(FlowPreset(0x2A87DD, 0x0A1A5C, 0x62C6D8, 0), R.string.l10n_onboarding_screen_find_your_strap_fe460461, R.string.onboarding_cta_continue),
+    You(FlowPreset(0xD968A8, 0x4C0F3A, 0xF08A6E, 0), R.string.l10n_onboarding_screen_about_you_5c4698b6, R.string.onboarding_cta_continue),
+    History(FlowPreset(0x5FA98C, 0x123A34, 0xC9D86A, 0), R.string.setup_history_title, R.string.onboarding_cta_continue),
+    Look(FlowPreset(0xE0532F, 0x3A1250, 0xF2A24A, 0), R.string.l10n_onboarding_screen_make_it_yours_54135155, R.string.onboarding_cta_enter),
+}
 
 @Composable
 fun OnboardingScreen(viewModel: AppViewModel, onFinished: () -> Unit) {
     val context = LocalContext.current
-    val pages = remember { OnboardingPage.entries }
-    // rememberSaveable so a config change (rotation, dark-mode, font-scale, locale,
-    // multi-window) doesn't recreate the Activity and throw the user back to page 1.
-    var pageIndex by rememberSaveable { mutableIntStateOf(0) }
-    val page = pages[pageIndex]
+    val pages = SetupPage.entries
+    // Saved, so turning the phone or changing its language does not send anyone back to page one.
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    val page = pages[at.coerceIn(0, pages.lastIndex)]
     val live by viewModel.live.collectAsState()
+    var alerts by rememberSaveable { mutableStateOf(true) }
 
-    // The bonded celebration only makes sense once a strap is actually bonded. Auto-advance to it
-    // the moment that happens on the Connect step (mirrors macOS's scan → celebration), and skip
-    // it in both directions when nothing is bonded so it never shows a false "You're connected".
-    LaunchedEffect(live.bonded) {
-        if (live.bonded && page == OnboardingPage.Connect) pageIndex++
+    val bluetooth = remember { blePermissions() }
+    fun missing(permission: String) = ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+    // Android's own prompt is raised only by the button that explains it, once. After an answer, either
+    // way, the same button moves on.
+    var askedBluetooth by rememberSaveable { mutableStateOf(bluetooth.none { missing(it) }) }
+    val bluetoothPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        askedBluetooth = true
+        if (bluetooth.none { missing(it) }) viewModel.connect(promoteService = false)
     }
+    val alertsPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { at++ }
 
-    fun complete() {
-        // Onboarding deferred the foreground promotion; do it now if a strap is live.
-        viewModel.promoteBackgroundConnectionIfActive()
-        onFinished()
-    }
-
-    // Each permission is requested as the user LEAVES the step that explains it — never on top of
-    // the explaining screen, and never at launch: Bluetooth on the "before you connect" step,
-    // notifications on the dedicated notifications step. We advance once the prompt is dismissed,
-    // whatever the result. blePermissions() is the same shared source of truth Live/Settings use.
-    val blePerms = remember { blePermissions() }
-    val bleAdvanceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { pageIndex++ }
-    val notifAdvanceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { pageIndex++ }
-
-    fun advance() {
-        when (page) {
-            OnboardingPage.Bluetooth -> {
-                val granted = blePerms.all {
-                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-                }
-                if (!granted) { bleAdvanceLauncher.launch(blePerms); return }
+    fun next() {
+        // Read here, not captured: references to one local function count as equal, so the button may keep the first.
+        val page = pages[at]
+        when {
+            page == SetupPage.Strap && !askedBluetooth -> bluetoothPrompt.launch(bluetooth)
+            page == SetupPage.History && alerts && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                missing(Manifest.permission.POST_NOTIFICATIONS) -> alertsPrompt.launch(Manifest.permission.POST_NOTIFICATIONS)
+            at < pages.lastIndex -> at++
+            else -> {
+                // Setup held back the foreground service; start it now if a strap is connected.
+                viewModel.promoteBackgroundConnectionIfActive()
+                onFinished()
             }
-            OnboardingPage.Connect -> {
-                // No strap bonded → skip the celebration and go straight to Profile.
-                if (!live.bonded) { pageIndex = pages.indexOf(OnboardingPage.Profile); return }
-            }
-            OnboardingPage.Notifications -> {
-                val needsNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-                if (needsNotif) { notifAdvanceLauncher.launch(Manifest.permission.POST_NOTIFICATIONS); return }
-            }
-            else -> {}
         }
-        pageIndex++
     }
+    BackHandler(enabled = at > 0) { at-- }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Palette.surfaceBase,
-    ) {
-        // Design Reset: the flow sits on a flat opaque surfaceBase substrate — no scenic starfield
-        // hero behind the steps (mirrors the iOS onboarding's clean surfaceBase background). Each
-        // step's read-outs live on flat opaque NoopCards over this canvas, not floating on a scene.
-        Box(modifier = Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
+        AuraCanvas(Modifier.matchParentSize())
+        SetupBackdrop(page, Modifier.matchParentSize())
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                // Edge-to-edge (setDecorFitsSystemWindows=false) draws under the system bars,
-                // so inset for them here — the onboarding has no Scaffold to do it for us.
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = Metrics.screenPadding)
-                .padding(top = 16.dp, bottom = 16.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Metrics.screenPadding).padding(top = 14.dp, bottom = 14.dp),
         ) {
-            OnboardingTopBar(
-                page = pageIndex + 1,
-                total = pages.size,
-                progress = (pageIndex + 1).toFloat() / pages.size.toFloat(),
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 44.dp, bottom = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                when (page) {
-                    OnboardingPage.Welcome -> WelcomeStep()
-                    OnboardingPage.WhatItDoes -> WhatItDoesStep()
-                    OnboardingPage.Expectations -> ExpectationsStep()
-                    OnboardingPage.Bluetooth -> BluetoothStep()
-                    OnboardingPage.Wear -> WearStep()
-                    OnboardingPage.Connect -> ConnectStep(viewModel)
-                    OnboardingPage.Bonded -> BondedStep(viewModel)
-                    OnboardingPage.Profile -> ProfileStep()
-                    OnboardingPage.Import -> ImportStep(viewModel)
-                    OnboardingPage.Notifications -> NotificationsStep()
-                    OnboardingPage.Appearance -> AppearanceStep()
-                    OnboardingPage.Done -> DoneStep()
-                }
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (at > 0) RoundButton(Icons.AutoMirrored.Filled.ArrowBack, uiString(R.string.l10n_onboarding_screen_back_b52b36b7)) { at-- }
+                Spacer(Modifier.weight(1f))
+                PageDots(at, pages.size, uiString(R.string.l10n_onboarding_screen_page_total_50b38f9a, at + 1, pages.size))
             }
-
-            OnboardingFooter(
-                canGoBack = pageIndex > 0,
-                cta = uiString(page.ctaRes),
-                onBack = {
-                    var target = pageIndex - 1
-                    // Skip the bonded celebration going back when nothing is bonded.
-                    if (target >= 0 && pages[target] == OnboardingPage.Bonded && !live.bonded) target--
-                    if (target >= 0) pageIndex = target
+            AnimatedContent(
+                page, Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    val way = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(spring(0.9f, 260f)) { it / 3 * way } + fadeIn(tween(320, 80))) togetherWith
+                        (slideOutHorizontally(tween(260)) { -it / 5 * way } + fadeOut(tween(180)))
                 },
-                onNext = {
-                    if (pageIndex == pages.lastIndex) {
-                        complete()
-                    } else {
-                        advance()
+            ) { shown ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 16.dp),
+                    verticalArrangement = if (shown == SetupPage.Welcome) Arrangement.Bottom else Arrangement.spacedBy(10.dp),
+                ) {
+                    if (shown.titleRes != 0) Text(
+                        uiString(shown.titleRes).lowercase(), style = AuraType.dot(42f).copy(lineHeight = androidx.compose.ui.unit.TextUnit(44f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                        color = onFlow, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp).semantics { heading() },
+                    )
+                    when (shown) {
+                        SetupPage.Welcome -> WelcomePage()
+                        SetupPage.Expect -> ExpectPage()
+                        SetupPage.Strap -> StrapPage(viewModel, askedBluetooth)
+                        SetupPage.You -> YouPage()
+                        SetupPage.History -> HistoryPage(viewModel, alerts) { alerts = it }
+                        SetupPage.Look -> LookPage()
                     }
+                }
+            }
+            AuraCta(
+                uiString(if (page == SetupPage.Strap && !askedBluetooth) R.string.setup_allow_bluetooth else page.ctaRes),
+                Modifier.fillMaxWidth(),
+                icon = when {
+                    page == SetupPage.Strap && !askedBluetooth -> Icons.Filled.Bluetooth
+                    page == SetupPage.Strap && live.bonded || page == SetupPage.Look -> Icons.Filled.Check
+                    else -> Icons.AutoMirrored.Filled.ArrowForward
                 },
-            )
-        }
-        }
-    }
-}
-
-private enum class OnboardingPage(val ctaRes: Int) {
-    Welcome(R.string.onboarding_cta_begin),
-    WhatItDoes(R.string.onboarding_cta_continue),
-    Expectations(R.string.onboarding_cta_continue),
-    Bluetooth(R.string.onboarding_cta_continue),
-    Wear(R.string.onboarding_cta_continue),
-    Connect(R.string.onboarding_cta_continue),
-    Bonded(R.string.onboarding_cta_continue),
-    Profile(R.string.onboarding_cta_save_continue),
-    Import(R.string.onboarding_cta_continue),
-    Notifications(R.string.onboarding_cta_continue),
-    Appearance(R.string.onboarding_cta_continue),
-    Done(R.string.onboarding_cta_enter);
-}
-
-// MARK: - Shell
-
-@Composable
-private fun OnboardingTopBar(page: Int, total: Int, progress: Float) {
-    val animated by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(Motion.durationStandard),
-        label = uiString(R.string.l10n_onboarding_screen_onboardingprogress_6e1e5c29),
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Overline("NOOP", color = Palette.accent)
-            Spacer(Modifier.weight(1f))
-            Text(uiString(R.string.l10n_onboarding_screen_page_total_50b38f9a, page, total), style = NoopType.captionNumber, color = Palette.textTertiary)
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Palette.hairline),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animated)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Palette.accent),
+                onClick = ::next,
             )
         }
     }
 }
 
+/** The page's moving colour. Changing page pours one set of colours into the next. */
 @Composable
-private fun OnboardingFooter(
-    canGoBack: Boolean,
-    cta: String,
-    onBack: () -> Unit,
-    onNext: () -> Unit,
-) {
+private fun SetupBackdrop(page: SetupPage, modifier: Modifier) {
+    @Composable fun blend(rgb: Int): Int = animateColorAsState(Color(0xFF000000.toInt() or rgb), tween(1100), label = "flow").value.toArgb() and 0xFFFFFF
+    val flow = FlowPreset(blend(page.flow.a), blend(page.flow.b), blend(page.flow.c), Palette.surfaceBase.toArgb() and 0xFFFFFF)
+    // The welcome colour ends above the text. Later pages let it run on behind the cards.
+    val from by animateFloatAsState(if (page == SetupPage.Welcome) 0.30f else 0.10f, tween(900), label = "from")
+    val to by animateFloatAsState(if (page == SetupPage.Welcome) 0.72f else 0.94f, tween(900), label = "to")
+    Box(modifier.auraFlow(flow, fadeFrom = from, fadeTo = to))
+}
+
+@Composable
+private fun PageDots(at: Int, total: Int, spoken: String) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Metrics.gap),
-        horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(end = 8.dp).semantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(
-            onClick = onBack,
-            enabled = canGoBack,
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = Palette.textPrimary,
-                disabledContentColor = Palette.textTertiary,
-            ),
-            modifier = Modifier.weight(0.9f),
-        ) {
-            Text(uiString(R.string.l10n_onboarding_screen_back_b52b36b7), style = NoopType.subhead)
-        }
-        Button(
-            onClick = onNext,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Palette.accent,
-                contentColor = Palette.surfaceBase,
-            ),
-            modifier = Modifier.weight(1.4f),
-        ) {
-            Text(cta, style = NoopType.headline)
+        repeat(total) { i ->
+            val w by animateFloatAsState(if (i == at) 22f else 7f, spring(0.7f, 400f), label = "dot")
+            Box(Modifier.width(w.dp).height(7.dp).background(if (i == at) Aura.Lime else onFlow.copy(alpha = if (i < at) 0.9f else 0.35f), CircleShape))
         }
     }
 }
 
-@Composable
-private fun StepShell(
-    title: String? = null,
-    subtitle: String? = null,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        if (title != null || subtitle != null) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                title?.let {
-                    // Big SF-Rounded hero headline — the onboarding's first-impression voice.
-                    Text(
-                        it,
-                        style = NoopType.display(30f),
-                        color = Palette.textPrimary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                subtitle?.let {
-                    Text(
-                        it,
-                        style = NoopType.body,
-                        color = Palette.textSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        content()
-    }
-}
+/** Words on the upper, coloured part of a page. Before Android 13 that part is pale in the light theme. */
+private val onFlow: Color
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || !Palette.isLight) Color.White else Palette.textPrimary
 
-// MARK: - Steps
+// MARK: - Pages
 
 @Composable
-private fun WelcomeStep() {
-    StepShell {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 430.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // The NOOP mark centred on a flat brushed-titanium hero tile (the metallic titanium ramp, a
-            // reset token — no gold). Clean and flat: a hairline rim, no bloom.
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(150.dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(*Palette.titaniumGradient.toTypedArray()))
-                        .border(1.dp, Palette.hairline, CircleShape),
-                )
-                BrandMark(size = 104.dp)
-            }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_all_your_data_none_of_the_6fc6f26d),
-                style = NoopType.title2,
-                color = Palette.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_a_private_window_into_your_recovery_b8dd2ff2),
-                style = NoopType.body,
-                color = Palette.textTertiary,
-                textAlign = TextAlign.Center,
-            )
-        }
+private fun WelcomePage() {
+    // The colour has melted into the page by the time it reaches the words.
+    val ink = Palette.textPrimary
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AutoSizeValue("meridian", style = AuraType.dot(96f), color = ink, minScale = 0.4f)
+        Text(uiString(R.string.l10n_onboarding_screen_all_your_data_none_of_the_6fc6f26d), style = NoopType.title2, color = ink)
     }
 }
 
 @Composable
-private fun WhatItDoesStep() {
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_what_noop_does_b25b362d),
-        subtitle = uiString(R.string.onboarding_three_promises),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            FeatureRow(
-                icon = Icons.Filled.AutoGraph,
-                tint = Palette.accent,
-                title = uiString(R.string.l10n_onboarding_screen_see_recovery_clearly_d8db34a9),
-                body = uiString(R.string.onboarding_recovery_body),
-            )
-            FeatureRow(
-                icon = Icons.Filled.MonitorHeart,
-                tint = Palette.accent,
-                title = uiString(R.string.l10n_onboarding_screen_watch_your_heart_live_8c9c1267),
-                body = uiString(R.string.onboarding_live_hr_body),
-            )
-            FeatureRow(
-                icon = Icons.Filled.Lock,
-                tint = Palette.statusPositive,
-                title = uiString(R.string.l10n_onboarding_screen_own_your_data_offline_997fe15e),
-                body = uiString(R.string.onboarding_local_data_body),
-            )
+private fun ExpectPage() {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FactCard("0", uiString(R.string.setup_fact_cloud), Aura.Rest, Modifier.weight(1f)) { f ->
+            // An empty row: nothing is sent anywhere.
+            dotRail(18 * density, size.width - 18 * density, 18, { size.height - 30 * density }) { Triple(1.1f, 0.5f * f, Color.White) }
         }
+        FactCard("3", uiString(R.string.setup_fact_scores), Aura.Charge, Modifier.weight(1f)) { f ->
+            for (k in 0..2) dotProgress(18 * density, size.width - 18 * density, size.height - (20 + k * 17) * density, 18, f * (0.45f + 0.2f * k), marker = null)
+        }
+    }
+    val nights = Baselines.minNightsSeed
+    FactCard("$nights", uiString(R.string.setup_fact_nights), Aura.Effort, Modifier.fillMaxWidth()) { f ->
+        // One mark per night: the ones that teach the app your normal are lit.
+        val n = 14
+        for (i in 0 until n) {
+            val x = 24 * density + (size.width - 48 * density) * i / (n - 1)
+            val lit = i < nights
+            drawCircle(if (lit) Aura.Lime else Color.White, (if (lit) 6f * f else 3f) * density, Offset(x, size.height - 32 * density), alpha = if (lit) 1f else 0.4f)
+        }
+    }
+    Text(uiString(R.string.setup_fact_honest), style = NoopType.subhead, color = Palette.textPrimary.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+}
+
+/** One fact: a big figure, a few words and a small drawing of it. */
+@Composable
+private fun FactCard(figure: String, words: String, preset: AuraPreset, modifier: Modifier, art: DrawScope.(Float) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val f by animateFloatAsState(if (shown) 1f else 0f, tween(1000, 200), label = "fact")
+    Column(modifier.height(188.dp).aura(preset, radius = 52.dp).drawBehind { art(f) }.padding(start = 22.dp, end = 14.dp, top = 18.dp)) {
+        Text(figure, style = AuraType.dot(60f), color = Color.White)
+        Text(words, style = NoopType.subhead, color = Color.White.copy(alpha = 0.85f), maxLines = 2)
     }
 }
 
 @Composable
-private fun ExpectationsStep() {
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_what_to_expect_ed98f851),
-        subtitle = uiString(R.string.onboarding_expectations_subtitle),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            AppChangelog.expectations.forEach { e ->
-                ExpectationCard(e)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BluetoothStep() {
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_a_quick_word_before_you_connect_5a29015a),
-        subtitle = uiString(R.string.onboarding_bluetooth_subtitle),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            IconBadge(icon = Icons.Filled.Bluetooth, tint = Palette.accent, size = 86)
-            InfoCard(
-                icon = Icons.Filled.Lock,
-                tint = Palette.statusPositive,
-                title = uiString(R.string.l10n_onboarding_screen_nothing_leaves_your_phone_502d5d0c),
-                message = uiString(R.string.onboarding_bluetooth_local_body),
-            )
-            Checkline(uiString(R.string.onboarding_bluetooth_permission))
-            Checkline(uiString(R.string.onboarding_whoop_pairing_mode))
-        }
-    }
-}
-
-@Composable
-private fun WearStep() {
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_put_your_strap_on_031d4807),
-        subtitle = uiString(R.string.onboarding_wear_subtitle),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            IconBadge(icon = Icons.Filled.Sensors, tint = Palette.accent, size = 86)
-            NoopCard(padding = 18.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Checkline(uiString(R.string.onboarding_wear_snug))
-                    Checkline(uiString(R.string.onboarding_wear_charge))
-                    Checkline(uiString(R.string.onboarding_wear_nearby))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConnectStep(viewModel: AppViewModel) {
+private fun StrapPage(viewModel: AppViewModel, allowed: Boolean) {
     val context = LocalContext.current
     val live by viewModel.live.collectAsState()
-    val selectedModel by viewModel.selectedModel.collectAsState()
-
-    val blePerms = remember { blePermissions() }
-    // The Scan button goes through the same shared gate as Live/Settings (requests the permission
-    // if missing, then connects). Onboarding connects without promoting the foreground service —
-    // OnboardingScreen promotes it on completion. See AppViewModel.connect(promoteService).
-    val requestConnect = rememberRequestScan { viewModel.connect(promoteService = false) }
-    var autoConnectStarted by rememberSaveable { mutableStateOf(false) }
-
-    val bleGranted = blePerms.all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
-
-    LaunchedEffect(Unit) {
-        if (!autoConnectStarted && !live.bonded && !live.connected && !live.scanning) {
-            autoConnectStarted = true
-            // Only auto-scan if permission is already in hand (granted on the Bluetooth step). We
-            // never raise the OS prompt here — that would land on top of this step's own content.
-            if (bleGranted) viewModel.connect(promoteService = false)
+    val model by viewModel.selectedModel.collectAsState()
+    // Setup connects without the foreground service. OnboardingScreen starts it at the end.
+    val scan = rememberRequestScan { viewModel.connect(promoteService = false) }
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(allowed) {
+        val granted = blePermissions().all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        if (granted && !started && !live.bonded && !live.connected && !live.scanning) {
+            started = true
+            viewModel.connect(promoteService = false)
         }
     }
-
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_find_your_strap_fe460461),
-        subtitle = when {
-            live.bonded -> uiString(R.string.onboarding_connect_bonded_subtitle)
-            bleGranted -> uiString(R.string.onboarding_connect_searching_subtitle)
-            else -> uiString(R.string.onboarding_connect_permission_subtitle)
-        },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            IconBadge(
-                icon = if (live.bonded) Icons.Filled.CheckCircle else Icons.Filled.Bluetooth,
-                tint = if (live.bonded) Palette.statusPositive else Palette.accent,
-                size = 92,
-            )
-
-            val (label, tone, pulsing) = when {
-                live.encryptedBond -> Triple(uiString(R.string.onboarding_state_bonded_streaming), StrandTone.Positive, true)
-                live.bonded -> Triple(uiString(R.string.onboarding_state_live_hr_unpaired), StrandTone.Warning, true)
-                live.connected -> Triple(uiString(R.string.onboarding_state_connected_pairing), StrandTone.Warning, true)
-                live.scanning -> Triple(uiString(R.string.onboarding_state_searching), StrandTone.Accent, true)
-                else -> Triple(uiString(R.string.onboarding_state_ready_scan), StrandTone.Neutral, false)
-            }
-            StatePill(label, tone = tone, pulsing = pulsing, showsDot = true)
-
-            live.statusNote?.let {
-                Text(
-                    it,
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            if (!live.bonded) {
-                NoopCard(padding = 16.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(uiString(R.string.l10n_onboarding_screen_strap_02b88eeb), style = NoopType.footnote, color = Palette.textSecondary)
-                            SegmentedPillControl(
-                                items = WhoopModel.entries.toList(),
-                                selection = selectedModel,
-                                label = { it.displayName },
-                                onSelect = {
-                                    viewModel.setSelectedModel(it)
-                                    if (!live.bonded) {
-                                        viewModel.disconnect()
-                                        requestConnect()
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = { requestConnect() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Palette.accent,
-                                    contentColor = Palette.surfaceBase,
-                                ),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Filled.Bluetooth, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(uiString(R.string.onboarding_rescan), style = NoopType.body)
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.disconnect() },
-                                enabled = live.connected || live.scanning,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.statusCritical),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(uiString(R.string.l10n_onboarding_screen_stop_9e253470), style = NoopType.body)
-                            }
-                        }
-                    }
+    val state = when {
+        live.encryptedBond -> uiString(R.string.onboarding_state_bonded_streaming)
+        live.bonded -> uiString(R.string.onboarding_state_live_hr_unpaired)
+        live.connected -> uiString(R.string.onboarding_state_connected_pairing)
+        live.scanning -> uiString(R.string.onboarding_state_searching)
+        else -> uiString(R.string.onboarding_state_ready_scan)
+    }
+    val lit by animateFloatAsState(if (live.bonded) 1f else 0f, tween(900), label = "bond")
+    Box(Modifier.fillMaxWidth().aura(Aura.Azure, radius = 64.dp).padding(vertical = 26.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(248.dp).drawBehind {
+                val r = size.minDimension / 2
+                val sweep = AuraClock.time * 26f
+                tickRing(center, r * 0.80f, r * 0.94f, 80) { i ->
+                    // Searching: a bright wedge turns. Connected: every tick is lit.
+                    val behind = ((sweep - i) % 80f + 80f) % 80f
+                    val glow = if (live.scanning || live.connected) (1f - behind / 22f).coerceAtLeast(0f) else 0f
+                    val a = maxOf(0.22f, glow, lit)
+                    Tick(a, if (glow > 0.93f && lit < 1f) Aura.Lime else Color.White, 1.8f, 4f * glow)
                 }
-            }
-
-            InfoCard(
-                icon = Icons.Filled.Lock,
-                tint = Palette.statusPositive,
-                title = uiString(R.string.l10n_onboarding_screen_this_can_run_while_you_finish_cd7ef783),
-                message = uiString(R.string.onboarding_connect_background_body),
-            )
-
-            // WHOOP is NOOP's primary band, so onboarding leads with it — but it isn't required.
-            // Make that obvious so a non-WHOOP user doesn't feel stuck on this step (#415-adjacent):
-            // they can continue now and pair a heart-rate strap or import data afterwards.
-            if (!live.bonded) {
-                Text(
-                    uiString(R.string.l10n_onboarding_screen_no_whoop_you_can_still_continue_ec58d88d),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-    }
-}
-
-// A short celebration once the strap bonds — the Connect step auto-advances here on bond, and
-// the nav skips it entirely when nothing is bonded (mirrors the macOS scan → bonded moment).
-@Composable
-private fun BondedStep(viewModel: AppViewModel) {
-    val live by viewModel.live.collectAsState()
-    StepShell {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 430.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                dottedCircle(center, r * 0.68f, 0.45f)
+            },
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                RecoveryRing(score = 100.0, diameter = 200.dp, lineWidth = 14.dp, showsLabel = false)
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = Palette.statusPositive,
-                    modifier = Modifier.size(54.dp),
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val battery = live.batteryPct
+                if (live.bonded && battery != null) {
+                    Text(uiString(R.string.l10n_today_screen_pct_ee63e247, battery.toInt()), style = AuraType.dot(54f), color = Color.White)
+                } else {
+                    Icon(if (live.bonded) Icons.Filled.Check else Icons.Filled.Bluetooth, null, tint = Color.White, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text(state, style = NoopType.subhead, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.width(150.dp))
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_you_re_connected_7e06aee0),
-                style = NoopType.title1,
-                color = Palette.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                live.batteryPct?.let { uiString(R.string.onboarding_strap_bonded_battery, it.toInt()) }
-                    ?: uiString(R.string.onboarding_strap_bonded_ready),
-                style = NoopType.body,
-                color = Palette.textSecondary,
-                textAlign = TextAlign.Center,
-            )
         }
     }
+    live.statusNote?.let { Text(it, style = NoopType.footnote, color = Palette.textPrimary.copy(alpha = 0.8f), modifier = Modifier.padding(horizontal = 10.dp)) }
+    if (live.bonded) return
+    BeadChoice(
+        WhoopModel.entries.toList(), model, { it.displayName },
+        onSelect = {
+            viewModel.setSelectedModel(it)
+            if (allowed) { viewModel.disconnect(); scan() }
+        },
+        Modifier.fillMaxWidth(), tint = Color(0xFF4E9BE0),
+    )
+    if (allowed) Row(
+        Modifier.fillMaxWidth().height(48.dp).matteGlass(RoundedCornerShape(50), Color.White.copy(alpha = 0.06f))
+            .clickable(role = Role.Button) { if (live.scanning || live.connected) viewModel.disconnect() else scan() },
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            uiString(if (live.scanning || live.connected) R.string.l10n_onboarding_screen_stop_9e253470 else R.string.onboarding_rescan),
+            style = NoopType.subhead, color = Palette.textPrimary,
+        )
+    }
+    Text(uiString(R.string.setup_strap_hint), style = NoopType.subhead, color = Palette.textPrimary.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
 }
 
+private val YOU_TINT = Color(0xFFD968A8)
+
 @Composable
-private fun ProfileStep() {
+private fun YouPage() {
     val context = LocalContext.current
     val profile = remember { ProfileStore.from(context.applicationContext) }
-    // The stored profile is always SI. Body measurements and exercise distance can follow regional
-    // conventions independently; an unset distance choice follows the body choice for compatibility.
-    var unitSystem by remember { mutableStateOf(UnitPrefs.system(context)) }
-    var distanceSystemRaw by remember {
-        mutableStateOf(NoopPrefs.of(context).getString(NoopPrefs.KEY_DISTANCE_UNIT_SYSTEM, "") ?: "")
+    // Stored values are always metric. The pills only change how they are shown.
+    var units by remember { mutableStateOf(UnitPrefs.system(context)) }
+    var distanceRaw by remember { mutableStateOf(NoopPrefs.of(context).getString(NoopPrefs.KEY_DISTANCE_UNIT_SYSTEM, "") ?: "") }
+    var age by remember { mutableIntStateOf(profile.age) }
+    var weight by remember { mutableStateOf(profile.weightKg) }
+    var height by remember { mutableStateOf(profile.heightCm) }
+    var sex by remember { mutableStateOf(profile.sex) }
+
+    val ageName = uiString(R.string.l10n_onboarding_screen_age_ff9f1ff3)
+    MeasureCard(ageName, "$age", uiString(R.string.onboarding_years)) {
+        RulerPicker(age - 13, 88, { age = it + 13; profile.setAge(age) }, ageName, uiString(R.string.onboarding_age_accessibility, age), longEvery = 10)
     }
-    val distanceUnitSystem = UnitPrefs.resolveDistance(unitSystem, distanceSystemRaw)
-    var rev by remember { mutableIntStateOf(0) }
-    fun mutate(block: () -> Unit) {
-        block()
-        rev++
+    val weightName = uiString(R.string.l10n_onboarding_screen_weight_69c0b815)
+    val weightText = UnitFormatter.massFromKilograms(weight, units)
+    MeasureCard(weightName, weightText.substringBefore(' '), weightText.substringAfter(' ', "")) {
+        RulerPicker(
+            ((weight - 30.0) * 2).roundToInt().coerceIn(0, 440), 441, { weight = 30.0 + it / 2.0; profile.weightKg = weight },
+            weightName, weightText, longEvery = 10, stepWidth = 8.dp,
+        )
     }
-    @Suppress("UNUSED_VARIABLE") val tick = rev
+    val heightName = uiString(R.string.l10n_onboarding_screen_height_3f608b49)
+    val heightText = UnitFormatter.heightFromCentimeters(height, units)
+    MeasureCard(heightName, if (units == UnitSystem.METRIC) heightText.substringBefore(' ') else heightText, if (units == UnitSystem.METRIC) "cm" else "") {
+        RulerPicker((height.roundToInt() - 120).coerceIn(0, 110), 111, { height = (it + 120).toDouble(); profile.heightCm = height }, heightName, heightText, longEvery = 10)
+    }
+    BeadChoice(
+        ONBOARDING_SEX_OPTIONS, ONBOARDING_SEX_OPTIONS.firstOrNull { it.tag == sex } ?: ONBOARDING_SEX_OPTIONS[0], { uiString(it.labelRes) },
+        { sex = it.tag; profile.sex = it.tag }, Modifier.fillMaxWidth().semantics { contentDescription = uiString(R.string.onboarding_sex) }, tint = YOU_TINT,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val both = listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)
+        BeadChoice(both, units, { if (it == UnitSystem.METRIC) "kg" else "lb" }, { units = it; NoopPrefs.setUnitSystem(context, it) }, Modifier.weight(1f), tint = YOU_TINT)
+        // Kept apart from weight on purpose: pounds with kilometres is a common mix.
+        BeadChoice(both, UnitPrefs.resolveDistance(units, distanceRaw), { if (it == UnitSystem.METRIC) "km" else "mi" }, {
+            distanceRaw = it.raw
+            NoopPrefs.setDistanceUnitSystem(context, it)
+        }, Modifier.weight(1f), tint = YOU_TINT)
+    }
+}
 
-    // Wheel-picker option lists — replace the +/- stepper tap-spamming with a tap-to-scroll selector. The
-    // stored profile stays SI; Weight/Height option labels re-format per the live unit system, and the
-    // picker maps the chosen index back to SI on select. Age is 13..100 (matches setAge's clamp).
-    val ageSteps = remember { (13..100).toList() }
-    val weightSteps = remember { generateSequence(30.0) { it + 0.5 }.takeWhile { it <= 250.0001 }.toList() }
-    val heightSteps = remember { (120..230).toList() }
-    val ageOptions = remember { ageSteps.map { "$it" } }
-    val weightOptions = remember(unitSystem) { weightSteps.map { UnitFormatter.massFromKilograms(it, unitSystem) } }
-    val heightOptions = remember(unitSystem) { heightSteps.map { UnitFormatter.heightFromCentimeters(it.toDouble(), unitSystem) } }
-
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_about_you_5c4698b6),
-        subtitle = uiString(R.string.onboarding_profile_subtitle),
-    ) {
-        NoopCard(padding = 18.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ProfileFieldRow(label = uiString(R.string.l10n_onboarding_screen_age_ff9f1ff3)) {
-                    WheelPickerField(
-                        value = "${profile.age}",
-                        unit = uiString(R.string.onboarding_years),
-                        accessibility = uiString(R.string.onboarding_age_accessibility, profile.age),
-                        options = ageOptions,
-                        selectedIndex = ageSteps.indexOf(profile.age).coerceAtLeast(0),
-                        dialogTitle = uiString(R.string.l10n_onboarding_screen_age_ff9f1ff3),
-                        // #146: age derives from a stored date of birth; setAge re-anchors it (clamped 13..100).
-                        onSelected = { mutate { profile.setAge(ageSteps[it]) } },
-                    )
-                }
-                ThinDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(uiString(R.string.onboarding_sex), color = Palette.textTertiary)
-                    SegmentedPillControl(
-                        items = ONBOARDING_SEX_OPTIONS,
-                        selection = ONBOARDING_SEX_OPTIONS.firstOrNull { it.tag == profile.sex }
-                            ?: ONBOARDING_SEX_OPTIONS[0],
-                        label = { uiString(it.labelRes) },
-                        onSelect = { mutate { profile.sex = it.tag } },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                ThinDivider()
-                // Keep the two choices explicit: "Metric/Imperial" alone cannot describe common mixed
-                // conventions such as Canadian pounds with kilometres.
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(uiString(R.string.units_body_measurements), color = Palette.textTertiary)
-                    SegmentedPillControl(
-                        items = listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL),
-                        selection = unitSystem,
-                        label = { if (it == UnitSystem.METRIC) uiString(R.string.onboarding_metric) else uiString(R.string.onboarding_imperial) },
-                        onSelect = {
-                            unitSystem = it
-                            NoopPrefs.setUnitSystem(context, it)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                ThinDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(uiString(R.string.units_exercise_distance_pace), color = Palette.textTertiary)
-                    SegmentedPillControl(
-                        items = listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL),
-                        selection = distanceUnitSystem,
-                        label = {
-                            if (it == UnitSystem.METRIC) uiString(R.string.units_kilometres)
-                            else uiString(R.string.units_miles)
-                        },
-                        onSelect = {
-                            distanceSystemRaw = it.raw
-                            NoopPrefs.setDistanceUnitSystem(context, it)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                ThinDivider()
-                ProfileFieldRow(label = uiString(R.string.l10n_onboarding_screen_weight_69c0b815)) {
-                    WheelPickerField(
-                        // Full re-labelled string (e.g. "74.5 kg" / "164.2 lb"); unit folded into value.
-                        value = UnitFormatter.massFromKilograms(profile.weightKg, unitSystem),
-                        accessibility = uiString(R.string.l10n_onboarding_screen_weight_69c0b815),
-                        options = weightOptions,
-                        selectedIndex = weightSteps.indices.minByOrNull { kotlin.math.abs(weightSteps[it] - profile.weightKg) } ?: 0,
-                        dialogTitle = uiString(R.string.l10n_onboarding_screen_weight_69c0b815),
-                        onSelected = { mutate { profile.weightKg = weightSteps[it] } },
-                    )
-                }
-                ThinDivider()
-                ProfileFieldRow(label = uiString(R.string.l10n_onboarding_screen_height_3f608b49)) {
-                    WheelPickerField(
-                        value = UnitFormatter.heightFromCentimeters(profile.heightCm, unitSystem),
-                        accessibility = uiString(R.string.l10n_onboarding_screen_height_3f608b49),
-                        options = heightOptions,
-                        selectedIndex = heightSteps.indices.minByOrNull { kotlin.math.abs(heightSteps[it] - profile.heightCm) } ?: 0,
-                        dialogTitle = uiString(R.string.l10n_onboarding_screen_height_3f608b49),
-                        onSelected = { mutate { profile.heightCm = heightSteps[it].toDouble() } },
-                    )
-                }
-            }
+/** A measurement: its name, the figure in dots and the ruler that sets it. */
+@Composable
+private fun MeasureCard(name: String, figure: String, unit: String, ruler: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().aura(Aura.Orchid, radius = 44.dp).padding(top = 14.dp, bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = AuraType.cardTitle, color = Color.White, modifier = Modifier.weight(1f))
+            Text(figure, style = AuraType.dot(40f), color = Color.White, maxLines = 1)
+            if (unit.isNotEmpty()) Text(unit, style = NoopType.subhead, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 6.dp, top = 12.dp))
         }
-
-        Row(
-            modifier = Modifier.semantics { contentDescription = uiString(R.string.l10n_onboarding_screen_estimated_max_heart_rate_profile_hrmax_622da889, profile.hrMax) },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(Icons.Filled.FavoriteBorder, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(17.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_estimated_max_heart_rate_profile_hrmax_06356290, profile.hrMax),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-            )
-        }
+        ruler()
     }
 }
 
 @Composable
-private fun ImportStep(viewModel: AppViewModel) {
+private fun HistoryPage(viewModel: AppViewModel, alerts: Boolean, onAlerts: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // busy stays transient: a config change / process death cancels the import coroutine,
@@ -868,419 +484,92 @@ private fun ImportStep(viewModel: AppViewModel) {
         }
     }
 
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_bring_your_history_5b8775c9),
-        subtitle = uiString(R.string.onboarding_import_subtitle),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val source = @Composable { title: String, preset: AuraPreset, enabled: Boolean, onClick: () -> Unit ->
+        Row(
+            Modifier.fillMaxWidth().height(84.dp).aura(preset, radius = 42.dp, alpha = if (enabled) 1f else 0.5f)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(start = 26.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(icon = Icons.Filled.Storage, tint = Palette.accent, size = 82)
-            InfoCard(
-                icon = Icons.Filled.AutoGraph,
-                tint = Palette.accent,
-                title = uiString(R.string.l10n_onboarding_screen_history_fills_the_dashboard_immediately_9728dde5),
-                message = uiString(R.string.onboarding_import_history_body),
-            )
-
-            NoopCard(padding = 16.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OnboardingActionButton(
-                        label = uiString(R.string.l10n_onboarding_screen_import_whoop_export_zip_16f4176b),
-                        icon = Icons.Filled.FileUpload,
-                        enabled = !busy,
-                    ) { whoopImportLauncher.launch(arrayOf("*/*")) }
-                    OnboardingActionButton(
-                        label = uiString(R.string.l10n_onboarding_screen_import_from_health_connect_35d55e21),
-                        icon = Icons.Filled.MonitorHeart,
-                        enabled = !busy && healthConnectAvailable,
-                    ) { startHealthConnect() }
-                    if (healthConnectAvailable) {
-                        HealthConnectCategorySelector(
-                            selected = hcReadCategories,
-                            onSelectionChange = { categories ->
-                                hcReadCategories = categories
-                                HealthConnectImporter.setSelectedCategories(context, categories)
-                            },
-                        )
-                    }
-                    OnboardingActionButton(
-                        label = uiString(R.string.l10n_onboarding_screen_import_apple_health_export_077b5624),
-                        icon = Icons.Filled.FavoriteBorder,
-                        enabled = !busy,
-                    ) { appleImportLauncher.launch(arrayOf("*/*")) }
-                }
-            }
-
-            if (!healthConnectAvailable) {
-                Text(
-                    uiString(R.string.l10n_onboarding_screen_health_connect_is_not_available_on_0336b16d),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            status?.let {
-                Text(
-                    it,
-                    style = NoopType.footnote,
-                    color = if (busy) Palette.accent else Palette.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
+            Text(title, style = AuraType.cardTitle, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box(Modifier.size(46.dp).background(Color.White.copy(alpha = if (enabled) 1f else 0.3f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Add, null, tint = Color.Black, modifier = Modifier.size(22.dp))
             }
         }
+    }
+    source(uiString(R.string.l10n_onboarding_screen_import_whoop_export_zip_16f4176b), Aura.Forest, !busy) { whoopImportLauncher.launch(arrayOf("*/*")) }
+    // Health Connect first shows what would be read, then imports.
+    source(uiString(R.string.l10n_onboarding_screen_import_from_health_connect_35d55e21), Aura.Ocean, !busy && healthConnectAvailable) {
+        if (choosing) startHealthConnect() else choosing = true
+    }
+    AnimatedVisibility(choosing) {
+        Column(Modifier.fillMaxWidth().aura(Aura.Glass, radius = 42.dp).padding(22.dp)) {
+            HealthConnectCategorySelector(hcReadCategories) {
+                hcReadCategories = it
+                HealthConnectImporter.setSelectedCategories(context, it)
+            }
+        }
+    }
+    source(uiString(R.string.l10n_onboarding_screen_import_apple_health_export_077b5624), Aura.Sage, !busy) { appleImportLauncher.launch(arrayOf("*/*")) }
+    val line = status ?: if (healthConnectAvailable) null else uiString(R.string.l10n_onboarding_screen_health_connect_is_not_available_on_0336b16d)
+    if (line != null) Text(line, style = NoopType.footnote, color = Palette.textPrimary.copy(alpha = 0.8f), modifier = Modifier.padding(horizontal = 10.dp))
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).aura(Aura.Moss, radius = 46.dp).padding(horizontal = 26.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(uiString(R.string.setup_alerts), style = AuraType.cardTitle, color = Color.White)
+            Text(uiString(R.string.setup_alerts_body), style = NoopType.footnote, color = Color.White.copy(alpha = 0.8f))
+        }
+        BeadSwitch(alerts, uiString(R.string.setup_alerts), onAlerts)
     }
 }
 
 @Composable
-private fun NotificationsStep() {
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_stay_in_the_loop_f54254af),
-        subtitle = uiString(R.string.onboarding_notifications_subtitle),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            IconBadge(icon = Icons.Filled.Notifications, tint = Palette.accent, size = 86)
-            InfoCard(
-                icon = Icons.Filled.Bluetooth,
-                tint = Palette.statusPositive,
-                title = uiString(R.string.l10n_onboarding_screen_a_quiet_ongoing_status_97bf2a44),
-                message = uiString(R.string.onboarding_notifications_status_body),
-            )
-            Checkline(uiString(R.string.onboarding_notifications_alerts))
-            Checkline(uiString(R.string.onboarding_notifications_permission))
-        }
-    }
-}
-
-// A late step that tells new users NOOP's look is theirs to set — the same System / Light / Dark
-// choice that lives in Settings → Appearance, with a live preview. Writing the choice flips the whole
-// app immediately (AppearancePrefs.mode is snapshot state; Palette re-resolves live), so the picker
-// IS the preview — and two mini swatches show both the warm-paper Light and dark blue-grey looks.
-@Composable
-private fun AppearanceStep() {
+private fun LookPage() {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(AppearancePrefs.mode) }
-
-    StepShell(
-        title = uiString(R.string.l10n_onboarding_screen_make_it_yours_54135155),
-        subtitle = uiString(R.string.onboarding_appearance_subtitle),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            // Two mini look-swatches so the choice is concrete: warm-paper Light and dark blue-grey.
-            // The one matching the live theme carries an accent (blue) rim; System shows whichever
-            // the phone is currently on.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
-            ) {
-                ThemeSwatch(
-                    title = uiString(R.string.l10n_onboarding_screen_light_a36ef8ab),
-                    tokens = LightTokens,
-                    selected = Palette.isLight,
-                    modifier = Modifier.weight(1f),
-                )
-                ThemeSwatch(
-                    title = uiString(R.string.l10n_onboarding_screen_dark_ae1ef014),
-                    tokens = DarkTokens,
-                    selected = !Palette.isLight,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            NoopCard(padding = 18.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ProfileFieldRow(label = uiString(R.string.l10n_onboarding_screen_theme_a797e309)) {
-                        SegmentedPillControl(
-                            items = listOf(AppearanceMode.SYSTEM, AppearanceMode.LIGHT, AppearanceMode.DARK),
-                            selection = mode,
-                            label = { appearance ->
-                                when (appearance) {
-                                    AppearanceMode.SYSTEM -> uiString(R.string.onboarding_system)
-                                    AppearanceMode.LIGHT -> uiString(R.string.l10n_onboarding_screen_light_a36ef8ab)
-                                    AppearanceMode.DARK -> uiString(R.string.l10n_onboarding_screen_dark_ae1ef014)
-                                }
-                            },
-                            onSelect = {
-                                mode = it
-                                // Persist + flip live — the rest of the onboarding (and the app) re-themes
-                                // instantly, so the user sees their choice land before tapping Continue.
-                                AppearancePrefs.set(context, it)
-                            },
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Palette,
-                            contentDescription = null,
-                            tint = Palette.accent,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Text(
-                            when (mode) {
-                                AppearanceMode.SYSTEM -> uiString(R.string.onboarding_theme_follow_system)
-                                AppearanceMode.LIGHT -> uiString(R.string.onboarding_theme_light_description)
-                                AppearanceMode.DARK -> uiString(R.string.onboarding_theme_dark_description)
-                            },
-                            style = NoopType.footnote,
-                            color = Palette.textTertiary,
-                        )
-                    }
-                }
-            }
-        }
+    fun choose(m: AppearanceMode) {
+        mode = m
+        // The whole app changes at once, so the page itself is the preview.
+        AppearancePrefs.set(context, m)
     }
-}
-
-/** A small fixed-palette look-swatch (a surface chip + accent ring + hairline) so the user can see a
- *  theme without switching to it. Uses the passed token set directly (not the live Palette) so Light
- *  always renders Light and Dark always renders Dark, whatever the current theme. */
-@Composable
-private fun ThemeSwatch(
-    title: String,
-    tokens: PaletteTokens,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(76.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(tokens.surfaceBase)
-                .border(
-                    width = if (selected) 2.dp else 1.dp,
-                    color = if (selected) Palette.accent else tokens.hairline,
-                    shape = RoundedCornerShape(14.dp),
-                )
-                .padding(12.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // A mini score bead in the live accent (reset blue — gold is killed), on the theme's
-                // raised card. Uses the live Palette.accent, not tokens.gold (whose LIGHT value is still
-                // the retired gold), so the bead reads as the reset accent on both swatches.
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Palette.accent),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .width(46.dp)
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(tokens.surfaceRaised),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(32.dp)
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(tokens.hairlineStrong),
-                    )
-                }
-            }
-        }
-        Text(
-            title,
-            style = NoopType.footnote,
-            color = if (selected) Palette.accent else Palette.textTertiary,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LookCard(uiString(R.string.l10n_onboarding_screen_dark_ae1ef014), DarkTokens, mode == AppearanceMode.DARK, Modifier.weight(1f)) { choose(AppearanceMode.DARK) }
+        LookCard(uiString(R.string.l10n_onboarding_screen_light_a36ef8ab), LightTokens, mode == AppearanceMode.LIGHT, Modifier.weight(1f)) { choose(AppearanceMode.LIGHT) }
     }
-}
-
-@Composable
-private fun DoneStep() {
-    StepShell {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 430.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            IconBadge(icon = Icons.Filled.CheckCircle, tint = Palette.statusPositive, size = 100)
-            Spacer(Modifier.height(22.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_your_thread_starts_here_acdccf92),
-                style = NoopType.title1,
-                color = Palette.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                uiString(R.string.l10n_onboarding_screen_every_beat_every_night_every_day_ab536123),
-                style = NoopType.body,
-                color = Palette.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-// MARK: - Pieces
-
-@Composable
-private fun FeatureRow(icon: ImageVector, tint: Color, title: String, body: String) {
-    NoopCard(padding = 16.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            IconSquare(icon = icon, tint = tint)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(body, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExpectationCard(e: AppChangelog.Expectation) {
-    NoopCard(padding = 14.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(e.icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(22.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(e.title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(e.body, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoCard(icon: ImageVector, tint: Color, title: String, message: String) {
-    NoopCard(padding = 16.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            IconSquare(icon = icon, tint = tint)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.weight(1f)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(message, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnboardingActionButton(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Palette.accent,
-            contentColor = Palette.surfaceBase,
-            disabledContainerColor = Palette.surfaceInset,
-            disabledContentColor = Palette.textTertiary,
-        ),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = NoopType.body)
-    }
-}
-
-@Composable
-private fun Checkline(text: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(Icons.Filled.Check, contentDescription = null, tint = Palette.statusPositive, modifier = Modifier.size(17.dp))
-        Text(text, style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun IconBadge(icon: ImageVector, tint: Color, size: Int) {
-    Box(
-        modifier = Modifier
-            .size(size.dp)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.13f))
-            .border(1.dp, tint.copy(alpha = 0.28f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size((size * 0.42f).dp))
-    }
-}
-
-@Composable
-private fun IconSquare(icon: ImageVector, tint: Color) {
-    Box(
-        modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(tint.copy(alpha = 0.13f))
-            .border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(11.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Label-left, control-right form row — mirrors Settings' FormRow so profile editors match. */
-@Composable
-private fun ProfileFieldRow(label: String, control: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp),
+        Modifier.fillMaxWidth().aura(Aura.Ember, radius = 44.dp).padding(horizontal = 26.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
-        control()
+        Text(uiString(R.string.setup_follow_phone), style = AuraType.cardTitle, color = Color.White, modifier = Modifier.weight(1f))
+        BeadSwitch(mode == AppearanceMode.SYSTEM, uiString(R.string.setup_follow_phone), { choose(if (it) AppearanceMode.SYSTEM else if (Palette.isLight) AppearanceMode.LIGHT else AppearanceMode.DARK) })
     }
 }
 
+/** A small picture of the app in one theme. */
 @Composable
-private fun ThinDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(Palette.hairline),
-    )
+private fun LookCard(name: String, tokens: PaletteTokens, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val f by animateFloatAsState(if (chosen) 1f else 0f, tween(500, easing = LinearEasing), label = "look")
+    Column(
+        modifier.height(260.dp).background(tokens.surfaceBase, RoundedCornerShape(44.dp)).matteLip(RoundedCornerShape(44.dp))
+            .selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.fillMaxWidth().weight(1f)) {
+            val c = Offset(size.width / 2, size.height / 2)
+            val r = size.minDimension / 2
+            tickRing(c, r * 0.76f, r * 0.94f, 48) { i ->
+                val near = (1f - abs(i - 33) / 4f).coerceAtLeast(0f) * f
+                Tick(if (i <= 33) 0.95f else 0.25f, if (i == 33 && f > 0.5f) (if (tokens === LightTokens) tokens.textPrimary else Aura.Lime) else tokens.textPrimary, 1.8f, near * 4f)
+            }
+            drawCircle(tokens.textPrimary, 5 * density, c, alpha = 0.25f + 0.75f * f)
+        }
+        Text(name, style = AuraType.cardTitle, color = tokens.textPrimary)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.size(9.dp).background(if (chosen) Aura.Lime else tokens.textPrimary.copy(alpha = 0.25f), CircleShape))
+    }
 }
 
 private data class OnboardingSexOption(val tag: String, val labelRes: Int)

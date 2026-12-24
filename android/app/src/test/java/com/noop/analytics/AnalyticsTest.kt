@@ -38,6 +38,23 @@ class AnalyticsTest {
         assertEquals(50.0, Hrv.rmssd(listOf(900, 950)), 1e-9)
     }
 
+    /** One missed beat doubles an interval. The live figure must stay near the real beat-to-beat change. */
+    @Test
+    fun liveRmssd_ignoresAMissedBeat() {
+        val steady = listOf(840, 860, 840, 860, 840, 860, 840, 860)
+        val withGap = steady.take(4) + 1700 + steady.drop(4)
+        assertEquals(20.0, HrvAnalyzer.liveRmssd(steady)!!, 1e-9)
+        assertEquals(20.0, HrvAnalyzer.liveRmssd(withGap)!!, 1e-9)
+        assertEquals(null, HrvAnalyzer.liveRmssd(listOf(840, 860)))
+    }
+
+    /** The strap can send the same beats on two channels. Only one of them may feed the live reading. */
+    @Test
+    fun realtimeBeats_waitUntilTheStandardChannelIsSilent() {
+        assertEquals(false, com.noop.ble.realtimeRrIsNeeded(nowMs = 11_000, lastStandardRrMs = 10_000))
+        assertEquals(true, com.noop.ble.realtimeRrIsNeeded(nowMs = 16_000, lastStandardRrMs = 10_000))
+    }
+
     // --- Zones --------------------------------------------------------------
 
     @Test

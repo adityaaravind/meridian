@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.compose.foundation.Canvas
+import com.noop.analytics.HrvAnalyzer
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Refresh
@@ -84,15 +87,6 @@ import com.noop.ble.WhoopModel
  * controls. Ports LiveView.swift to Compose. Toggles the strap's real-time HR stream
  * on/off as the screen enters/leaves composition.
  */
-
-// MARK: - Liquid hero tokens (the liquid Live restyle)
-//
-// The hero card the live HR vessel floats on, mirroring the liquid Today hero. A translucent near-black
-// (mock rgba(13,14,20,.80)) so it floats over the day-of-sky; the vessel + the white count-up number read
-// crisp on it. Radius 26 + a white@0.11 hairline give the frosted-glass edge. (Twins of the liquid Today
-// LIQUID_HERO_FILL / LIQUID_HERO_RADIUS, redeclared here since those are file-private to TodayScreen.)
-private val LIVE_HERO_RADIUS: Dp = 26.dp
-
 @Composable
 fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
     val live by viewModel.live.collectAsStateWithLifecycle()
@@ -217,7 +211,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
     }
 
     LazyScreenScaffold(
-        title = uiString(R.string.l10n_live_screen_live_body_console_54838e06),
+        title = uiString(R.string.l10n_breathe_screen_heart_rate_410aa15c),
         subtitle = "Current physiology, strap trust, and session controls",
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // behind the header + hero and the cards float over the flat canvas below. Reuses the shared
@@ -229,17 +223,10 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
 
-        // Active band row (MW-6) — names the band the console is reading, with a "Manage devices"
-        // affordance that opens the Devices screen. Additive; the connect/disconnect controls below are
-        // untouched. Mirrors the iOS Live screen's active-band header + Manage-devices link.
-        item {
-        ActiveBandRow(name = activeDeviceName ?: "WHOOP", onManageDevices = onManageDevices)
-        }
-
         // Console header — the pill + a connection-mode badge (+ a live SYNCING badge during a history
         // offload), with battery / worn / last-sync stats. Mirrors the macOS consoleHeader.
         item {
-        ConsoleHeader(live = live, activeConnection = activeConnection, ouraWear = ouraWear,
+        ConsoleHeader(name = activeDeviceName ?: "WHOOP", onManageDevices = onManageDevices, live = live, activeConnection = activeConnection, ouraWear = ouraWear,
             activeIsWhoop = activeIsWhoop, ouraBatteryPct = ouraBatteryPct)
         }
 
@@ -257,6 +244,43 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
             )
             }
         }
+        // Strap picker — choose the model before scanning so we look for exactly one device family.
+        // Shown whenever we're not actively streaming, so a user with both a WHOOP 4 and a 5/MG can
+        // switch between them (it used to hide once `bonded`, which stuck after the first pairing).
+        // WHOOP only (#2305): `connected && bonded` is never true for a ring, so without the brand gate the
+        // WHOOP picker was shown MORE readily under a ring than under a strap.
+        if (activeIsWhoop && !(live.connected && live.bonded)) {
+            // Two siblings (picker Row + optional 5/MG guidance) that the eager column spaced by 20dp —
+            // an inner `Column(spacedBy(20.dp))` reproduces that gap inside the single lazy item.
+            item {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(uiString(R.string.l10n_live_screen_strap_02b88eeb), style = NoopType.footnote, color = Palette.textSecondary)
+                SegmentedPillControl(
+                    items = WhoopModel.entries.toList(),
+                    selection = selectedModel,
+                    label = { it.displayName },
+                    onSelect = { viewModel.setSelectedModel(it) },
+                )
+            }
+            // Proactive 5/MG guidance (#130): the strap bonds to one host at a time, so a scan finds
+            // nothing while it's still paired in the official WHOOP app. Shown the moment 5/MG is picked.
+            if (selectedModel == WhoopModel.WHOOP5_MG) {
+                Text(
+                    uiString(R.string.l10n_live_screen_whoop_5_0_mg_pairs_with_b93143f2),
+                    style = NoopType.footnote,
+                    color = Palette.textSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+            }
+            }
+            }
+        }
+
         // The ring's own above-the-fold affordance: its link phase and a reconnect, shown until `auth OK`
         // — the same "no link yet" slot the WHOOP callout fills.
         if (activeIsOura && ringPhase != com.noop.ble.OuraLiveSource.LinkPhase.AUTHENTICATED) {
@@ -284,8 +308,8 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Palette.surfaceRaised, RoundedCornerShape(12.dp))
-                    .border(1.dp, Palette.statusWarning.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .background(Palette.surfaceRaised, RoundedCornerShape(18.dp))
+                    .border(1.dp, Palette.statusWarning.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -361,7 +385,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
         // Signal Trust rail — one tile per signal that has to be current for the console to be trusted.
         item {
         SignalTrustRail(live = live, bpm = bpm, activeConnection = activeConnection,
-            activeIsWhoop = activeIsWhoop, ouraBatteryPct = ouraBatteryPct)
+            activeIsWhoop = activeIsWhoop, ouraBatteryPct = ouraBatteryPct, onRefresh = { viewModel.getBattery() })
         }
 
         // Max HR + the top-zone entry threshold (read-only; manage coaching in Automations).
@@ -375,7 +399,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
 
         // Session console — record or inspect the current stream.
         item {
-        SectionHeader(title = uiString(R.string.l10n_live_screen_session_f7f1997c), overline = "Record or inspect the current stream")
+        SectionHeader(title = uiString(R.string.l10n_live_screen_session_f7f1997c))
         }
 
         // Manual workout — start/stop a session yourself; records HR + strain until you end it.
@@ -465,40 +489,10 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 )
             }
         } else {
-            // Start-workout + a Refresh-battery action, gated on a live link (parity with the macOS
-            // sessionActions). The Refresh button re-reads strap battery / connection on demand.
+            // Both need a live link: a workout records the stream, and the reading (#127) needs R-R.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { showSportPicker = true },
-                    modifier = Modifier.weight(1f),
-                    enabled = activeConnection,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Palette.accent, contentColor = Palette.surfaceBase,
-                    ),
-                ) {
-                    Text(
-                        uiString(R.string.l10n_live_screen_start_workout_d0f3f2cd), style = NoopType.captionNumber,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                    )
-                }
-                OutlinedButton(
-                    onClick = { viewModel.getBattery() },
-                    modifier = Modifier.weight(1f),
-                    enabled = activeConnection,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-                ) {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp).padding(end = 4.dp),
-                    )
-                    Text(
-                        uiString(R.string.l10n_live_screen_refresh_56e3badc), style = NoopType.captionNumber,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                    )
-                }
+                ActionTile(uiString(R.string.l10n_live_screen_start_workout_d0f3f2cd), Icons.Filled.FitnessCenter, Aura.Effort, Modifier.weight(1f), activeConnection) { showSportPicker = true }
+                ActionTile(uiString(R.string.l10n_live_screen_take_an_hrv_reading_20ecb2d2), Icons.Filled.MonitorHeart, Aura.Indigo, Modifier.weight(1f), activeConnection) { showHrvSnapshot = true }
             }
             lastWorkout?.let { row ->
                 val mins = ((row.durationS ?: 0.0) / 60).toInt()
@@ -515,70 +509,14 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 row.routePolyline?.let { RouteCanvas(it, modifier = Modifier.padding(top = 8.dp)) }
             }
 
-            // Manual HRV snapshot (#127) — a still, seated 60s R-R reading. Needs the live R-R stream,
-            // so it's gated on a bonded connection just like the workout/refresh actions above.
-            OutlinedButton(
-                onClick = { showHrvSnapshot = true },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = activeConnection,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.restBright),
-            ) {
-                Icon(
-                    Icons.Filled.MonitorHeart,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp).padding(end = 4.dp),
-                )
-                Text(
-                    uiString(R.string.l10n_live_screen_take_an_hrv_reading_20ecb2d2), style = NoopType.captionNumber,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                )
-            }
         }
         }
-        }
-
-        // Strap picker — choose the model before scanning so we look for exactly one device family.
-        // Shown whenever we're not actively streaming, so a user with both a WHOOP 4 and a 5/MG can
-        // switch between them (it used to hide once `bonded`, which stuck after the first pairing).
-        // WHOOP only (#2305): `connected && bonded` is never true for a ring, so without the brand gate the
-        // WHOOP picker was shown MORE readily under a ring than under a strap.
-        if (activeIsWhoop && !(live.connected && live.bonded)) {
-            // Two siblings (picker Row + optional 5/MG guidance) that the eager column spaced by 20dp —
-            // an inner `Column(spacedBy(20.dp))` reproduces that gap inside the single lazy item.
-            item {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(uiString(R.string.l10n_live_screen_strap_02b88eeb), style = NoopType.footnote, color = Palette.textSecondary)
-                SegmentedPillControl(
-                    items = WhoopModel.entries.toList(),
-                    selection = selectedModel,
-                    label = { it.displayName },
-                    onSelect = { viewModel.setSelectedModel(it) },
-                )
-            }
-            // Proactive 5/MG guidance (#130): the strap bonds to one host at a time, so a scan finds
-            // nothing while it's still paired in the official WHOOP app. Shown the moment 5/MG is picked.
-            if (selectedModel == WhoopModel.WHOOP5_MG) {
-                Text(
-                    uiString(R.string.l10n_live_screen_whoop_5_0_mg_pairs_with_b93143f2),
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
-            }
-            }
-            }
         }
 
         // Controls. Connect / Buzz / Disconnect are the WHOOP path (`viewModel.connect()` →
         // `ble.connect(selectedModel)`), so WHOOP only (#2305); a ring gets its own row; any other brand
         // keeps the "Manage devices" row alone.
-        if (activeIsWhoop) {
+        if (activeIsWhoop && live.connected) {
         item {
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
             // Compact, single-line labels: with three weight(1f) buttons in a row, the default
@@ -738,85 +676,19 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
  */
 @Composable
 private fun MaxHrZoneCard(hrMax: Int, zone5Bpm: Int, coachingOn: Boolean) {
-    NoopCard {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    label = uiString(R.string.l10n_live_screen_max_hr_6acd9e07),
-                    value = "$hrMax bpm",
-                    accent = Palette.textPrimary,
-                )
-                StatTile(
-                    modifier = Modifier.weight(1f),
-                    label = uiString(R.string.l10n_live_screen_top_zone_282d0f66),
-                    value = "≥ $zone5Bpm bpm",
-                    accent = if (coachingOn) Palette.accent else Palette.textTertiary,
-                )
-            }
-            Text(
-                if (coachingOn)
-                    "Strap buzzes when you climb into Zone 5 (≥ $zone5Bpm bpm). Manage it in Automations → Haptic coaching."
-                else
-                    "Turn on HR-zone coaching in Automations for a wrist buzz when you reach Zone 5 (≥ $zone5Bpm bpm).",
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
+    NumberRow(
+        listOf(
+            Triple(uiString(R.string.l10n_live_screen_max_hr_6acd9e07), "$hrMax", "bpm"),
+            Triple(uiString(R.string.l10n_live_screen_top_zone_282d0f66), "$zone5Bpm+", if (coachingOn) uiString(R.string.l10n_live_screen_buzz_edbd47b2) else "bpm"),
+        ),
+    )
 }
 
-/**
- * Active band row (MW-6): names the band whose live data the console is showing, with a "Manage devices"
- * affordance that opens the Devices screen. Additive — it sits above the console header and never touches
- * the connect/disconnect controls. Mirrors the iOS Live screen's active-band header + Manage-devices link.
- */
-@Composable
-private fun ActiveBandRow(name: String, onManageDevices: () -> Unit) {
-    NoopCard(padding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Icon(
-                Icons.Filled.Watch,
-                contentDescription = null,
-                tint = Palette.accent,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.size(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Overline("Active band")
-                Text(name, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // liquidPress: the "Manage devices" affordance settles inward on press (the iOS LiquidPressStyle
-            // feel), the SAME interactionSource driving its clickable + the press response.
-            val manageInteraction = remember { MutableInteractionSource() }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .liquidPress(manageInteraction)
-                    .clickable(
-                        interactionSource = manageInteraction,
-                        indication = null,
-                        onClick = onManageDevices,
-                    )
-                    .semantics { contentDescription = uiString(R.string.l10n_live_screen_manage_devices_e5c277ff) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-                Text(uiString(R.string.l10n_live_screen_manage_devices_e5c277ff), style = NoopType.subhead, color = Palette.accent)
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Palette.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
+/** The strap in one card: its name, whether it is linked, and its state. Tapping opens Devices. */
 @Composable
 private fun ConsoleHeader(
+    name: String,
+    onManageDevices: () -> Unit,
     live: LiveState,
     activeConnection: Boolean,
     ouraWear: OuraWearState? = null,
@@ -826,8 +698,12 @@ private fun ConsoleHeader(
     activeIsWhoop: Boolean,
     ouraBatteryPct: Int?,
 ) {
-    NoopCard(padding = 14.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val press = remember { MutableInteractionSource() }
+    NoopCard(
+        Modifier.liquidPress(press).clickable(press, indication = null, onClickLabel = uiString(R.string.l10n_live_screen_manage_devices_e5c277ff), onClick = onManageDevices),
+        padding = 20.dp,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Badges row — pill + connection-mode badge + a live SYNCING badge during an offload.
             val (label, tone) = when {
                 live.encryptedBond && live.backfilling -> "Bonded · syncing" to StrandTone.Accent
@@ -843,19 +719,15 @@ private fun ConsoleHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Icon(Icons.Filled.Watch, contentDescription = null, tint = Palette.textPrimary, modifier = Modifier.size(22.dp))
+                Text(name, style = NoopType.title2, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 StatePill(label, tone = tone, pulsing = live.bonded || live.scanning)
-                // Suppress the redundant rose "OFFLINE" badge while fully offline — the pill already
-                // reads "Disconnected" in critical/rose. Keep it for every informative state (FULL BOND
-                // / LIVE HR ONLY / CONNECTING / PAIRED). Gate matches exactly the "OFFLINE" branch.
-                if (showsModeBadge(live, activeConnection)) {
-                    SourceBadge(connectionModeBadge(live, activeConnection), tint = connectionModeColor(live, activeConnection))
-                }
                 if (live.backfilling) {
                     SourceBadge("SYNCING ${live.syncChunksThisSession}", tint = Palette.metricCyan)
                 }
             }
             // Stats row — battery / worn / last-sync. Worn is only trustworthy on a live link.
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 // Charging bolt next to the battery % when the strap reports it's charging (PR #568 reimpl).
                 HeaderStat(
                     "Battery",
@@ -876,10 +748,10 @@ private fun ConsoleHeader(
 @Composable
 private fun HeaderStat(title: String, value: String, charging: Boolean = false) {
     Column(horizontalAlignment = Alignment.Start) {
-        Text(title.uppercase(), style = NoopType.footnote, color = Palette.textTertiary)
+        Text(title, style = NoopType.footnote, color = Palette.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                value, style = NoopType.captionNumber, color = Palette.textSecondary,
+                value, style = NoopType.title2, color = Palette.textPrimary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (charging) {
@@ -939,7 +811,7 @@ private fun OfflineConnectCallout(scanning: Boolean, onConnect: () -> Unit) {
                 Icon(
                     Icons.Filled.Bluetooth,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp).padding(end = 4.dp),
+                    modifier = Modifier.padding(end = 4.dp).size(18.dp),
                 )
                 Text(
                     if (scanning) "Searching…" else "Scan & Connect",
@@ -985,7 +857,7 @@ private fun RingReconnectButton(onReconnect: () -> Unit) {
         Icon(
             Icons.Filled.Refresh,
             contentDescription = null,
-            modifier = Modifier.size(18.dp).padding(end = 4.dp),
+            modifier = Modifier.padding(end = 4.dp).size(18.dp),
         )
         Text(
             uiString(R.string.l10n_live_screen_reconnect_ring_3111ab8f),
@@ -1062,20 +934,6 @@ private fun wornLabel(live: LiveState, activeConnection: Boolean, ouraWear: Oura
     }
 }
 
-private fun connectionModeBadge(live: LiveState, activeConnection: Boolean): String = when {
-    activeConnection && live.encryptedBond -> "FULL BOND"
-    activeConnection -> "LIVE HR ONLY"
-    ringStreaming(live) -> "STREAMING"
-    live.connected -> "CONNECTING"
-    live.encryptedBond -> "PAIRED"
-    else -> "OFFLINE"
-}
-
-/** Whether to render the connection-mode badge. False exactly when the badge would read "OFFLINE" —
- *  the pill already says "Disconnected", so the duplicate rose badge is pure redundancy. */
-private fun showsModeBadge(live: LiveState, activeConnection: Boolean): Boolean =
-    !(!activeConnection && !live.connected && !live.encryptedBond)
-
 private fun connectionModeColor(live: LiveState, activeConnection: Boolean): Color = when {
     (activeConnection && live.encryptedBond) || ringStreaming(live) -> Palette.accent
     activeConnection || live.connected -> Palette.statusWarning
@@ -1092,29 +950,12 @@ private fun BodyConsole(
     live: LiveState, bpm: Int?, activeConnection: Boolean, zone: Int, hrMax: Int,
     activeIsOura: Boolean, ringPhase: com.noop.ble.OuraLiveSource.LinkPhase,
 ) {
-    // The liquid hero CARD: a translucent near-black that floats over the day-of-sky so the HR vessel + the
-    // white count-up number stay crisp — the card does the contrast work, not a muted sky. A rounded 26
-    // corner + a faint white hairline give it the frosted-glass edge of the liquid Today heroCard
-    // (heroFill = rgba(13,14,20,.80), stroke white@0.11). Mirrors the pilot LiquidTodayView heroCard.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LIVE_HERO_RADIUS))
-            .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-            .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIVE_HERO_RADIUS))
-            .padding(20.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+        Box(Modifier.fillMaxWidth().heroSurface(Aura.Blaze, 60.dp).padding(horizontal = 24.dp, vertical = 26.dp)) {
             HeartReadout(live = live, bpm = bpm, activeConnection = activeConnection, zone = zone, hrMax = hrMax,
                 activeIsOura = activeIsOura, ringPhase = ringPhase)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Palette.hairline),
-            )
-            PhysiologyStack(live = live, activeConnection = activeConnection)
         }
+        if (activeConnection || ringStreaming(live)) NoopCard { PhysiologyStack(live = live, activeConnection = activeConnection) }
     }
 }
 
@@ -1139,45 +980,25 @@ private fun HeartReadout(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Overline("Heart Rate")
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.6f)
-                .aspectRatio(1f),
-            contentAlignment = Alignment.Center,
-        ) {
-            // The live HR GAUGE as a liquid VESSEL — fills to bpm/hrMax in the zone tint, sloshing live once
-            // a real HR is streaming (animated only when bpm != null, so an idle console poses static and
-            // doesn't churn an empty canvas). Mirrors the liquid Today HeroScoreVessel idiom.
-            LiquidVessel(
-                value = fraction,
-                tint = tint,
-                animated = bpm != null,
-                modifier = Modifier.fillMaxSize(),
-            )
-            // The bpm number rolled up over the vessel — white, tabular, a soft shadow for legibility, and
-            // hit-transparent (clearAndSetSemantics + no clickable) so the tap falls THROUGH to the vessel,
-            // which owns its own tap→splash+haptic. Mirrors HeroScoreVessel's count-up-over-vessel number.
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (bpm != null) {
-                    CountUpText(
-                        value = bpm.toDouble(),
-                        format = { it.roundToInt().toString() },
-                        style = NoopType.number(64f, weight = FontWeight.Bold)
-                            .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
-                        color = Color.White,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                } else {
-                    Text(
-                        text = "—",
-                        style = NoopType.number(64f, weight = FontWeight.Bold),
-                        color = Palette.textSecondary,
-                    )
+        Text(uiString(R.string.l10n_breathe_screen_heart_rate_410aa15c), style = AuraType.cardTitle, color = Palette.textPrimary, modifier = Modifier.align(Alignment.Start))
+        Box(Modifier.size(268.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.matchParentSize()) {
+                val lit = (fraction * 40).roundToInt()
+                tickRing(center, size.minDimension * 0.37f, size.minDimension * 0.48f, 40) { i ->
+                    if (bpm != null && i <= lit) Tick(0.95f, tint, 3f) else Tick(0.3f, Color.White, 3f)
                 }
-                Text("bpm", style = NoopType.subhead, color = Palette.textSecondary)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (bpm != null) animatedValue(bpm.toDouble()).roundToInt().toString() else "—",
+                    style = if (bpm != null) AuraType.dot(84f, square = true) else NoopType.number(56f), color = Palette.textPrimary, maxLines = 1,
+                )
+                Text("bpm", style = NoopType.body, color = heroText)
                 if (zone >= 1) {
-                    Text(uiString(R.string.l10n_live_screen_zone_zone_b8e9c0f9, zone), style = NoopType.overline, color = tint)
+                    Text(
+                        uiString(R.string.l10n_live_screen_zone_zone_b8e9c0f9, zone), style = NoopType.caption, color = Palette.textPrimary,
+                        modifier = Modifier.padding(top = 8.dp).matteGlass(RoundedCornerShape(50), Color.White.copy(alpha = 0.1f)).padding(horizontal = 14.dp, vertical = 5.dp),
+                    )
                 }
             }
         }
@@ -1187,8 +1008,8 @@ private fun HeartReadout(
             // streaming state" for an hour (#2303).
             if (activeIsOura) ringStatusCopy(ringPhase, streaming = live.connected && live.streamingLiveHR)
             else signalTrustSummary(live, activeConnection),
-            style = NoopType.footnote,
-            color = Palette.textTertiary,
+            style = NoopType.subhead,
+            color = heroText,
             textAlign = TextAlign.Center,
         )
     }
@@ -1211,21 +1032,6 @@ private fun PhysiologyStack(live: LiveState, activeConnection: Boolean) {
             }
         }
         RRStrip(rrRecent = live.rrRecent)
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-            // Offline: show a muted "Offline" word (dimmed to textTertiary) instead of bare accent-
-            // coloured em-dashes that read as broken live readouts. Real values + accents return on a
-            // stream. Mirrors the macOS liveProofMetric(offline:).
-            LiveProofMetric(
-                Modifier.weight(1f), "R-R",
-                if (activeConnection) (live.rr.lastOrNull()?.let { "$it ms" } ?: "—") else "Offline",
-                Palette.metricCyan, offline = !activeConnection,
-            )
-            LiveProofMetric(
-                Modifier.weight(1f), "Event",
-                if (activeConnection) (live.lastEvent ?: "—") else "Offline",
-                Palette.statusWarning, offline = !activeConnection,
-            )
-        }
     }
 }
 
@@ -1275,31 +1081,6 @@ private fun RRStrip(rrRecent: List<Int>) {
     }
 }
 
-/** One R-R / Event proof tile. When [offline] the value is dimmed to textTertiary (regardless of the
- *  passed accent) so an idle tile reads as a muted empty state, not a broken live readout in
- *  cyan/amber — matching the rrStrip's "Waiting for R-R intervals." treatment above. */
-@Composable
-private fun LiveProofMetric(modifier: Modifier, label: String, value: String, tint: Color, offline: Boolean = false) {
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, shape)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(label.uppercase(), style = NoopType.footnote, color = Palette.textTertiary)
-        Text(
-            value,
-            style = NoopType.captionNumber,
-            color = if (offline) Palette.textTertiary else tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 // MARK: - Signal Trust rail
 
 @Composable
@@ -1309,20 +1090,21 @@ private fun SignalTrustRail(
     activeConnection: Boolean,
     activeIsWhoop: Boolean,
     ouraBatteryPct: Int?,
+    onRefresh: () -> Unit,
 ) {
     val tiles = signalTiles(live, bpm, activeConnection, activeIsWhoop, ouraBatteryPct)
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(title = uiString(R.string.l10n_live_screen_signal_trust_4a91fe00), overline = "Proof that the console is current")
-        // Two tiles per row (a LazyVerticalGrid can't live inside the scrolling ScreenScaffold —
-        // infinite-height constraints — so use fixed Rows, the correct Compose idiom here).
-        tiles.chunked(2).forEach { rowTiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-                rowTiles.forEach { tile ->
-                    SignalTrustTile(tile, modifier = Modifier.weight(1f))
+    FoldCard(uiString(R.string.l10n_live_screen_signal_trust_4a91fe00)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            tiles.forEach { tile ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tile.title, style = NoopType.subhead, color = Palette.textPrimary)
+                        Text(tile.detail, style = NoopType.footnote, color = Palette.textTertiary)
+                    }
+                    Text(tile.value, style = NoopType.headline, color = tile.tint, maxLines = 1)
                 }
-                // Pad an odd final row so the lone tile keeps half-width (matches the grid above).
-                if (rowTiles.size == 1) Spacer(Modifier.weight(1f))
             }
+            if (activeConnection) NoopButton(text = uiString(R.string.l10n_live_screen_refresh_56e3badc), leadingIcon = Icons.Filled.Refresh, kind = NoopButtonKind.Secondary) { onRefresh() }
         }
     }
 }
@@ -1406,17 +1188,6 @@ private fun signalTiles(
     ),
 )
 
-@Composable
-private fun SignalTrustTile(tile: SignalTile, modifier: Modifier = Modifier) {
-    NoopCard(modifier = modifier.heightIn(min = 112.dp), padding = 14.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Overline(tile.title)
-            Text(tile.value, style = NoopType.headline, color = tile.tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tile.detail, style = NoopType.footnote, color = Palette.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
 // MARK: - Pure helpers (shared by the body console + the trust rail)
 
 private fun signalTrustSummary(live: LiveState, activeConnection: Boolean): String = when {
@@ -1436,14 +1207,8 @@ private fun connectionModeDetail(live: LiveState, activeConnection: Boolean): St
 }
 
 /** A "feel" RMSSD over the recent R-R buffer — time-gap-unaware on purpose (a live indicator, not a
- *  clinical figure; blanked on disconnect by clearedBiometrics). null until ≥3 intervals land. */
-private fun rollingRMSSD(rrRecent: List<Int>): Double? {
-    val values = rrRecent.takeLast(12)
-    if (values.size < 3) return null
-    val diffs = values.zipWithNext { a, b -> (b - a).toDouble() }
-    val meanSquare = diffs.sumOf { it * it } / diffs.size
-    return sqrt(meanSquare)
-}
+ *  clinical figure; blanked on disconnect by clearedBiometrics). null until 3 clean intervals land. */
+private fun rollingRMSSD(rrRecent: List<Int>): Double? = HrvAnalyzer.liveRmssd(rrRecent.takeLast(12))
 
 private fun batteryTint(pct: Double?): Color = when {
     pct == null -> Palette.textTertiary

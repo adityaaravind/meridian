@@ -150,7 +150,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/ui/CoupledScreen.kt",
-      "A classic one-glance read of NOOP's own scores. Same data, different lens."
+      "A classic one-glance read of Meridian's own scores. Same data, different lens."
     ],
     [
       "android/app/src/main/java/com/noop/ui/CoupledScreen.kt",
@@ -518,7 +518,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/ui/SettingsScreen.kt",
-      "Needs the full encrypted bond: close the official WHOOP app and pair the strap to NOOP first (a live-HR-only link can't carry the unlock)."
+      "Needs the full encrypted bond: close the official WHOOP app and pair the strap to Meridian first (a live-HR-only link can't carry the unlock)."
     ],
     [
       "android/app/src/main/java/com/noop/ui/SettingsScreen.kt",
@@ -610,7 +610,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/ui/SleepScreen.kt",
-      "Sleep deleted. NOOP won't detect sleep between $startText and $endText again."
+      "Sleep deleted. Meridian won't detect sleep between $startText and $endText again."
     ],
     [
       "android/app/src/main/java/com/noop/ui/SleepScreen.kt",
@@ -826,7 +826,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/widget/NoopCompactGlanceWidget.kt",
-      "Open NOOP to connect"
+      "Open Meridian to connect"
     ],
     [
       "android/app/src/main/java/com/noop/widget/NoopCompactGlanceWidget.kt",
@@ -842,7 +842,7 @@
     ],
     [
       "android/app/src/main/java/com/noop/widget/NoopGlanceWidget.kt",
-      "Open NOOP to connect"
+      "Open Meridian to connect"
     ],
     [
       "android/app/src/main/java/com/noop/widget/NoopGlanceWidget.kt",

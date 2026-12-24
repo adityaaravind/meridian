@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.lifecycle.viewModelScope
+import com.noop.data.MetricSeriesRow
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +24,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -36,32 +38,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothSearching
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.automirrored.filled.BatteryUnknown
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
@@ -71,8 +65,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
@@ -133,10 +125,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,7 +140,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.app.DatePickerDialog
 import android.content.Context
-import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -168,10 +159,11 @@ import com.noop.analytics.DayCycleMode
 import com.noop.analytics.DayCycleIntelligenceIntegration
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
+import com.noop.mind.Practice
+import com.noop.mind.PracticeStore
 import com.noop.analytics.ReadinessEngine
 import com.noop.analytics.ScoreConfidence
 import com.noop.analytics.SleepMark
-import com.noop.analytics.SleepMarkType
 import com.noop.analytics.StepsEstimateEngine
 import com.noop.analytics.StrainScorer
 import com.noop.ble.WhoopModel
@@ -234,16 +226,8 @@ private const val CARD_CALIBRATING = "calibratingBaseline"
 // hero throwing off the compact liquid look. Local-only id (iOS has no twin), matching the dismiss plumbing.
 private const val CARD_CARRIED_SLEEP = "carriedSleep"
 
-/** #860 item 1: process-lifetime guard for the launch snap-to-today. `selectedDayOffset` is rememberSaveable
- *  so a tab-away keeps the user's chosen day (#614/#739). The same persistence, however, rides the
- *  saved-instance-state bundle across a system-initiated process kill + restore (common after an app UPDATE),
- *  so a user who was browsing an OLD day when the process died - or a calibrating user the now-retired
- *  #605/#739 auto-land would have snapped to an old day - reopened the app pinned to that day instead of
- *  today. A top-level var = one value per LAUNCH (reset only on a genuine fresh process), so we run the pure
- *  `launchDayOffset` policy exactly once per launch (forcing today) and leave in-session tab-away/restore
- *  behaviour untouched. iOS parity: TodayView's selectedDayOffset is plain @State, which is never persisted
- *  and so already re-inits to 0 on every fresh launch, reaching the same offset through the same helper. */
-private var todayDidSnapToTodayThisLaunch = false
+/** From this hour the Now page looks ahead to the night instead of the day's plan. */
+private const val EVENING_HOUR = 18
 
 // MARK: - Liquid hero tokens (the liquid Today restyle)
 //
@@ -294,11 +278,11 @@ private data class TodayLiveSnapshot(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("UNUSED_PARAMETER")
-fun TodayScreen(
+internal fun TodayScreen(
     viewModel: AppViewModel,
-    onQuickActions: () -> Unit = {},
+    room: Room = Room.Now,
+    onOpen: (String) -> Unit = {},
     updateStore: UpdateStore? = null,
-    onOpenUpdates: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenHydration: () -> Unit = {},
     // #706/#684: the "Your cards" dashboard rows are tappable on iOS but only Hydration navigated on Android.
@@ -306,6 +290,8 @@ fun TodayScreen(
     // destinations. Defaulted to no-ops so the call site stays compiling; AppRoot binds them to nav.navigate(...)
     // like onOpenHydration.
     onOpenStress: () -> Unit = {},
+    onOpenStory: (Int) -> Unit = {},
+    onOpenPractice: (Practice) -> Unit = {},
     onOpenHealth: () -> Unit = {},
     // Every metric/vital card (HRV, Resting HR, Respiratory, SpO₂, Skin Temp, Fitness age, Vitality, Steps,
     // Calories) opens ITS OWN focused detail trend, not the shared Health hub (2026-07-03: cards were
@@ -421,41 +407,12 @@ fun TodayScreen(
     // #849: seed from the ViewModel cache so a re-mount (tab-return / post-import) restores the last footer
     // immediately instead of flashing empty while the heavy reload is (now) skipped for unchanged data.
     var footer by remember { mutableStateOf(viewModel.todayFooterCache ?: TodayFooterState()) }
-    // rememberSaveable (not plain remember): the bottom-tab NavHost (AppRoot) navigates with
-    // saveState/restoreState, which only restores rememberSaveable-backed state. With plain remember a
-    // tab-away wiped the chosen day back to 0, so on return the dashboard "shifted" off the day the user was
-    // looking at (#614 follow-up). Persisting it across the save/restore keeps the chosen day put. The
-    // launch snap-to-today is a separate process-lifetime flag (todayDidSnapToTodayThisLaunch below).
-    var selectedDayOffset by rememberSaveable { mutableIntStateOf(0) }
-    // #860 item 1: on a GENUINE fresh process (not a tab-away/recomposition), force the selected day back to
-    // today via the pure `launchDayOffset` policy. rememberSaveable restores selectedDayOffset from the
-    // saved-instance-state bundle, which the system reuses across a process kill + restore (the after-an-update
-    // case in the report); without this, a user who was viewing an old day when the process died - OR a
-    // calibrating user the retired auto-land would have snapped to an old day - reopened the app stranded
-    // there. The top-level guard is false exactly once per launch, so `launchDayOffset(isFreshLaunch = true)`
-    // forces today a single time and never fights the in-session tab-away day-memory (#614/#739) afterwards.
-    // Done in composition (not a LaunchedEffect) so the stale restored day never paints for a frame. iOS uses
-    // plain @State (re-inits to 0 every launch) and reaches the same offset through the same helper.
-    if (!todayDidSnapToTodayThisLaunch) {
-        todayDidSnapToTodayThisLaunch = true
-        val landed = launchDayOffset(
-            isFreshLaunch = true,
-            savedOffset = selectedDayOffset,
-            hasTodayData = today != null,
-            latestDataDayBack = selectedDayOffset,
-        )
-        if (selectedDayOffset != landed) selectedDayOffset = landed
-    }
+    // One day for every room: a past day picked in one is the day the others show. A new process starts on today (#860).
+    var selectedDayOffset by viewModel.dayOffset
     // Anchor offset-0 to the LOGICAL day (rolls at 04:00 local), so between midnight and 4am "Today"
     // still resolves to the prior calendar day's banked row instead of an empty new-calendar-day row
     // that blanks the dashboard (#144). Past offsets count back from this anchor. Presentation-only.
     val todayDate = logicalDayNow()
-    // #860 item 1: the launch auto-land (#605/#739 "snap to the most recent data day when today is empty")
-    // is RETIRED. It fired on a fresh process when today had no row yet, and for a calibrating user whose
-    // newest data was a few days back it stranded them on that old day, overriding the snap-to-today above.
-    // A fresh launch now lands on today via `launchDayOffset` (the inline guard above), and in-session day
-    // memory (#739/#614) is preserved because nothing rewrites `selectedDayOffset` after launch. iOS parity
-    // in TodayView (which retired the same block).
     val selectedDay = remember(selectedDayOffset, todayDate) { todayDate.minusDays(selectedDayOffset.toLong()) }
     // The key the day-scoped read-outs (Rest score, HR window, sleep band) key on. At offset 0 it
     // follows the resolver's `today?.day` so it tracks the row actually surfaced, including the non-UTC
@@ -526,6 +483,7 @@ fun TodayScreen(
     // onDrag alone only fires while the finger moves) and applies the edge auto-scroll velocity that
     // TodayReorderableSection's onDrag computed.
     val todayListState = rememberLazyListState()
+    HoldPlace(todayListState)
     val sectionDrag = remember { TodaySectionDragState() }
     val sectionDragActive = sectionDrag.key != null
     LaunchedEffect(sectionDragActive) {
@@ -755,10 +713,6 @@ fun TodayScreen(
         guideSection = section
         showGuide = true
     }
-    // A1 (#514/#706): the Charge breakdown sheet, opened by tapping the hero Charge ring. Hosts the
-    // existing RecoveryDriversSection (gated to the calibration countdown when the night can't score) plus
-    // the folded Readiness card (S4). Not persisted, so it reopens closed. Mirrors iOS showChargeBreakdown.
-    var showChargeBreakdown by remember { mutableStateOf(false) }
     // #1694: the Latest-Workouts tile that was tapped. Held HERE, not inside the section: the Today
     // sections are LazyColumn items, and a disposed item would take an open sheet down with it.
     var selectedWorkoutRow by remember { mutableStateOf<WorkoutRow?>(null) }
@@ -777,7 +731,7 @@ fun TodayScreen(
     // remember-once idiom the card uses; a resume/recompose re-reads it. (#656)
     val journalReminderOn = remember { NoopPrefs.journalReminderEnabled(context) }
     // S4: the Synthesis card collapses to a one-liner that expands on tap (default collapsed). Mirrors iOS.
-    var synthesisExpanded by remember { mutableStateOf(false) }
+    val bedtime = rememberBedtimePlan(viewModel, days)
     // S5: the Key Metrics grid caps at the first METRICS_COLLAPSED_CAP tiles behind a "Show all metrics"
     // expander, and the Data Sources footer collapses to a single "Synced from: ..." line. Both default
     // collapsed and are NOT persisted, so the home screen reopens compact. Mirrors iOS.
@@ -876,7 +830,15 @@ fun TodayScreen(
             viewModel.repo.appleDaily("apple-health", "0000-01-01", "9999-12-31"),
             viewModel.repo.appleDaily("health-connect", "0000-01-01", "9999-12-31"),
             healthConnectOnly = weightFromHealthConnect,
+            logged = viewModel.repo.metricSeries(WEIGHT_LOG, "weight", "0000-01-01", "9999-12-31"),
         )
+    }
+    var weighing by remember { mutableStateOf(false) }
+    if (weighing) WeightDialog(weightKg ?: profileStore.weightKg, UnitPrefs.system(context), onDismiss = { weighing = false }) { kg ->
+        weighing = false
+        weightKg = kg
+        profileStore.weightKg = kg
+        viewModel.viewModelScope.launch { viewModel.repo.upsertMetricSeries(listOf(MetricSeriesRow(WEIGHT_LOG, LocalDate.now().toString(), "weight", kg))) }
     }
 
     // Steps for the selected day from imported Apple Health / Health Connect data, the Today Steps
@@ -1311,6 +1273,14 @@ fun TodayScreen(
     // resolve the day ONCE on lift via the pure `dayNavSwipeTarget` (rightward = older, leftward = newer,
     // clamped at today). The threshold is density-scaled from DAY_NAV_SWIPE_THRESHOLD_DP so a small wobble
     // during a scroll doesn't flip the day. Mirrors the iOS day-nav swipe lane.
+    val marks = if (room == Room.Now) rememberDayMarks(viewModel, days, selectedDay, liveSnap.lastSyncAt) else null
+    val practiceTiles: @Composable () -> Unit = {
+        val day = if (selectedDayOffset == 0) PracticeStore.today() else selectedDayKey
+        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            Practice.entries.forEach { p -> PracticeTile(practiceScoreCard(viewModel, p, day) { onOpenPractice(p) }, Modifier.weight(1f)) }
+        }
+    }
+
     val swipeThresholdPx = with(LocalDensity.current) { DAY_NAV_SWIPE_THRESHOLD_DP.dp.toPx() }
     val daySwipeModifier = Modifier.pointerInput(Unit) {
         var accumulatedX = 0f
@@ -1396,26 +1366,23 @@ fun TodayScreen(
                 keyDate.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault()))
             }
         }
-        // Human date line under the title — "Friday, 3 July" (weekday + day + month), NOT a numeric date.
+        // Human date line under the title — "Fri, 3 Jul" (weekday + day + month), NOT a numeric date.
         // Dated by the row ACTUALLY on screen (selectedDayKey follows the resolver at offset 0), matching
-        // the iOS `dateLine` (EEEE, d MMMM). Mirrors iOS's date-under-title block.
+        // the iOS `dateLine`, shortened to fit beside the buttons. Mirrors iOS's date-under-title block.
         val humanDate = run {
             val keyDate = runCatching { LocalDate.parse(selectedDayKey) }.getOrNull() ?: selectedDay
-            keyDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+            keyDate.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
         }
-        // #486: header + wordmark + Arrange fold into ONE compact top cluster. Previously the decorative
-        // "N O O P" wordmark and the pinned "Arrange" affordance were each their own full-width list item,
-        // so the scaffold's 12dp rowSpacing left two near-empty sky bands stacked under the header ("empty
-        // space below NOOP"). Grouping them here removes those section gaps: the wordmark hangs 2dp under
-        // the title, and Arrange rides the SAME row as the wordmark (wordmark dead-centre, Arrange trailing)
-        // instead of claiming its own band.
+        // One header row. Arranging the page lives at its foot, and connecting takes the battery's place
+        // while the strap is away.
         Column(
             modifier = Modifier.fillMaxWidth().staggeredAppear(0),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             LiquidTodayHeader(
-                dayTitle = dayTitle,
-                humanDate = humanDate,
+                dayTitle = if (room == Room.Now) dayTitle else uiString(room.nameRes),
+                humanDate = if (room == Room.Now || selectedDayOffset > 1) humanDate else "$dayTitle, $humanDate",
+                controls = room == Room.Now,
                 selectedDay = selectedDay,
                 battery = HeaderBatteryDisplay.resolve(
                     activeIsWhoop = activeIsWhoop, connected = liveSnap.connected,
@@ -1432,62 +1399,9 @@ fun TodayScreen(
                 // something already connected.
                 onRescan = if (liveSnap.connected) null else requestScan,
                 onPickDay = { offset -> selectedDayOffset = offset },
-                onQuickActions = onQuickActions,
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
             )
-            // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
-            // tap easter egg. Still shares its row with the customization control, as #486 intended,
-            // but in a slot of its own rather than underneath it.
-            //
-            // #2110: the wordmark and the control used to share this row as a BOX (#486), wordmark centred
-            // and the control aligned CenterEnd. A Box stacks its children, so nothing reserved space or
-            // shortened the wordmark — the two simply overlapped once the control grew wide enough to reach
-            // the centre. #2010 grew it (icon + label + padding + a frosted pill) and the trailing "P"
-            // disappeared underneath it, worse per locale since the label runs 3 chars in zh to 13 in fr
-            // against the 9 it was eyeballed at.
-            //
-            // A ROW with equal fixed gutters instead of a Box: the leading Spacer mirrors the trailing
-            // control exactly, so the wordmark stays optically centred while owning the space BETWEEN them.
-            // Overlap is now unexpressible at any label width, in any locale, because the two occupy
-            // different slots rather than the same one.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // #2169: the balancing spacer becomes the control, but ONLY while there is something to
-                // connect. A permanently visible control has to explain itself; one that appears exactly
-                // when the strap is away says what it is for by being there, and cannot be read as a
-                // reload button on a screen that never reloads. Connected, it goes back to being a
-                // spacer, so the wordmark is centred by the same control-sized gutter either way and
-                // nothing moves as the strap comes and goes.
-                //
-                // Scanning counts as needed: a scan running means not yet connected, and hiding the
-                // control mid-attempt would take away the only in-progress signal the header has.
-                // The SLOT is permanent and only the control inside it fades, rather than swapping the
-                // two. A 4.0 that is dropping and auto-reconnecting flips `connected` repeatedly, and an
-                // instant swap turns that into a blinking icon beside the wordmark; a fade reads as a
-                // pulse instead. Keeping the gutter itself always present also means the wordmark cannot
-                // shift even mid-transition, which an if/else between a control and a spacer allows.
-                val scanAffordance by animateFloatAsState(
-                    targetValue = if (liveSnap.connected) 0f else 1f,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                )
-                Box(
-                    modifier = Modifier.size(HeaderClusterControl),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (scanAffordance > 0.01f) {
-                        Box(modifier = Modifier.graphicsLayer { alpha = scanAffordance }) {
-                            RescanDisc(scanning = liveSnap.scanning, onClick = requestScan)
-                        }
-                    }
-                }
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    LiquidWordmark()
-                }
-                CustomizeDisc(onClick = { showLayoutEditor = true })
-            }
             // The reply to a tap that went nowhere. Wording comes from the BLE layer, the same text
             // Live and Onboarding show, so this adds no copy of its own.
             scanHint?.let { hint ->
@@ -1515,7 +1429,7 @@ fun TodayScreen(
         // of the confusion it described rather than less. It also drew as a full-width primary slab above the
         // scores, because the Start-beside-Add row it belongs to collapses to a single weighted child when
         // Today passes no Add. Starting stays on Workouts, the centre FAB and Live meanwhile.
-        activeWorkout?.let { w ->
+        if (room == Room.Now || room == Room.Move) activeWorkout?.let { w ->
             item {
                 WorkoutInProgressCard(workout = w, onReturn = onOpenActiveWorkout)
             }
@@ -1528,7 +1442,7 @@ fun TodayScreen(
         // lead with the "live now, history one import away" note so the empty tiles
         // below are explained rather than just dashed out. A small × dismisses it INTO
         // the Updates inbox (restorable from there). Only anchored to today (offset 0).
-        if (displayMetric?.recovery == null) {
+        if (room == Room.Now && displayMetric?.recovery == null) {
             item {
             // While the strap is mid-offload, say so, empty tiles read as final otherwise (#77).
             if (liveSnap.backfilling) SyncingHistoryNote(chunks = liveSnap.syncChunksThisSession)
@@ -1602,7 +1516,8 @@ fun TodayScreen(
                     }
                 }
             }
-            if (selectedDayOffset != 0 || !scoresBuildingDismissed) {
+            // One explanation at a time: a specific note above already says why the numbers are missing.
+            if (scoreState is ScoreState.Scored && (selectedDayOffset != 0 || !scoresBuildingDismissed)) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     DataPendingNote(
                         title = uiString(R.string.l10n_today_screen_live_now_your_scores_are_building_cb05a4e8),
@@ -1628,7 +1543,7 @@ fun TodayScreen(
 
         // The alert belongs to the newest banked night. A past-day view or a day
         // rollover without a new row must not keep showing yesterday's warning.
-        if (selectedDayOffset == 0 && alert != null && today != null &&
+        if (room == Room.Now && selectedDayOffset == 0 && alert != null && today != null &&
             days.lastOrNull()?.day == resolveTodayRow(days, todayDate.toString(), LocalDate.now().toString())?.day
         ) item { IllnessBanner(alert!!) }
 
@@ -1642,7 +1557,10 @@ fun TodayScreen(
         // neighbours as it crosses their centres (the screen-level frame loop also auto-scrolls at the
         // viewport edges and keeps swapping while it does), and the order persists on drop. The stagger
         // index follows the section's live position.
-        sectionOrder.filterNot { it in hiddenSections }.forEach { section ->
+        // The home page has doors only to the rooms that are not on the bar, at its foot.
+        val doors = if (room == Room.Now) (Room.entries - BottomBarStyleStore.rooms.toSet()).map { Door(it.dest, it.preset, nameRes = it.nameRes, icon = it.icon) } else room.doors
+        if (doors.isNotEmpty() && room != Room.Now) item { Doors(doors, onOpen) }
+        sectionOrder.filter { it.room == room && it !in hiddenSections }.forEach { section ->
             // Entrance stagger keyed on the section's FIXED default position, not its live position: the
             // stagger only matters on first appearance (staggeredAppear latches), and a live-position
             // stagger changes every moved section's content lambda on every mid-drag swap — recomposing
@@ -1659,7 +1577,11 @@ fun TodayScreen(
                         // the AI, and leaving it on Today would offer a feature the wearer has just
                         // switched off. Same shape as the hydration gate, so a card the wearer had
                         // added keeps its place in the saved order and returns when Coach comes back.
-                        (it != DashboardCard.COACH || BottomBarStyleStore.coachEnabled)
+                        (it != DashboardCard.COACH || BottomBarStyleStore.coachEnabled) &&
+                        // Stress has its card in Mind.
+                        it != DashboardCard.STRESS &&
+                        // A reading already in the metric grid is not repeated here.
+                        (TodaySection.KEY_METRICS in hiddenSections || enabledKeyMetrics.none { m -> m.name == it.name })
             }
             val sectionVisible = when (section) {
                 TodaySection.LIVE_SESSION ->
@@ -1673,6 +1595,11 @@ fun TodayScreen(
                     selectedDayOffset == 0 && journalReminderOn
                 TodaySection.ADDED_CARDS ->
                     selectedDayOffset == 0 && enabledHostedCards.isNotEmpty()
+                // The same three numbers as in the metric grid, so they show here only when the grid lacks one.
+                TodaySection.RECOVERY_VITALS ->
+                    TodaySection.KEY_METRICS in hiddenSections || !enabledKeyMetrics.containsAll(NIGHT_VITALS)
+                // Only about today, so a past day goes without them.
+                TodaySection.WEEK, TodaySection.MOVE_PLAN, TodaySection.STRESS_TODAY -> selectedDayOffset == 0
                 else -> true
             }
             if (!sectionVisible) return@forEach
@@ -1693,19 +1620,12 @@ fun TodayScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            // The liquid hero CARD: a translucent near-black that floats over the day-of-sky
-                            // so the rings + white count-up numbers stay crisp. A rounded 26 corner + a
-                            // faint white hairline give it the frosted-glass edge of the iOS liquid heroCard
-                            // (heroFill = rgba(13,14,20,.80), stroke white@0.11).
+                            // The gauge-style setting picks the look: glowing score cards, or the liquid vessels.
+                            val scoreCards = remember { NoopPrefs.todayRingGauges(context) }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity),
-                                        RoundedCornerShape(LIQUID_HERO_RADIUS),
-                                    )
-                                    .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIQUID_HERO_RADIUS))
-                                    .staggeredAppear(stagger),
+                                    .then(if (scoreCards) Modifier else Modifier.frostedCardSurface()),
                             ) {
                                 ScoreHeroRow(
                                     day = displayMetric,
@@ -1716,7 +1636,7 @@ fun TodayScreen(
                                     liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
                                     heroSourceLabel = heroSourceLabel,
                                     onScoreInfo = openGuide,
-                                    onChargeTap = { showChargeBreakdown = true },
+                                    onChargeTap = { onOpenMetric(HERO_CHARGE_METRIC_KEY) },
                                     // #1164: today's Rest is provisional while the strap has banked records
                                     // not yet offloaded — show "Pending sync" instead of a number that moves.
                                     restPendingSync = restPendingSync(
@@ -1726,8 +1646,12 @@ fun TodayScreen(
                                         isTodaySelected = selectedDayOffset == 0,
                                     ),
                                     onOpenMetric = onOpenMetric,
+                                    marks = marks,
+                                    bedtime = bedtime?.bedSec?.takeIf { selectedDayOffset == 0 },
+                                    onOpen = onOpen,
                                 )
                             }
+                            practiceTiles()
                             // Honest "why is Effort 0?" caption — only when today's Effort is a real
                             // near-zero (HR present but never crossed the cardio zone). Effort accrues over
                             // a day and must never visibly drop: floor the in-progress value at the day's
@@ -1772,18 +1696,21 @@ fun TodayScreen(
                                 showLiveSession = true
                             },
                         )
-                        // The plain-English read-out, the Charge-tinted Synthesis card. Mirrors the iOS
-                        // Synthesis InsightCard; carries the last scored day's read at the rollover (#543).
+                        // Today's plan, from the day's Charge or the last scored one at the rollover (#543), and
+                        // tonight's bedtime.
                         TodaySection.SYNTHESIS -> Box(modifier = Modifier.fillMaxWidth().staggeredAppear(stagger)) {
-                            SynthesisHeroCard(
-                                day = displayMetric,
-                                recoveryCalibration = recoveryCalibration,
-                                carriedDay = lastScoredRecoveryDay,
-                                days = days,
-                                synthesisExpanded = synthesisExpanded,
-                                onToggleSynthesis = { synthesisExpanded = !synthesisExpanded },
-                                onOpenReadiness = { showChargeBreakdown = true },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+                                // One card for what comes next: today's plan, then tonight.
+                                val hour = java.time.LocalTime.now().hour
+                                val tonight = bedtime?.takeIf { selectedDayOffset == 0 && (hour >= EVENING_HOUR || hour < 4) }
+                                if (tonight != null) BedtimeCard(tonight) { onOpenMetric(HERO_REST_METRIC_KEY) }
+                                else if (selectedDayOffset == 0) PlanCard(
+                                    charge = (lastScoredRecoveryDay ?: displayMetric)?.recovery,
+                                    effort = effortForDay,
+                                    waiting = planWaiting(recoveryCalibration, days),
+                                    onOpen = { onOpenMetric(HERO_CHARGE_METRIC_KEY) },
+                                )
+                            }
                         }
                         // METRICS: header + Edit affordance (#251) + the tile grid. Previously two
                         // LazyColumn items; merged into ONE (a section must be a single keyed item for the
@@ -1792,17 +1719,16 @@ fun TodayScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.Top) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(modifier = Modifier.weight(1f)) {
                                     // The label names the window the DETAILED tiles graph, so it is only honest while they are
                                     // drawn: with the trend graphs off (the default) nothing in this section renders a
                                     // trend, and the header was still announcing one (#2376). Twin of the Apple change.
-                                    SectionHeader(uiString(R.string.today_section_key_metrics), overline = dayLabel, trailing = if (keyMetricsDetailed) trendWindowLabel(keyMetricsWindowDays) else null)
+                                    SectionHeader(uiString(R.string.today_section_key_metrics), trailing = if (keyMetricsDetailed) trendWindowLabel(keyMetricsWindowDays) else null)
                                 }
                                 TodayEditAction(
                                     onClick = { showMetricsEditor = true },
                                     contentDescription = uiString(R.string.l10n_today_screen_edit_key_metrics_f95e61a4),
-                                    contentAlignment = Alignment.TopCenter,
                                 )
                             }
                             Box(modifier = Modifier.fillMaxWidth().staggeredAppear(stagger)) {
@@ -1821,6 +1747,8 @@ fun TodayScreen(
                                     effortForDay = effortForDay,   // #1001: same figure as the hero ring
                                     latestWeightKg = weightKg,
                                     profileWeightKg = profileWeightKg,
+                                    // Health Connect owns the value while it is the chosen source.
+                                    onWeigh = { weighing = true }.takeIf { !weightFromHealthConnect },
                                     importedStepsForDay = importedStepsForDay,
                                     estimatedStepsForDay = stepsEstForDay,
                                     caloriesForDay = caloriesByDay[selectedDayKey],
@@ -1832,7 +1760,8 @@ fun TodayScreen(
                                     stepsCalibrationPrompt = stepsCalibrationPrompt(context, profileStore),
                                     restScore = restScoreForDay,
                                     restSpark = restCompositeSpark,
-                                    enabledMetrics = enabledKeyMetrics,
+                                    // The three scores are on Now.
+                                    enabledMetrics = enabledKeyMetrics - SCORE_METRICS,
                                     isToday = selectedDayOffset == 0,
                                     // #1164: today's Rest is provisional while the strap has banked records
                                     // not yet offloaded — the Rest tile shows "Pending sync" instead of a number.
@@ -1926,6 +1855,40 @@ fun TodayScreen(
                             days = days,
                             onOpenJournal = onOpenJournal,
                         )
+                        TodaySection.WEEK -> WeekRecapCard(viewModel, days, onOpenStory)
+                        TodaySection.MOVE_PLAN -> PlanCard(
+                            charge = (lastScoredRecoveryDay ?: displayMetric)?.recovery, effort = effortForDay,
+                            waiting = planWaiting(recoveryCalibration, days), onOpen = { onOpenMetric(HERO_EFFORT_METRIC_KEY) },
+                        )
+                        TodaySection.PRACTICE -> practiceTiles()
+                        TodaySection.ZEN -> ZenCard()
+                        TodaySection.STRESS_TODAY -> HostedCardsSection(
+                            cards = listOf(HostedCard.STRESS_TODAY), days = days, viewModel = viewModel, effortScale = effortScale,
+                            onOpenStress = onOpenStress, onOpenSleep = onOpenSleep, onOpenMetric = onOpenMetric,
+                        )
+                        TodaySection.TREND_HRV -> TrendHostCard(HostedCard.TREND_HRV, days, effortScale)
+                        TodaySection.TREND_RESTING_HR -> TrendHostCard(HostedCard.TREND_RESTING_HR, days, effortScale)
+                        TodaySection.TREND_EFFORT -> TrendHostCard(HostedCard.TREND_EFFORT, days, effortScale)
+                        TodaySection.TRAINING_LOAD -> TrainingLoadCard(days = days)
+                        // Strap battery only while the link is up AND a real reading exists, a stale % from a
+                        // dropped connection must not present as live (#159).
+                        TodaySection.SOURCES -> TodaySourcesSection(
+                            footer,
+                            // NOT routed through LiveConsoleReadout.batteryPercent, which substitutes the RING's charge
+                            // for a non-WHOOP active device. That is right for a readout that names the active device,
+                            // and wrong here: this value lands in the SourceRow badged `today_source_whoop`, and it
+                            // also feeds that row's `present` flag. Substituting would put the ring's number under a
+                            // WHOOP label and assert a WHOOP source that is not there, which is worse than the stale
+                            // reading being fixed. Nothing is the honest answer for a strap that is not active.
+                            strapBatteryPct = if (liveSnap.connected && activeIsWhoop)
+                                liveSnap.batteryPct?.roundToInt() else null,
+                            // The runtime estimate is banked from strap SoC samples, so it is the strap's alone.
+                            strapBatteryEstimate = if (liveSnap.connected && activeIsWhoop) batteryEstimateText else null,
+                            expanded = sourcesExpanded,
+                            onToggle = { sourcesExpanded = !sourcesExpanded },
+                        )
+                        // Drawn by the Touch page.
+                        TodaySection.TOUCH_TAP, TodaySection.TOUCH_PATTERNS, TodaySection.TOUCH_TIMER, TodaySection.TOUCH_CUES, TodaySection.TOUCH_WATER, TodaySection.TOUCH_HOUR -> Unit
                         // #today-hosted-cards: the Trends/Sleep cards the user pulled into Today, in
                         // arranged order. Each is the SAME card its home tab renders (a mirror).
                         TodaySection.ADDED_CARDS -> HostedCardsSection(
@@ -1944,28 +1907,11 @@ fun TodayScreen(
         // Auto-detect workouts (MVP, opt-in, default OFF), a NON-DESTRUCTIVE "looks like a workout?"
         // card that suggests logging a detected sustained-elevated-HR bout. Renders nothing when the
         // toggle is off or there's nothing to suggest. Save → a manual "Workout" row; × → dismissed forever.
-        if (selectedDayOffset == 0) {
+        if (room == Room.Now && selectedDayOffset == 0) {
             item { AutoWorkoutNudgeCard(viewModel = viewModel, days = days) }
         }
-        // Strap battery only while the link is up AND a real reading exists, a stale % from a
-        // dropped connection must not present as live (#159).
-        item {
-            TodaySourcesSection(
-                footer,
-                // NOT routed through LiveConsoleReadout.batteryPercent, which substitutes the RING's charge
-                // for a non-WHOOP active device. That is right for a readout that names the active device,
-                // and wrong here: this value lands in the SourceRow badged `today_source_whoop`, and it
-                // also feeds that row's `present` flag. Substituting would put the ring's number under a
-                // WHOOP label and assert a WHOOP source that is not there, which is worse than the stale
-                // reading being fixed. Nothing is the honest answer for a strap that is not active.
-                strapBatteryPct = if (liveSnap.connected && activeIsWhoop)
-                    liveSnap.batteryPct?.roundToInt() else null,
-                // The runtime estimate is banked from strap SoC samples, so it is the strap's alone.
-                strapBatteryEstimate = if (liveSnap.connected && activeIsWhoop) batteryEstimateText else null,
-                expanded = sourcesExpanded,
-                onToggle = { sourcesExpanded = !sourcesExpanded },
-            )
-        }
+        if (room == Room.Now && doors.isNotEmpty()) item { Doors(doors, onOpen) }
+        item { CustomizeButton { showLayoutEditor = true } }
     }
         // Material3's PullToRefreshContainer draws its indicator circle even at rest (progress 0, not
         // refreshing), so an idle Today showed a permanent grey dot at the top (#582). Compose it only
@@ -2005,37 +1951,6 @@ fun TodayScreen(
                     initialSection = guideSection,
                 )
             }
-        }
-    }
-
-    // A1/S4: the Charge breakdown sheet, opened by tapping the hero Charge ring. A full-screen Dialog
-    // (mirroring the scoring guide's presentation) hosting the existing What-shaped-it breakdown, the
-    // Contributors bars and the Readiness card, built only when shown (#819 lazy). A calibrating night
-    // (empty drivers) falls through to the existing countdown inside RecoveryDriversSection's own gate.
-    if (showChargeBreakdown) {
-        Dialog(
-            onDismissRequest = { showChargeBreakdown = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            ChargeBreakdownSheet(
-                days = days,
-                chargeBaselines = chargeBaselines,
-                displayDay = displayMetric,
-                carriedDay = lastScoredRecoveryDay,
-                showReadiness = selectedDayOffset == 0,
-                onClose = { showChargeBreakdown = false },
-                // "How Charge is calculated" → close the breakdown and open the scoring guide at the Charge
-                // section, the same target the per-ring ⓘ buttons use. Mirrors the iOS NavigationLink to
-                // ScoringGuideView(initialSection: .charge) whose onClose dismisses the breakdown.
-                onHowCalculated = {
-                    showChargeBreakdown = false
-                    openGuide(ScoreSection.CHARGE)
-                },
-                onOpenTrend = {
-                    showChargeBreakdown = false
-                    onOpenMetric(HERO_CHARGE_METRIC_KEY)
-                },
-            )
         }
     }
 
@@ -2110,31 +2025,13 @@ fun TodayScreen(
     // re-reads it into local state so Today re-lays-out immediately and survives relaunch. Its "Edit added
     // cards" button hands off to the hosted-cards editor above (#today-hosted-cards).
     if (showLayoutEditor) {
-        TodayLayoutEditorDialog(
-            initialOrder = sectionOrder,
-            initialHidden = hiddenSections,
-            onDismiss = { showLayoutEditor = false },
-            onEditAdded = {
-                showLayoutEditor = false
-                showHostedEditor = true
-            },
-            onSave = { order, hidden ->
-                TodayLayoutPrefs.setOrder(context, order)
-                TodayLayoutPrefs.setHidden(context, hidden)
-                sectionOrder = order
-                hiddenSections = hidden
-                showLayoutEditor = false
-            },
-        )
+        RoomLayoutDialog(
+            room, sectionOrder, hiddenSections, onDismiss = { showLayoutEditor = false },
+            onEditAdded = { showLayoutEditor = false; showHostedEditor = true },
+        ) { order, hidden -> sectionOrder = order; hiddenSections = hidden; showLayoutEditor = false }
     }
 }
 
-/**
- * The accent quick-action "+" in the Today header's top-right. Moved off the bottom bar (now four clean
- * tabs) to balance the header and open the existing quick-action sheet. A small CONTAINED accent disc,  * the accented primary among an otherwise-neutral icon set, ~36dp, no float and no glow: a flat reset-blue
- * accent fill with a hairline rim, the "+" glyph in crisp white. Mirrors the iOS quick-action + (a glyph on
- * Circle().fill(StrandPalette.accent)).
- */
 /**
  * Today "workout in progress" indicator (iOS parity: ActiveWorkoutIndicatorCard). A metricRose-tinted card
  * with a decorative live dot + "WORKOUT IN PROGRESS" overline, a live H:MM:SS clock, the sport label, and a
@@ -2307,7 +2204,7 @@ private fun LiveSessionEntryCard(onOpen: () -> Unit) {
                     Text(title, style = NoopType.headline, color = Palette.textPrimary)
                     StatePill(uiString(R.string.today_beta), tone = StrandTone.Accent, showsDot = false)
                 }
-                Text(detail, style = NoopType.footnote, color = Palette.textTertiary)
+                if (running || summaryWaiting) Text(detail, style = NoopType.footnote, color = Palette.textTertiary)
             }
             if (running) {
                 Text(elapsed, style = NoopType.number(15f), color = Palette.textPrimary)
@@ -2366,7 +2263,7 @@ private fun RescanDisc(scanning: Boolean, onClick: () -> Unit) {
             .liquidPress(interaction)
             .clip(CircleShape)
             // The same translucent-white disc its siblings use: part of the header, not a call to action.
-            .background(Color.White.copy(alpha = if (scanning) 0.08f else 0.16f))
+            .matteGlass(CircleShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -2384,80 +2281,7 @@ private fun RescanDisc(scanning: Boolean, onClick: () -> Unit) {
             // so the same action now looks the same everywhere it appears.
             if (scanning) Icons.Filled.BluetoothSearching else Icons.Filled.Bluetooth,
             contentDescription = null,
-            tint = Color.White.copy(alpha = if (scanning) 0.45f else 1f),
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-/** Customize Today (#2110): section order and visibility, on the trailing edge of the wordmark row.
- *
- *  Icon-only at the shared header-control size. The glyph and the accessibility-label-instead-of-text
- *  treatment are iOS's (`slider.horizontal.3` in a `nativeLiquidGlassHeaderButton`), but the PLACEMENT
- *  deliberately is not: iOS keeps this in the header control cluster, and Android cannot afford it
- *  there. See the cluster comment in `LiquidTodayHeader` — Android's cluster already carries a sync
- *  chip iOS has no equivalent of, and lacks iOS's measured title fade, so a control added there is
- *  width taken straight from the day title.
- *
- *  Icon-only is what answers BOTH reports: it still reads as a control (#2008 found the old tertiary
- *  text unreadable as one) while no longer out-shouting the hero rings (#2110), and dropping the
- *  visible label retires the locale-width problem, since the word ran 3 characters in zh to 13 in fr.
- *
- *  No new string: the existing "Customize Today" title is the accessibility label, so this ships in
- *  every locale that already had it. */
-@Composable
-private fun CustomizeDisc(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            // Level with the avatar / + / battery ring (shared size), so the cluster reads as one row.
-            .size(HeaderClusterControl)
-            .liquidPress(interaction)
-            .clip(CircleShape)
-            // The same translucent-white disc the + uses, rather than the frosted card surface #2010
-            // reached for: the point is to look like its siblings, not like a call to action.
-            .background(Color.White.copy(alpha = 0.16f))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = uiString(R.string.today_customize_title) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Filled.Tune,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun QuickActionDisc(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            // Sit level with the avatar / battery ring in the liquid header cluster (shared size).
-            .size(HeaderClusterControl)
-            .liquidPress(interaction)
-            .clip(CircleShape)
-            // A translucent-white disc so the + reads on the day-of-sky like the rest of the liquid cluster,
-            // with a crisp white glyph. Mirrors iOS LiquidAddButton (a "plus" on Circle().fill(.white@0.16)).
-            .background(Color.White.copy(alpha = 0.16f))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = uiString(R.string.l10n_today_screen_quick_actions_e47e8042) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Filled.Add,
-            contentDescription = null,
-            tint = Color.White,
+            tint = Palette.textPrimary.copy(alpha = if (scanning) 0.45f else 1f),
             modifier = Modifier.size(16.dp),
         )
     }
@@ -2551,7 +2375,7 @@ private fun ScoringGuideIntroCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
 /** The uniform diameter of the round Today-header controls — profile avatar, quick-add (+) and the strap
  *  battery ring — so they sit level in the liquid cluster (the sync chip beside them is content-sized).
  *  Single source of truth so a size tweak keeps all three in lockstep. */
-private val HeaderClusterControl = 36.dp
+private val HeaderClusterControl = 42.dp
 
 @Composable
 private fun LiquidTodayHeader(
@@ -2562,6 +2386,7 @@ private fun LiquidTodayHeader(
      *  charge (or its offline / no-reading-yet glyph) under an active strap, the ring's own charge under an
      *  active ring, and nothing at all when the active device is neither. (#2208) */
     battery: HeaderBatteryDisplay.State,
+    controls: Boolean = true,
     // #245: sync state for the compact header chip (twin of iOS SyncStatusChip).
     backfilling: Boolean = false,
     syncChunksThisSession: Int = 0,
@@ -2573,7 +2398,6 @@ private fun LiquidTodayHeader(
     scanning: Boolean = false,
     onRescan: (() -> Unit)? = null,
     onPickDay: (Int) -> Unit,
-    onQuickActions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDevices: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2613,6 +2437,7 @@ private fun LiquidTodayHeader(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        LocalScreenBack.current?.let { RoundButton(Icons.AutoMirrored.Outlined.ArrowBack, uiString(R.string.l10n_onboarding_screen_back_b52b36b7), onClick = it) }
         // LEFT: the tappable title block — big rounded-bold day title over the human date line. Taps open the
         // day picker; a horizontal swipe across the dashboard still changes the day. weight(1f) so the title
         // claims the leading room and never pushes the trailing control cluster. Mirrors iOS's title Button.
@@ -2635,22 +2460,21 @@ private fun LiquidTodayHeader(
                 dayTitle,
                 // ~28sp Bold rounded, matching iOS `StrandFont.rounded(28)`. A soft shadow so it reads on the
                 // day-of-sky. NoopType.number is the house tabular sans; Bold at 28 is the display day title.
-                style = NoopType.number(28f, weight = FontWeight.Bold)
-                    .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)),
-                color = Color.White,
+                style = AuraType.screenTitle.copy(fontSize = 30.sp),
+                color = Palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 humanDate,
-                style = NoopType.caption.copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.35f), offset = Offset(0f, 1f), blurRadius = 8f)),
-                color = Color.White.copy(alpha = 0.78f),
+                style = NoopType.subhead,
+                color = Palette.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // RIGHT: the controls, in order — [sync chip] · avatar · + · battery ring. Each ~36dp, 8dp apart.
+        // RIGHT: the controls, on the Now page only, in order — [sync chip] · avatar · battery ring. Each ~36dp, 8dp apart.
         //
         // #2110: deliberately NOT where the Customize control went, even though that is where iOS keeps it.
         // The title Column beside this is weight(1f) with maxLines=1 + Ellipsis, so every control added here
@@ -2659,7 +2483,7 @@ private fun LiquidTodayHeader(
         // under a MEASURED cluster width (headerTrailingControlFadeMask); Android has no such reserve. On a
         // 393dp phone a fifth control leaves the 28sp title ~117dp, and "Yesterday" needs ~139dp, so it
         // would have started ellipsizing a day title that fits today.
-        Row(
+        if (controls) Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2687,16 +2511,14 @@ private fun LiquidTodayHeader(
             ) {
                 ProfileAvatar(size = HeaderClusterControl)
             }
-            // (b) Quick-add (+), the accented primary. Mirrors iOS's LiquidAddButton (a glyph on a translucent
-            // disc → the quick-actions menu). Sized to match the rest of the liquid cluster (shared HeaderClusterControl).
-            QuickActionDisc(onClick = onQuickActions)
             // (c) Active-device battery ring showing the % (iOS LiquidBatteryButton). Tap → Devices.
             // Not drawn when the active device is neither the strap nor a ring with a charge of its own to
             // show: an empty "Strap battery" ring under a streaming ring is a control asserting something
             // about a strap nobody is wearing. A ring that HAS reported its charge is the active device's
             // own reading, and #2208's fix left it undrawn only because the control could not yet tell
             // whose number it held.
-            when (battery) {
+            if (onRescan != null) RescanDisc(scanning = scanning, onClick = onRescan)
+            else when (battery) {
                 HeaderBatteryDisplay.State.NotActiveDevice -> Unit
                 HeaderBatteryDisplay.State.Offline, HeaderBatteryDisplay.State.Pending ->
                     LiquidBatteryRing(batteryPct = null, isRing = false, onClick = onOpenDevices)
@@ -2849,9 +2671,7 @@ private fun LiquidBatteryRing(batteryPct: Double?, isRing: Boolean, onClick: () 
             .size(HeaderClusterControl)
             .liquidPress(interaction)
             .clip(CircleShape)
-            // A translucent near-black disc + faint white rim, matching iOS (rgba(10,11,16,.5) + white@.15).
-            .background(Color(red = 10f / 255f, green = 11f / 255f, blue = 16f / 255f, alpha = 0.5f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+            .matteGlass(CircleShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -2873,7 +2693,7 @@ private fun LiquidBatteryRing(batteryPct: Double?, isRing: Boolean, onClick: () 
                 val topLeft = Offset((size.width - d) / 2f, (size.height - d) / 2f)
                 // Track.
                 drawArc(
-                    color = Color.White.copy(alpha = 0.10f),
+                    color = Palette.textPrimary.copy(alpha = 0.10f),
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -2895,81 +2715,14 @@ private fun LiquidBatteryRing(batteryPct: Double?, isRing: Boolean, onClick: () 
             Text(
                 uiString(R.string.l10n_today_screen_pct_roundtoint_05ba4549, pct.roundToInt()),
                 style = NoopType.number(9f, weight = FontWeight.Bold),
-                color = Color.White.copy(alpha = 0.9f),
+                color = Palette.textPrimary.copy(alpha = 0.9f),
             )
         } else {
             Icon(
                 Icons.AutoMirrored.Filled.BatteryUnknown,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
+                tint = Palette.textPrimary.copy(alpha = 0.5f),
                 modifier = Modifier.size(15.dp),
-            )
-        }
-    }
-}
-
-// MARK: - NOOP wordmark (iOS LiquidWordmark parity — centred, with a tap easter egg)
-//
-// The subtle "N O O P" wordmark that sits on the sky between the header and the hero. Built as a row of
-// letters (not one tracked string, which adds a trailing gap after the last glyph and pushes the word
-// off-centre), so it sits DEAD centre, white @ ~50% opacity. A tap plays one of several random one-shot
-// animations — wiggle / shake / flip / spin / bounce / jelly squash. Mirrors iOS LiquidWordmark.
-
-@Composable
-private fun LiquidWordmark() {
-    val reduced = rememberReduceMotion()
-    var rot by remember { mutableStateOf(0f) }        // z-rotation (wiggle / spin)
-    var scaleX by remember { mutableStateOf(1f) }     // horizontal scale (jelly squash)
-    var scaleY by remember { mutableStateOf(1f) }     // vertical scale (bounce / jelly)
-    var dx by remember { mutableStateOf(0f) }         // horizontal offset (shake)
-    var egg by remember { mutableIntStateOf(0) }      // which egg to play (drives the LaunchedEffect)
-
-    val view = LocalView.current
-    val animRot by animateFloatAsState(rot, tween(durationMillis = if (reduced) 0 else 520), label = uiString(R.string.l10n_today_screen_wordmark_rot_21de874b))
-    val animScaleX by animateFloatAsState(scaleX, tween(durationMillis = if (reduced) 0 else 380), label = uiString(R.string.l10n_today_screen_wordmark_sx_68fa7b60))
-    val animScaleY by animateFloatAsState(scaleY, tween(durationMillis = if (reduced) 0 else 380), label = uiString(R.string.l10n_today_screen_wordmark_sy_7b8bd743))
-    val animDx by animateFloatAsState(dx, tween(durationMillis = if (reduced) 0 else 420), label = uiString(R.string.l10n_today_screen_wordmark_dx_d428284f))
-
-    // On each tap, kick a value to an extreme then settle it back so the animateFloatAsState eases through
-    // to rest — a natural wobble without hand-authored keyframes. Six variants, chosen at random per tap.
-    LaunchedEffect(egg) {
-        if (egg == 0) return@LaunchedEffect
-        when ((0..5).random()) {
-            0 -> { rot = -12f; kotlinx.coroutines.delay(90); rot = 0f }            // wiggle
-            1 -> { dx = -12f; kotlinx.coroutines.delay(90); dx = 0f }              // shake
-            2 -> { rot += 360f }                                                    // spin
-            3 -> { scaleX = 1.28f; scaleY = 1.28f; kotlinx.coroutines.delay(90); scaleX = 1f; scaleY = 1f } // bounce
-            4 -> { scaleX = 1.35f; scaleY = 0.7f; kotlinx.coroutines.delay(90); scaleX = 1f; scaleY = 1f }  // jelly
-            else -> { rot += 360f }                                                 // flip (spin twin)
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                egg += 1
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            }
-            .graphicsLayer {
-                rotationZ = animRot
-                this.scaleX = animScaleX
-                this.scaleY = animScaleY
-                translationX = animDx
-            }
-            .clearAndSetSemantics {}, // decorative wordmark — invisible to TalkBack
-        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        "NOOP".forEach { ch ->
-            Text(
-                ch.toString(),
-                style = NoopType.number(16f, weight = FontWeight.Bold)
-                    .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.25f), offset = Offset(0f, 1f), blurRadius = 6f)),
-                color = Color.White.copy(alpha = 0.5f),
             )
         }
     }
@@ -3013,6 +2766,9 @@ private fun ScoreHeroRow(
     // Charge keeps `onChargeTap` (its breakdown sheet), which is richer than a trend and has no twin on
     // the iOS liquid Today. Defaulted to a no-op so the ring stays inert where a host does not bind it.
     onOpenMetric: ((String) -> Unit)? = null,
+    marks: DayMarks? = null,
+    bedtime: Long? = null,
+    onOpen: (String) -> Unit = {},
 ) {
     val recovery = day?.recovery
     // Prefer the live in-progress Effort for today, but never BELOW the day's already-earned strain
@@ -3025,6 +2781,70 @@ private fun ScoreHeroRow(
     // axis; render it on the user's selected scale so the arc and centre number match the app's Effort.
     val effortOutOf = if (effortScale == EffortScale.WHOOP) 21.0 else 100.0
     val effortVal = strain?.let { UnitFormatter.effortValue(it, effortScale) } ?: 0.0
+
+    if (NoopPrefs.todayRingGauges(LocalContext.current)) {
+        val carried = if (recovery == null && recoveryCalibration == null) lastScoredCharge else null
+        val charge = recovery ?: carried?.value
+        val source = heroSourceLabel?.let { uiString(R.string.l10n_today_screen_source_herosourcelabel_d3363687, it) }
+        val noData = uiString(R.string.today_no_data)
+        val calibrating = uiString(R.string.l10n_today_screen_calibrating_37c2c9bd)
+        val chargeName = uiString(R.string.today_metric_charge)
+        val effortName = uiString(R.string.today_metric_effort)
+        val restName = uiString(R.string.today_metric_rest)
+        val target = optimalFractionRange(recovery)
+        // Charge sits in the middle, so the other scores and the two daily practices are each a swipe or two away.
+        if (marks != null) DayDial(
+            scores = listOf(
+                ScoreCardModel(
+                    title = restName, preset = Aura.Rest,
+                    value = restScore, fraction = (restScore ?: 0.0) / 100.0,
+                    format = { it.roundToInt().toString() },
+                    // #898: with a Charge but no scored night, say what is missing instead of "No data".
+                    emptyTitle = if (recovery != null) calibrating else noData,
+                    emptyDetail = if (recovery != null) uiString(R.string.l10n_today_screen_needs_a_tracked_night_ccfd532a) else null,
+                    status = restScore?.let { sleepScoreWord(it) } ?: restName,
+                    note = if (restPendingSync) uiString(R.string.l10n_today_screen_pending_sync_cbe01f9e) else null,
+                    infoLabel = uiString(R.string.l10n_today_screen_how_domain_label_is_calculated_8897768c, restName),
+                    openLabel = uiString(R.string.today_action_open_detail, restName),
+                    onInfo = { onScoreInfo(ScoreSection.REST) },
+                    onOpen = onOpenMetric?.let { open -> { open(HERO_REST_METRIC_KEY) } },
+                ),
+                ScoreCardModel(
+                    title = chargeName, preset = Aura.Charge,
+                    value = charge, fraction = (charge ?: 0.0) / 100.0,
+                    format = { it.roundToInt().toString() },
+                    emptyTitle = if (recoveryCalibration != null) calibrating else noData,
+                    emptyDetail = recoveryCalibration?.let {
+                        uiString(R.string.l10n_today_screen_calibratingnights_of_baselines_minnightsseed_3b76e55c, it, Baselines.minNightsSeed)
+                    },
+                    status = if (charge == null && recoveryCalibration != null) calibrating else synthesisWord(charge),
+                    // #802: a carried score is dimmed and dated, so it cannot pass for today's.
+                    note = carried?.caption, dimmed = carried != null,
+                    infoLabel = uiString(R.string.l10n_today_screen_how_domain_label_is_calculated_8897768c, chargeName),
+                    openLabel = uiString(R.string.today_action_see_what_shaped, chargeName),
+                    onInfo = { onScoreInfo(ScoreSection.CHARGE) }, onOpen = onChargeTap,
+                ),
+                ScoreCardModel(
+                    title = effortName, preset = Aura.Effort,
+                    value = strain?.let { effortVal }, fraction = effortVal / effortOutOf,
+                    format = { if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", it) else it.toInt().toString() },
+                    emptyTitle = noData, emptyDetail = null,
+                    status = if (strain != null) strainBandWord(effortVal / effortOutOf).lowercase().replaceFirstChar { it.uppercase() } else effortName,
+                    note = target?.let {
+                        uiString(R.string.aura_target_range, (it.start * effortOutOf).roundToInt(), (it.endInclusive * effortOutOf).roundToInt())
+                    },
+                    infoLabel = uiString(R.string.l10n_today_screen_how_domain_label_is_calculated_8897768c, effortName),
+                    openLabel = uiString(R.string.today_action_open_detail, effortName),
+                    onInfo = { onScoreInfo(ScoreSection.EFFORT) },
+                    onOpen = onOpenMetric?.let { open -> { open(HERO_EFFORT_METRIC_KEY) } },
+                ),
+            ),
+            marks = marks, bedtime = bedtime,
+            onCoach = if (BottomBarStyleStore.coachEnabled) ({ onOpen(Destination.Coach.route) }) else null,
+            onLive = { onOpen(Destination.Live.route) }, onTrends = { onOpen(Destination.Trends.route) },
+        )
+        return
+    }
 
     // Vessel path only: the vessels run LIVE (per-frame slosh + tilt) once the row has any real score to
     // show; a wholly empty/calibrating hero poses them static so a brand-new user's launch churn isn't
@@ -3431,204 +3251,20 @@ private fun HeroScoreVessel(
     }
 }
 
-/**
- * The plain-English Synthesis card, the Charge-tinted [InsightCard] read-out under the ring hero, with a
- * WHITE headline (the key iOS Design-Reset change, `statusColor: textPrimary`, not the recovery/charge
- * colour), carrying the greeting + the SOLID / CALIBRATING data-confidence pill in its top-right. Mirrors
- * the iOS Synthesis InsightCard (which moved here when the big RecoveryRing hero that owned the pill went).
- */
+/** What the plan card says while there is no Charge to plan from. */
 @Composable
-private fun SynthesisHeroCard(
-    day: DailyMetric?,
-    recoveryCalibration: Int?,
-    carriedDay: DailyMetric? = null,
-    // S4: the day history (for the one-word readiness read), whether the Synthesis card is expanded, and the
-    // taps to toggle it / open the Charge breakdown (where the full Readiness card lives). Defaults keep old
-    // call sites compiling; the Today call site supplies them.
-    days: List<DailyMetric> = emptyList(),
-    synthesisExpanded: Boolean = true,
-    onToggleSynthesis: () -> Unit = {},
-    onOpenReadiness: () -> Unit = {},
-) {
-    // The row the synthesis reads from: today's own when it carries recovery, else the carried-over last
-    // scored day (#543) so the card mirrors the carried Charge ring instead of blanking to "No Data". When
-    // carrying, the detail line gets a "Last night · <date>" provenance so the prior read isn't passed off
-    // as today's. today's own read wins the instant tonight is scored.
-    val readDay = carriedDay ?: day
-    val recovery = readDay?.recovery
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        // The greeting + SOLID/CALIBRATING data-confidence pill ride in their OWN header row ABOVE the
-        // card, not as a top-end overlay over it (#527). The old overlay sat over the card's "SYNTHESIS"
-        // overline + big status word and, on a narrow phone, collided with them, and squeezing the
-        // status into the leftover width force-broke a single word ("Calibrating" → "Calibrati/ng").
-        // A separate row CAN'T overlap, and the card keeps its FULL width so the status stays one line.
-        // Mirrors the iOS Synthesis header-row layout (TodayView heroSection).
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The greeting yields/ellipsises first; the pill keeps its full width (#527).
-            Text(
-                greetingWord(),
-                style = NoopType.subhead,
-                color = Palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Spacer(Modifier.weight(1f))
-            // S4 (#205): the one-word readiness read kept on the hero now the full Readiness card folded
-            // into the Charge-ring tap. Push / Maintain / Rest; hidden when there isn't enough history.
-            // Tapping it opens the Charge breakdown, where the full Readiness card now lives.
-            val readinessLevel = remember(days) {
-                if (days.isEmpty()) ReadinessEngine.Level.INSUFFICIENT
-                else ReadinessEngine.evaluate(days, today = logicalDayKeyNow()).level
-            }
-            readinessWord(readinessLevel)?.let { wordRes ->
-                ReadinessHeroPill(word = uiString(wordRes), level = readinessLevel, onTap = onOpenReadiness)
-            }
-            // SOLID only when TODAY's own row carries a settled recovery, a carried prior-day read is
-            // honestly still CALIBRATING for today, matching the iOS pill (keyed on displayDay.recovery).
-            val todayRecovery = day?.recovery
-            StatePill(
-                title = if (todayRecovery != null) uiString(R.string.today_score_solid)
-                else uiString(R.string.score_state_title_calibrating).uppercase(),
-                tone = if (todayRecovery != null) StrandTone.Accent else StrandTone.Neutral,
-            )
-        }
-        // S4: the Synthesis card collapses to a one-liner that expands on tap. The headline (the status) is
-        // the SAME in both states, only the detail body and chrome fold, never the read (#506).
-        val status = if (recoveryCalibration != null) uiString(R.string.score_state_title_calibrating)
-        else synthesisWord(recovery)
-        val detail = if (recoveryCalibration != null) {
-            // #612: if the baseline aged out silently — connected, but no new night for > staleDays — say WHY
-            // it's calibrating instead of only "learning your baseline". `stale` is always > staleDays (14).
-            val stale = Baselines.nightsSinceNewestValidNight(days.map { it.day }, days.map { it.avgHrv }, logicalDayKeyNow())
-            if (stale != null && stale > Baselines.staleDays) {
-                uiString(R.string.l10n_today_screen_no_new_nights_from_your_strap_for_stale_days_8863bcfe, stale)
-            } else {
-                // Comma (not the old em-dash) to match the Swift canonical synthesis copy VERBATIM
-                // (TodayView "Learning your baseline, N of M nights.") and the no-em-dash standing rule.
-                // #612 above covers a TOTAL drought. The common shape is the other one: nights arriving,
-                // most of them empty. Five days in with three HRV-less nights sits at "2 of 4" with no
-                // reason given, which reads as a stuck counter rather than as missing data. Name the
-                // missing nights so a wearer has something to act on instead of something to wait for.
-                // Swift twin: TodayView.calibrationDetail.
-                val cov = Baselines.recentHrvCoverage(
-                    days.map { it.day }, days.map { it.avgHrv }, logicalDayKeyNow(),
-                )
-                val base = uiString(
-                    R.string.today_synthesis_learning_baseline, recoveryCalibration, Baselines.minNightsSeed,
-                )
-                if (cov.missing > 0 && cov.observed > 0) {
-                    base + " " + uiString(R.string.today_synthesis_nights_without_hrv, cov.missing, cov.observed)
-                } else {
-                    base
-                }
-            }
-        } else if (carriedDay != null) {
-            // Carried prior-day read, summarise that day + stamp it so it isn't passed off as today's.
-            uiString(
-                R.string.today_synthesis_carried_detail,
-                synthesisDetail(carriedDay), carriedCaption(carriedDay.day).localized(),
-            )
-        } else {
-            synthesisDetail(day)
-        }
-        if (synthesisExpanded) {
-            val expandedInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .liquidPress(expandedInteraction)
-                    .clickable(
-                        interactionSource = expandedInteraction,
-                        indication = null,
-                        onClickLabel = uiString(R.string.today_action_collapse),
-                        onClick = onToggleSynthesis,
-                    ),
-            ) {
-                InsightCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    category = uiString(R.string.today_section_synthesis),
-                    status = status,
-                    detail = detail,
-                    // The SYNTHESIS headline reads WHITE (textPrimary), not the recovery/charge colour, the
-                    // key iOS Design-Reset change (TodayView.synthesisSection passes statusColor textPrimary).
-                    statusColor = Palette.textPrimary,
-                    // FLAT card to match iOS (no navy-bevel gradient / border): identity comes from the white
-                    // headline alone. tint = null routes to the neutral FLAT surfaceRaised + hairline path.
-                    tint = null,
-                )
-            }
-        } else {
-            // Collapsed: a one-liner with the SYNTHESIS overline, the status headline and a down-chevron.
-            val collapsedInteraction = remember { MutableInteractionSource() }
-            NoopCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .liquidPress(collapsedInteraction)
-                    .clickable(
-                        interactionSource = collapsedInteraction,
-                        indication = null,
-                        onClickLabel = uiString(R.string.today_action_expand_full_read),
-                        onClick = onToggleSynthesis,
-                    ),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(uiString(R.string.l10n_today_screen_synthesis_876bc749), style = NoopType.overline, color = Palette.textTertiary)
-                        Text(
-                            status,
-                            style = NoopType.headline,
-                            color = Palette.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        // While calibrating, the detail carries the progress AND, when nights are arriving
-                        // empty, the reason. Collapsed used to show only "Calibrating", which is the state
-                        // the field report was taken in: the explanation existed one tap away and the
-                        // wearer had no way to know it was there. iOS never gated this line; matching it.
-                        if (recoveryCalibration != null) {
-                            Text(
-                                detail,
-                                style = NoopType.caption,
-                                color = Palette.textSecondary,
-                            )
-                        }
-                    }
-                    Icon(
-                        Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = Palette.textTertiary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * S4 (#205): the one-word readiness pill on the hero (Push / Maintain / Rest). A small tinted capsule
- * matching the score-pill chrome, coloured by the readiness level; tapping opens the Charge breakdown sheet
- * where the full Readiness card lives. Mirrors the iOS readinessHeroPill.
- */
-@Composable
-private fun ReadinessHeroPill(word: String, level: ReadinessEngine.Level, onTap: () -> Unit) {
-    val tone = readinessColor(level)
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(tone.copy(alpha = 0.12f))
-            .border(1.dp, tone.copy(alpha = 0.32f), RoundedCornerShape(50))
-            .clickable(onClickLabel = uiString(R.string.today_action_full_readiness), onClick = onTap)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-            .semantics { contentDescription = uiString(R.string.l10n_today_screen_readiness_word_749b3330, word) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(word.uppercase(), style = NoopType.overline, color = tone)
-    }
+private fun planWaiting(calibratingNights: Int?, days: List<DailyMetric>): String {
+    if (calibratingNights == null) return uiString(R.string.plan_no_charge)
+    // #612: if the baseline aged out silently (connected, but no new night for longer than staleDays), say why
+    // it is calibrating. `stale` is always above staleDays (14).
+    val keys = days.map { it.day }
+    val hrv = days.map { it.avgHrv }
+    val stale = Baselines.nightsSinceNewestValidNight(keys, hrv, logicalDayKeyNow())
+    if (stale != null && stale > Baselines.staleDays) return uiString(R.string.l10n_today_screen_no_new_nights_from_your_strap_for_stale_days_8863bcfe, stale)
+    val base = uiString(R.string.today_synthesis_learning_baseline, calibratingNights, Baselines.minNightsSeed)
+    // Nights can arrive without the readings a baseline needs. Naming them shows the count is not stuck.
+    val seen = Baselines.recentHrvCoverage(keys, hrv, logicalDayKeyNow())
+    return if (seen.missing > 0 && seen.observed > 0) base + " " + uiString(R.string.today_synthesis_nights_without_hrv, seen.missing, seen.observed) else base
 }
 
 /** Honest overlay shown over the Charge ring when today's recovery is null: either the calibrating count
@@ -4196,14 +3832,14 @@ private fun YourCardsSection(
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             // Header: "YOUR CARDS" overline + a right-aligned blue EDIT action (the WHOOP ✎ affordance).
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Overline(uiString(R.string.today_section_your_cards), modifier = Modifier.weight(1f))
+                SectionHeader(uiString(R.string.today_section_your_cards), modifier = Modifier.weight(1f))
                 TodayEditAction(
                     onClick = onCustomise,
                     contentDescription = uiString(R.string.l10n_today_screen_customise_your_cards_2428d761),
                 )
             }
-            cards.forEach { card ->
-                DashboardCardRow(
+            BentoGrid(cards.map { card ->
+                dashboardTile(
                     card = card,
                     value = dashboardCardValue(
                         card = card,
@@ -4231,7 +3867,6 @@ private fun YourCardsSection(
                         hydrationGoalMl = hydrationGoalMl,
                         spo2CandidateByDay = spo2CandidateByDay,
                     ),
-                    // The mini liquid ring's fill — the SAME per-card fraction iOS `liquidCard` uses.
                     fraction = dashboardCardFraction(
                         card = card,
                         stepsAverage30 = stepsAverage30.first,
@@ -4246,7 +3881,6 @@ private fun YourCardsSection(
                         importedStepsForDay = importedStepsForDay,
                         estimatedStepsForDay = estimatedStepsForDay,
                     ),
-                    tint = dashboardCardTint(card),
                     // #110: label the sleep row with its source + night (this section renders at offset 0
                     // only, so it IS last night), so a WHOOP-imported figure is never silently shown as
                     // "last night" with no provenance. iOS TodayView.sleepSourceSubtitle twin.
@@ -4267,7 +3901,7 @@ private fun YourCardsSection(
                         onOpenCoach = { showCoachLauncher = true },
                     ),
                 )
-            }
+            }, detailed = false)
         }
     }
 }
@@ -4339,30 +3973,18 @@ private fun dashboardCardDestination(
     }
 }
 
-/** A dashboard card's WHOOP-token tint (icon + accent). Score cards take their domain colour; vitals take
- *  their biometric hue; everything else the blue accent. No gold (WHOOP), tokens only. Mirrors iOS
- *  dashboardTint. This drives the mini liquid ring's tint on each row, so it follows the iOS `liquidCard`
- *  per-card tints exactly: Stress=accent, Fitness age=charge-green, Vitality=liquid-purple, HRV=cyan,
- *  Resting HR=rose, Respiratory=accent, Steps=cyan, Sleep=rest, Coupled=charge. */
-private fun dashboardCardTint(card: DashboardCard): Color = when (card) {
-    // iOS `liquidCard`: stress → StrandPalette.accent (blue), not the Effort orange.
-    DashboardCard.STRESS -> Palette.accent
-    DashboardCard.FITNESS_AGE -> Palette.chargeColor
-    DashboardCard.VO2MAX -> Palette.chargeColor
-    // iOS vitality → liquidPurple (#9b7bff).
-    DashboardCard.VITALITY -> LIQUID_PURPLE
-    // iOS hrv → metricCyan (this theme's metricPurple is a blue, cyan reads as the iOS HRV teal).
-    DashboardCard.HRV -> Palette.metricCyan
-    DashboardCard.RESTING_HR -> Palette.metricRose
-    DashboardCard.RESPIRATORY -> Palette.accent
-    DashboardCard.BLOOD_OXYGEN -> Palette.metricCyan
-    DashboardCard.SKIN_TEMP -> Palette.metricAmber
-    DashboardCard.SLEEP -> Palette.restColor
-    DashboardCard.STEPS, DashboardCard.STEPS_AVERAGE_30 -> Palette.metricCyan
-    DashboardCard.CALORIES -> Palette.metricAmber
-    DashboardCard.HYDRATION -> Palette.metricCyan
-    DashboardCard.COUPLED -> Palette.chargeColor
-    DashboardCard.COACH -> Palette.accent
+/** The colours of a card of your own, by what it measures. */
+private fun dashboardCardAura(card: DashboardCard): AuraPreset = when (card) {
+    DashboardCard.STRESS -> Aura.Forest
+    DashboardCard.FITNESS_AGE, DashboardCard.VO2MAX -> Aura.Charge
+    DashboardCard.VITALITY -> Aura.Spo2
+    DashboardCard.HRV -> Aura.Indigo
+    DashboardCard.RESTING_HR -> Aura.Heart
+    DashboardCard.RESPIRATORY -> Aura.Resp
+    DashboardCard.SKIN_TEMP, DashboardCard.CALORIES -> Aura.Body
+    DashboardCard.SLEEP -> Aura.Rest
+    DashboardCard.BLOOD_OXYGEN, DashboardCard.HYDRATION -> Aura.Navy
+    DashboardCard.STEPS, DashboardCard.STEPS_AVERAGE_30, DashboardCard.COUPLED, DashboardCard.COACH -> Aura.Slate
 }
 
 /**
@@ -4521,7 +4143,7 @@ private fun dashboardCardValue(
             // seed the 30-day RHR/HRV baseline StressScreen reads, the front card has no number to show. The
             // old `?: NO_DATA` rendered a bare dash that read like a broken card; show the honest calibrating
             // state instead, matching the owner's reply on #706 and the StressScreen empty/calibrating copy.
-            stress?.let { it.roundToInt().toString() } ?: STRESS_CALIBRATING
+            stress?.let { String.format(java.util.Locale.getDefault(), "%.1f", it) } ?: STRESS_CALIBRATING
         DashboardCard.FITNESS_AGE ->
             // Carries the bound symbol the Health hero uses (#2173), so a floored reading does not read
             // as an exact one here and as a bounded one there.
@@ -4548,107 +4170,17 @@ private fun dashboardCardValue(
     }
 }
 
-/**
- * One WHOOP "My Dashboard" metric row: a thin-line tinted icon tile, an UPPERCASE tracked label over a grey
- * baseline caption, the big white value + small unit, and a chevron, on the flat frosted card surface (no
- * glow), tokens only. Mirrors iOS pinnedCardRow. The whole row is the tap target: when [onClick] is set it
- * pushes that card's detail (the chevron is the hint), matching iOS (#706/#684).
- */
+/** One card of the user's own. Only cards that measure against a real limit draw a gauge. */
 @Composable
-private fun DashboardCardRow(
-    card: DashboardCard,
-    value: String,
-    fraction: Double?,
-    tint: Color,
-    // #110: a per-card dynamic subtitle (currently the sleep row's source + night); null keeps the
-    // card's static description.
-    subtitleOverride: String? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    // A real number renders white; a placeholder (No Data, or the Stress calibrating state) renders dimmed.
-    val hasValue = value != NO_DATA && value != STRESS_CALIBRATING
-    val displayValue = localizedMetricValue(value)
-    // iOS `cardLink` corner is 20 (a touch rounder than the app-wide 18dp card), with the SAME neutral
-    // surfaceRaised fill + plain hairline the frosted neutral surface already draws.
-    val rowShape = RoundedCornerShape(20.dp)
-    // liquidPress: the tappable card settles inward on press (the iOS LiquidPressStyle feel). The SAME
-    // interactionSource feeds the clickable and the press modifier, so it responds to the actual touch.
-    // It is applied OUTSIDE the frosted surface so the whole card (surface + content) scales/dims as one.
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { if (onClick != null) it.liquidPress(interaction) else it }
-            .clip(rowShape)
-            .frostedCardSurface(cornerRadius = 20.dp)
-            .let {
-                if (onClick != null) {
-                    it.clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                } else it
-            }
-            // iOS row padding: 14h / 11v (tighter than the old 13/11 icon-box row).
-            .padding(horizontal = 14.dp, vertical = 11.dp)
-            .semantics { contentDescription = uiString(R.string.l10n_today_screen_card_title_value_e4bb76b3, uiString(card.titleRes), displayValue) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // A 30dp mini GlowRing filled to this card's fraction, tinted its domain colour — the
-        // "small ring per icon" iOS shows. Static (GlowRing starts empty, springs to target once).
-        // Ring or vessel per the Today gauge preference. Static either way: the many small gauges
-        // cost nothing per frame, which is what the vessel's animated=false bought here too.
-        val cardGaugeCtx = LocalContext.current
-        if (remember { NoopPrefs.todayRingGauges(cardGaugeCtx) }) {
-            GlowRing(
-                fraction = (fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat(),
-                value = 0.0,
-                color = tint,
-                diameter = 30.dp,
-                lineWidth = 3.dp,
-                showsLabel = false,
-            )
-        } else {
-            LiquidVessel(
-                value = fraction,
-                tint = tint,
-                animated = false,
-                modifier = Modifier.size(30.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            // iOS: overline 11 / +1.0 tracking, textPrimary.
-            Text(
-                uiString(card.titleRes).uppercase(),
-                style = NoopType.overline.copy(fontSize = 11.sp, letterSpacing = 1.0.sp),
-                color = Palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                subtitleOverride ?: uiString(card.subtitleRes),
-                style = NoopType.caption,
-                color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // iOS value = number(17), textPrimary.
-        Text(
-            displayValue,
-            style = NoopType.number(17f),
-            color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
-            maxLines = 1,
-        )
-        // iOS chevron = 12.
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = Palette.textTertiary,
-            modifier = Modifier.size(12.dp),
-        )
-    }
+private fun dashboardTile(card: DashboardCard, value: String, fraction: Double?, subtitleOverride: String?, onClick: (() -> Unit)?): BentoTile {
+    val shown = localizedMetricValue(value)
+    val title = uiString(card.titleRes)
+    val gauge = card in setOf(DashboardCard.STRESS, DashboardCard.VITALITY, DashboardCard.SLEEP, DashboardCard.STEPS, DashboardCard.STEPS_AVERAGE_30)
+    return BentoTile(
+        key = card.name, label = title, value = shown, unit = "", fraction = fraction.takeIf { gauge }, caption = subtitleOverride, spark = emptyList(),
+        preset = dashboardCardAura(card), tint = Color.White, hasValue = value != NO_DATA && value != STRESS_CALIBRATING, goal = gauge,
+        spoken = uiString(R.string.l10n_today_screen_card_title_value_e4bb76b3, title, shown), onClick = onClick,
+    )
 }
 
 /** #1491: the blank-Steps-tile line for a strap that ESTIMATES steps, or null when the prompt does not
@@ -4951,7 +4483,7 @@ private fun DashboardCardsEditorDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             color = Palette.surfaceOverlay,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -5017,7 +4549,7 @@ private fun HostedCardsEditorDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(16.dp)) {
+        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(24.dp)) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -5196,6 +4728,9 @@ private fun LazyItemScope.TodayReorderableSection(
                         scaleX = 1.01f
                         scaleY = 1.01f
                     }
+                } else if (drag.key == null) {
+                    // Cards that arrive while the page loads must not slide across each other.
+                    Modifier
                 } else {
                     // Non-dragged sections animate to their new slot as the lifted card crosses them — a
                     // calm, deterministic ease (the default placement spring read abrupt when a tall card
@@ -5250,12 +4785,29 @@ private fun LazyItemScope.TodayReorderableSection(
     ) { content() }
 }
 
+/** Arranges the cards of one [room] and stores the result. The other rooms keep theirs. */
+@Composable
+internal fun RoomLayoutDialog(
+    room: Room, order: List<TodaySection>, hidden: List<TodaySection>,
+    onDismiss: () -> Unit, onEditAdded: () -> Unit = {}, onSaved: (List<TodaySection>, List<TodaySection>) -> Unit,
+) {
+    val context = LocalContext.current
+    TodayLayoutEditorDialog(room, order.filter { it.room == room }, hidden, onDismiss, onEditAdded) { mine, mineHidden ->
+        val newOrder = mine + order.filterNot { it in mine }
+        val newHidden = mineHidden + hidden.filter { it.room != room }
+        TodayLayoutPrefs.setOrder(context, newOrder)
+        TodayLayoutPrefs.setHidden(context, newHidden)
+        onSaved(newOrder, newHidden)
+    }
+}
+
 /**
  * Today section editor. Uses the same Shown / Hidden rows as the Key Metrics and Your Cards editors.
  * Hiding is reversible and persists separately from the full order registry.
  */
 @Composable
 private fun TodayLayoutEditorDialog(
+    room: Room,
     initialOrder: List<TodaySection>,
     initialHidden: List<TodaySection>,
     onDismiss: () -> Unit,
@@ -5271,13 +4823,13 @@ private fun TodayLayoutEditorDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(16.dp)) {
+        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(24.dp)) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.today_customize_title), style = NoopType.title2, color = Palette.textPrimary)
+                    Text(stringResource(R.string.customize_room, stringResource(room.nameRes)), style = NoopType.title2, color = Palette.textPrimary)
                     Text(
                         stringResource(R.string.today_customize_description),
                         style = NoopType.subhead,
@@ -5298,7 +4850,8 @@ private fun TodayLayoutEditorDialog(
 
                 // #today-hosted-cards: hand-off to the editor that chooses WHICH Trends/Sleep cards the
                 // "Added Cards" section hosts (the section row above only reorders/hides the section).
-                TextButton(
+                if (room == Room.Now) BarRooms()
+                if (room == Room.Body) TextButton(
                     onClick = onEditAdded,
                     colors = ButtonDefaults.textButtonColors(contentColor = Palette.accent),
                 ) {
@@ -5311,8 +4864,9 @@ private fun TodayLayoutEditorDialog(
                     TextButton(
                         onClick = {
                             shown.clear()
-                            shown.addAll(TodaySection.defaultOrder)
+                            shown.addAll(TodaySection.defaultOrder.filter { it.room == room && it !in TodaySection.defaultHidden })
                             hidden.clear()
+                            hidden.addAll(TodaySection.defaultHidden.filter { it.room == room })
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = Palette.textSecondary),
                     ) { Text(uiString(R.string.l10n_today_screen_reset_44c57abd), style = NoopType.body) }
@@ -5349,15 +4903,6 @@ internal fun ChargeBreakdownSheet(
     showReadiness: Boolean,
     onClose: () -> Unit,
     onHowCalculated: () -> Unit,
-    // #1995: the Charge ring opens THIS sheet rather than the trend, because the sheet's other entry
-    // (the Synthesis card) sits in a section the user can hide, so routing the ring away could orphan it.
-    // The trend is therefore reachable from inside, which keeps every hero ring leading to its own
-    // score's detail while Charge's stays the richer one.
-    //
-    // Null renders NO row, which is why CoupledScreen passes nothing: that screen has no metric
-    // navigation at all, so a link there would be a dead one. A host that cannot go somewhere should
-    // not offer to.
-    onOpenTrend: (() -> Unit)? = null,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = Palette.surfaceBase) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -5392,49 +4937,6 @@ internal fun ChargeBreakdownSheet(
                 // S4: the SEPARATE Readiness block now lives here behind the Charge-ring tap (today-only,
                 // matching the old inline gate). A one-word read (Push / Maintain / Rest) stays on the hero.
                 if (showReadiness) ReadinessSection(days, carriedDay = carriedDay)
-                onOpenTrend?.let { openTrend ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(
-                                onClickLabel = uiString(R.string.l10n_today_screen_see_the_charge_trend_9dcbcff7),
-                                onClick = openTrend,
-                            )
-                            .background(Palette.surfaceInset)
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ShowChart,
-                            contentDescription = null,
-                            tint = DomainTheme.Charge.color,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                uiString(R.string.l10n_today_screen_see_the_charge_trend_9dcbcff7),
-                                style = NoopType.subhead,
-                                color = Palette.textPrimary,
-                            )
-                            Text(
-                                uiString(R.string.l10n_today_screen_every_day_s_score_over_time_a00ea7c7),
-                                style = NoopType.caption,
-                                color = Palette.textTertiary,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = Palette.textTertiary,
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                }
                 // Everything above is what shaped YOUR Charge today; this opens the general METHOD behind the
                 // score, so the two are clearly separated, not conflated. Opens the scoring guide at the
                 // Charge section, the same target the per-ring ⓘ buttons use. Mirrors the iOS chargeBreakdown
@@ -5442,7 +4944,7 @@ internal fun ChargeBreakdownSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable(
                             onClickLabel = uiString(R.string.today_action_how_charge),
                             onClick = onHowCalculated,
@@ -5498,6 +5000,20 @@ internal fun ChargeBreakdownSheet(
 // ScoreConfidence.forCharge: they are read, not recomputed. Hidden entirely when the day can't score
 // (cold-start / no drivers). Byte-aligned with the iOS "What shaped it" section. No em-dashes.
 
+/**
+ * Why today's Charge is what it is: what pushed it up or down, and what that means for training. Read
+ * from the row the Charge card shows: today's own, or the last scored one before tonight is in (#543).
+ */
+@Composable
+internal fun ChargeReasons(vm: AppViewModel, days: List<DailyMetric>) {
+    val baselines by vm.chargeBaselines.collectAsStateWithLifecycle()
+    val today = logicalDayKeyNow()
+    val row = remember(days, today) { days.lastOrNull { it.recovery != null && it.day <= today } } ?: return
+    val carried = row.takeIf { it.day != today }
+    RecoveryDriversSection(chargeBaselines = baselines, displayDay = row, carriedDay = carried)
+    ReadinessSection(days, carriedDay = carried)
+}
+
 @Composable
 private fun RecoveryDriversSection(
     chargeBaselines: ChargeBaselines.Resolved?,
@@ -5522,18 +5038,13 @@ private fun RecoveryDriversSection(
             horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                SectionHeader(uiString(R.string.today_what_shaped_it), overline = overline, trailing = uiString(R.string.today_vs_your_baseline))
+                SectionHeader(uiString(R.string.today_what_shaped_it), overline = carriedDay?.let { overline })
             }
             ChargeConfidencePill(tier)
         }
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
                 drivers.forEach { DriverRow(it) }
-                Text(
-                    uiString(R.string.today_charge_driver_guidance),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
             }
         }
     }
@@ -5555,7 +5066,6 @@ private fun ChargeConfidencePill(tier: ScoreConfidence) {
  *  the label + verdict, and the value over its baseline. Mirrors the iOS driver row layout. */
 @Composable
 private fun DriverRow(driver: ChargeDriver) {
-    val positive = driver.deltaPoints >= 0
     // A zero delta reads neutral (no green/red), not a misleading "good".
     val tone = when {
         driver.deltaPoints > 0 -> Palette.statusPositive
@@ -5578,10 +5088,7 @@ private fun DriverRow(driver: ChargeDriver) {
             R.string.today_driver_value_br_min,
             String.format(Locale.getDefault(), "%.1f", RecoveryDrivers.displayRounded(driver.value, 1)),
         )
-        ChargeDriverUnit.CELSIUS_DEVIATION -> uiString(
-            R.string.today_driver_value_temp_deviation,
-            String.format(Locale.getDefault(), "%+.1f", driver.value),
-        )
+        ChargeDriverUnit.CELSIUS_DEVIATION -> String.format(Locale.getDefault(), "%+.1f °C", driver.value)
     }
     val baselineText = driver.baseline?.let { baseline -> when (driver.unit) {
         ChargeDriverUnit.MILLISECONDS -> uiString(R.string.today_driver_baseline_ms, baseline.roundToInt())
@@ -5617,37 +5124,20 @@ private fun DriverRow(driver: ChargeDriver) {
         ChargeDriverVerdict.COOLER_THAN_BASELINE_LIMITING -> uiString(R.string.today_driver_cooler_limiting)
     }
     val driverA11y = uiString(R.string.today_driver_a11y, label, valueText, baselineText, signed, verdict)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.semantics { contentDescription = driverA11y },
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.clearAndSetSemantics { contentDescription = driverA11y },
     ) {
-        // Signed-point delta chip with a direction glyph.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier
-                .clip(RoundedCornerShape(Metrics.cornerPill))
-                .background(tone.copy(alpha = 0.12f))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            if (driver.deltaPoints != 0) {
-                Icon(
-                    if (positive) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = tone,
-                    modifier = Modifier.size(14.dp),
-                )
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (baselineText.isNotEmpty()) Text(baselineText, style = NoopType.footnote, color = Palette.textSecondary)
             }
-            Text(uiString(R.string.l10n_today_screen_signed_pts_5ea85678, signed), style = NoopType.captionNumber, color = tone)
+            Text(valueText, style = AuraType.dot(24f), color = Palette.textPrimary, maxLines = 1)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = NoopType.headline, color = Palette.textPrimary)
-            Text(verdict, style = NoopType.footnote, color = Palette.textSecondary)
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(valueText, style = NoopType.captionNumber, color = Palette.textPrimary)
-            Text(baselineText, style = NoopType.footnote, color = Palette.textTertiary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Canvas(Modifier.weight(1f).height(18.dp)) { pushDots(driver.deltaPoints, color = tone) }
+            Text(signed, style = NoopType.headline, color = tone, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 40.dp))
         }
     }
 }
@@ -5803,39 +5293,9 @@ private fun ScoreStateNote(state: ScoreState, restartCause: String? = null) {
         ScoreState.NeedsStrap -> Palette.statusWarning
         else -> Palette.textTertiary
     }
-    // Resolved before the Row: `semantics { }` is not a composable scope, so uiString/uiPlural cannot be
-    // called inside it, and reading them once keeps the card and its a11y label on one string.
     val title = scoreStateTitle(state)
     val detail = scoreStateDetail(state)
-    val noteA11y = uiString(R.string.l10n_today_screen_state_title_state_detail_f5380609, title, detail)
-    NoopCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = noteA11y },
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier
-                    .padding(top = 1.dp)
-                    .size(Metrics.iconSmall),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(detail, style = NoopType.subhead, color = Palette.textSecondary)
-                // #731: when the countdown restarted because the user tapped "Recalibrate
-                // baseline", say so - otherwise the natural response to a fresh countdown is to
-                // tap it again, resetting it once more. null (no line) if never recalibrated.
-                restartCause?.let {
-                    Text(it, style = NoopType.footnote, color = Palette.textTertiary)
-                }
-            }
-        }
-    }
+    NoticeRow(icon, tint, title, detail, extra = restartCause)
 }
 
 /** #1505: the note shown instead of a bare blank when the selected night's beats predate WHOOP 5
@@ -5845,31 +5305,7 @@ private fun ScoreStateNote(state: ScoreState, restartCause: String? = null) {
 private fun ChargeLegacyRrGapNote() {
     val title = uiString(R.string.charge_legacy_rr_gap_title)
     val detail = uiString(R.string.charge_legacy_rr_gap_detail)
-    // Resolved before the Row: `semantics { }` is not a composable scope, so uiString cannot be called
-    // inside it, and reading them once keeps the card and its a11y label on one string.
-    val noteA11y = uiString(R.string.l10n_today_screen_state_title_state_detail_f5380609, title, detail)
-    NoopCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = noteA11y },
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                Icons.Filled.MonitorHeart,
-                contentDescription = null,
-                tint = Palette.chargeColor,
-                modifier = Modifier
-                    .padding(top = 1.dp)
-                    .size(Metrics.iconSmall),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(detail, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
+    NoticeRow(Icons.Filled.Info, Palette.textTertiary, title, detail)
 }
 
 // ── COMPONENT 4, provenance badge ───────────────────────────────────────────────────────────────────
@@ -5938,6 +5374,7 @@ private fun MetricGrid(
     effortForDay: Double? = null,
     latestWeightKg: Double? = null,
     profileWeightKg: Double = 75.0,
+    onWeigh: (() -> Unit)? = null,
     importedStepsForDay: Int? = null,
     estimatedStepsForDay: Int? = null,
     // #616: the selected day's calorie value resolved imported-first (imported Apple/Health-Connect
@@ -6123,8 +5560,8 @@ private fun MetricGrid(
             val weight = weightTile(latestWeightKg, profileWeightKg, unitSystem)
             KeyTileData(
                 label = uiString(R.string.l10n_today_screen_weight_69c0b815),
-                value = weight.value,
-                unit = "",
+                value = weight.value.substringBeforeLast(' '),
+                unit = weight.value.substringAfterLast(' ', ""),
                 tint = Palette.accent,
                 frac = null,
             )
@@ -6173,7 +5610,7 @@ private fun MetricGrid(
     // with a windowed series: Recovery/Effort/Rest open their new trend details; the vitals +
     // Steps/Calories open the same vital_detail trends the Health cards use. Today's Charge DRIVERS stay
     // on the hero ring's breakdown sheet (its existing home) — the tile is the history view.
-    // Weight has no windowed detail yet -> not tappable (null keeps the tile inert rather than lying).
+    // Weight opens the field to write a new one.
     fun tapFor(metric: KeyMetric): (() -> Unit)? = when (metric) {
         KeyMetric.CHARGE -> ({ onOpenMetric("recovery") })
         KeyMetric.EFFORT -> ({ onOpenMetric("strain") })
@@ -6184,7 +5621,7 @@ private fun MetricGrid(
         KeyMetric.RESPIRATORY -> ({ onOpenMetric("resp") })
         KeyMetric.STEPS -> if (stepsOpenCalibration) onOpenStepsCalibration else ({ onOpenMetric("steps_est") })
         KeyMetric.CALORIES -> ({ onOpenMetric("active_kcal") })
-        KeyMetric.WEIGHT -> null
+        KeyMetric.WEIGHT -> onWeigh
         // Same "skin" vital_detail key `dashboardCardMetricKey(DashboardCard.SKIN_TEMP)` already routes
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.
@@ -6198,27 +5635,20 @@ private fun MetricGrid(
     // iOS `keyMetricsSection` LazyVGrid: 3 columns, spacing 8. Build from rows so tile heights tile uniformly
     // and a partial last row pads with empty weight so the columns stay aligned.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(3).forEach { rowTiles ->
-            // Detailed rows equalise heights (IntrinsicSize.Max + fillMaxHeight, the #399 idiom): a
-            // graph-less tile (Steps/Weight/Calories) sharing a row with graphed neighbours must not
-            // shrink its card. Compact rows keep the plain layout, byte-identical to before.
-            Row(
-                modifier = if (detailed) Modifier.height(IntrinsicSize.Max) else Modifier,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                rowTiles.forEach { (metric, tile) ->
-                    LiquidKeyTile(
-                        tile,
-                        icon = keyMetricIcon(metric),
-                        detailed = detailed,
-                        windowDays = windowDays,
-                        onClick = tapFor(metric),
-                        modifier = Modifier.weight(1f).then(if (detailed) Modifier.fillMaxHeight() else Modifier),
-                    )
-                }
-                repeat(3 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+        BentoGrid(
+            tiles.map { (metric, tile) ->
+                val shown = localizedMetricValue(tile.value)
+                BentoTile(
+                    key = metric.name, label = tile.label, value = shown, unit = tile.unit, fraction = tile.frac,
+                    caption = tile.caption, spark = tile.spark.takeLast(windowDays), preset = keyMetricAura(metric), tint = tile.tint,
+                    hasValue = tile.value != NO_DATA,
+                    goal = metric in GOAL_METRICS,
+                    spoken = uiString(R.string.l10n_today_screen_data_label_data_value_data_unit_27f6fd6b, tile.label, shown, tile.unit).trim(),
+                    onClick = tapFor(metric),
+                )
+            },
+            detailed = detailed,
+        )
         // S5: the "Show all metrics" / "Show fewer" expander — a centered link like iOS. Toggles visibility
         // only, never WHICH tiles are enabled or their order (that stays the #251 editor's job).
         if (hasOverflow) {
@@ -6269,147 +5699,24 @@ private data class KeyTileData(
     val spark: List<Double> = emptyList(),
 )
 
-/** The per-metric glyph shown beside a Key-Metric tile's label — the Android twin of iOS
- *  `LiquidTodayView.keyMetricIcon`, using Material equivalents of its SF Symbols: heart / bolt / moon /
- *  trend line / heart-monitor / drop / air (≈lungs) / walk / scale / flame. Tinted to the tile colour at
- *  render, so the icon reads as the same signal as the bar. */
-private fun keyMetricIcon(metric: KeyMetric): ImageVector = when (metric) {
-    KeyMetric.CHARGE -> Icons.Filled.Favorite
-    KeyMetric.EFFORT -> Icons.Filled.Bolt
-    KeyMetric.REST -> Icons.Filled.Bedtime
-    KeyMetric.HRV -> Icons.Filled.Timeline
-    KeyMetric.RESTING_HR -> Icons.Filled.MonitorHeart
-    KeyMetric.BLOOD_OXYGEN -> Icons.Filled.WaterDrop
-    KeyMetric.RESPIRATORY -> Icons.Filled.Air
-    KeyMetric.STEPS -> Icons.AutoMirrored.Filled.DirectionsWalk
-    KeyMetric.WEIGHT -> Icons.Filled.MonitorWeight
-    KeyMetric.CALORIES -> Icons.Filled.LocalFireDepartment
-    // Same glyph the sibling "Your Cards" tile (DashboardCard.SKIN_TEMP) already uses.
-    KeyMetric.SKIN_TEMP -> Icons.Filled.Thermostat
-}
+/** The card colour for each key metric. */
+private val SCORE_METRICS = setOf(KeyMetric.CHARGE, KeyMetric.EFFORT, KeyMetric.REST)
+private val NIGHT_VITALS = setOf(KeyMetric.HRV, KeyMetric.RESTING_HR, KeyMetric.RESPIRATORY)
 
-/**
- * One iOS `ktile`: a compact 3-column tile — a 9sp / +1.2 overline label, the value (number 17) + small
- * unit (caption), and a thin 8dp [LiquidTube] fill bar tinted [KeyTileData.tint] to [KeyTileData.frac].
- * Flat surfaceRaised fill + a 16dp-corner hairline (iOS ktile background), padding 12h / 11v. Replaces the
- * old tall 2-column SparkStatTile. A No-Data value dims and the tube reads empty.
- *
- * [detailed] (the #251 editor's "Detailed tiles" switch): the tile grows a trend [Sparkline] in the
- * metric's tint under the fill bar — taller/squarer, per the tester mock — over the editor's [windowDays]
- * window (7 / 14 / 30). A metric with no windowed series (Steps/Weight/Calories) or fewer than two points
- * stays tube-only, so no tile ever draws a fake flat line.
- */
-@Composable
-private fun LiquidKeyTile(
-    data: KeyTileData,
-    icon: ImageVector,
-    detailed: Boolean = false,
-    windowDays: Int = 14,
-    onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    val hasValue = data.value != NO_DATA
-    val displayValue = localizedMetricValue(data.value)
-    // Tap -> the tile's focused trend detail (the Sleep night-detail tile idiom): liquidPress on the
-    // tappable tile, indication = null so only the liquid settle shows. A null onClick keeps the tile
-    // inert with zero modifier overhead (byte-identical to before).
-    val interaction = remember { MutableInteractionSource() }
-    val base = if (onClick != null) {
-        modifier
-            .liquidPress(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-    } else {
-        modifier
-    }
-    Column(
-        modifier = base
-            .clip(RoundedCornerShape(16.dp))
-            .frostedCardSurface(cornerRadius = 16.dp)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
-            .semantics { contentDescription = uiString(R.string.l10n_today_screen_data_label_data_value_data_unit_27f6fd6b, data.label, displayValue, data.unit).trim() },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        // iOS ktile parity: a small metric glyph before the overline label, tinted to the tile colour at
-        // 0.72 opacity (LiquidTodayView `Image(systemName:).foregroundStyle(tint.opacity(0.72))`). Decorative
-        // — the tile's own semantics already announce the label/value, so the icon is contentDescription-null.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = data.tint.copy(alpha = 0.72f),
-                modifier = Modifier.size(12.dp),
-            )
-            Text(
-                data.label.uppercase(),
-                style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
-                color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                displayValue,
-                style = NoopType.number(17f),
-                color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
-                maxLines = 1,
-            )
-            if (data.unit.isNotEmpty() && hasValue) {
-                Text(
-                    uiString(R.string.l10n_today_screen_data_unit_c768ef8c, data.unit),
-                    style = NoopType.caption,
-                    color = Palette.textPrimary,
-                    maxLines = 1,
-                )
-            }
-        }
-        // #1491: the Steps subtitle — the calibration status behind an estimate (#760/#792, computed and
-        // then dropped on the floor until now: `stepsEstimateCaption` was passed into this grid and never
-        // read), or, on a blank tile, what actually unblocks it. One line, ellipsised, and only rendered
-        // when a tile supplies one, so every other tile keeps its current height.
-        data.caption?.let { cap ->
-            Text(
-                cap,
-                style = NoopType.caption,
-                color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Detailed rows are height-equalised (fillMaxHeight): pin the bar + graph to the bottom edge so a
-        // graph-less tile's bar lines up with its neighbours' bars rather than floating mid-card.
-        if (detailed) Spacer(Modifier.weight(1f))
-        LiquidTube(
-            frac = data.frac ?: 0.0,
-            tint = data.tint,
-            height = 8.dp,
-            animated = false,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        // Detailed tiles: the windowed trend graph under the bar (same Sparkline leaf the Sleep tiles use,
-        // at the shared tile spark height), tinted to the metric so the graph reads as the same signal.
-        // Cap to the editor's chosen window (7 / 14 / 30) so "1 month" draws its full span; the w-based
-        // series is already windowed, but calories/rest sparks run longer, so this trims them to match.
-        if (detailed) {
-            val tail = data.spark.takeLast(windowDays)
-            if (tail.size >= 2) {
-                Sparkline(
-                    values = tail,
-                    color = data.tint,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // A touch more air between the fill bar and the graph (tester feedback: the two
-                        // read as one element when they nearly touch).
-                        .padding(top = 6.dp)
-                        .height(Metrics.sparkHeight),
-                )
-            }
-        }
-    }
+/** Tiles measured against a fixed end point. The rest are measured against the wearer's own recent days. */
+private val GOAL_METRICS = setOf(KeyMetric.CHARGE, KeyMetric.EFFORT, KeyMetric.REST, KeyMetric.STEPS, KeyMetric.CALORIES)
+
+private fun keyMetricAura(metric: KeyMetric): AuraPreset = when (metric) {
+    KeyMetric.CHARGE -> Aura.Charge
+    KeyMetric.EFFORT -> Aura.Effort
+    KeyMetric.REST -> Aura.Rest
+    KeyMetric.HRV -> Aura.Indigo
+    KeyMetric.RESTING_HR -> Aura.Heart
+    KeyMetric.BLOOD_OXYGEN -> Aura.Spo2
+    KeyMetric.RESPIRATORY -> Aura.Resp
+    KeyMetric.STEPS -> Aura.Slate
+    KeyMetric.WEIGHT -> Aura.Navy
+    KeyMetric.CALORIES, KeyMetric.SKIN_TEMP -> Aura.Body
 }
 
 // Workouts across every recorded + imported source over [from, to]. Recorded sessions live under
@@ -6424,7 +5731,7 @@ private fun LiquidKeyTile(
 // and its thin Health Connect import collapse to the richer row, so neither the feed shows a
 // duplicate card nor the HR trend a doubled sport glyph. dropDetectedShadows/filterDismissed are
 // deliberately absent: `detected` rows live under `<deviceId>-noop`, which this union never queries.
-private suspend fun WhoopRepository.workoutsAllSources(
+internal suspend fun WhoopRepository.workoutsAllSources(
     activeDeviceId: String,
     from: Long,
     to: Long,
@@ -6573,8 +5880,9 @@ private fun HeartRateTrendCard(
         sleepToday = runCatching {
             // #1304/#512: union across the active strap (like the hrBucketsUnion read just above) — a 2nd
             // strap's night is banked under "whoop-<uuid>" and a raw "my-whoop" read misses it, so the
-            // hero showed no sleep band. Single-WHOOP collapses to "my-whoop", byte-identical.
-            val overlapping = viewModel.repo.sleepSessionsUnion(viewModel.activeStrapId, start - 18 * 3600L, end)
+            // hero showed no sleep band. Nights the strap recorded itself are stored apart from imported
+            // ones, so this reads both.
+            val overlapping = viewModel.repo.allSleepSessionsUnion(viewModel.activeStrapId, daysBack(start))
                 .filter { it.startTs <= end && it.endTs >= start }   // overlaps the window
             val habitualMidsleepSec = viewModel.repo.habitualMidsleepSec(viewModel.activeStrapId)
             mainSleepSpan(overlapping, habitualMidsleepSec)?.let { (spanStart, spanEnd) ->
@@ -6625,7 +5933,6 @@ private fun HeartRateTrendCard(
         SectionHeader(uiString(R.string.today_section_heart_rate), overline = selectedLabel)
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Overline(uiString(R.string.today_hr_beats_per_minute))
                 if (selectedDay == today) {
                     HrWindowPills(hrWindow) { hrWindowOrdinal = it.ordinal }
                 }
@@ -6683,33 +5990,18 @@ private fun HeartRateTrendCard(
 
     // Round wall-clock ticks for the RENDERED extent, shared by the gridlines (drawn inside
     // OverviewHRChart) and the axis-label strip below so they align.
-    val timeTicks = remember(visBuckets) {
-        chartTimeTicks(visBuckets.first().bucket, visBuckets.last().bucket, ZoneId.systemDefault())
+    val uses24Hour = ClockPrefs.uses24Hour(LocalContext.current)
+    val timeTicks = remember(visBuckets, uses24Hour) {
+        chartTimeTicks(visBuckets.first().bucket, visBuckets.last().bucket, ZoneId.systemDefault(), uses24Hour = uses24Hour)
     }
     val visTimestamps = remember(visBuckets) { visBuckets.map { it.bucket } }
 
     SectionHeader(uiString(R.string.today_section_heart_rate), overline = selectedLabel)
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header, mirrors the macOS ChartCard (title + subtitle, trailing read-out).
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Overline(uiString(R.string.today_hr_beats_per_minute))
-                    // #985: the buckets stay the same 5-minute means whatever the window (view-only
-                    // narrowing, no re-read), so the resolution half of the label never changes — only
-                    // the span half tells the truth about what's on screen.
-                    val subtitle = when {
-                        selectedDay != today -> uiString(R.string.today_hr_average_selected_day)
-                        hrWindow == HrWindow.TODAY -> uiString(R.string.today_hr_average_since_midnight)
-                        else -> uiString(R.string.today_hr_average_last_window, uiString(hrWindow.labelRes))
-                    }
-                    Text(
-                        subtitle,
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                    )
-                }
-                Text(uiString(R.string.l10n_today_screen_latest_bpm_e7bec767, latest), style = NoopType.chartValueLarge, color = Palette.metricRose)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(latest.toString(), style = AuraType.dot(56f), color = Color.White, maxLines = 1)
+                Text("bpm", style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.padding(bottom = 8.dp))
             }
             // #985: the window selector, current day only — Today (since midnight, the default) or a
             // rolling last-N-hours cut of the same loaded buckets. A past day has no "now" → no selector.
@@ -6789,35 +6081,23 @@ private fun HeartRateTrendCard(
                     uiString(R.string.today_hr_max) to max,
                 ).forEach { (label, value) ->
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline(label, color = Palette.textTertiary)
-                        Text(uiString(R.string.l10n_today_screen_value_bpm_8f3a90c3, value), style = NoopType.bodyNumber, color = Palette.textPrimary)
+                        Text(label, style = NoopType.footnote, color = Palette.textSecondary)
+                        Text(value.toString(), style = AuraType.dot(30f), color = Palette.textPrimary)
                     }
                 }
             }
-            // #829 - the pinch/drag affordance + Reset, mirroring the iOS hrZoomHint row: teaches the
-            // gesture, and once zoomed shows a Reset link that mirrors the chart's own double-tap reset.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // #829: zoomed in, the card says so and offers the way back that a double tap on the chart also is.
+            if (hrZoom != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(uiString(R.string.today_hr_zoomed_hint), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.weight(1f))
                 Text(
-                    if (hrZoom == null) uiString(R.string.timeline_pinch_to_zoom)
-                    else uiString(R.string.today_hr_zoomed_hint),
+                    uiString(R.string.l10n_today_screen_reset_44c57abd),
                     style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                    modifier = Modifier.weight(1f),
+                    color = Palette.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClickLabel = uiString(R.string.today_action_reset_hr_zoom)) { hrZoom = null }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
-                if (hrZoom != null) {
-                    Text(
-                        uiString(R.string.l10n_today_screen_reset_44c57abd),
-                        style = NoopType.footnote,
-                        color = Palette.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClickLabel = uiString(R.string.today_action_reset_hr_zoom)) { hrZoom = null }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
             }
         }
     }
@@ -7053,9 +6333,7 @@ private fun OverviewHRChart(
     val sleepStartX = sleep?.let { xFor(it.effectiveStartTs) }
     val sleepEndX = sleep?.let { xFor(it.endTs) }
     // Charge marker sits at wake (sleep end), else the window start; hidden while recovery is null.
-    val chargeX = recovery?.let { sleep?.let { s -> xForStrict(s.endTs) } }
     // Effort marker pinned to the latest sample (right edge) when a strain exists.
-    val effortX = strain?.let { if (n > 1) plotW else null }
 
     // One combined TalkBack description for the overlay layers, so the markers (which are otherwise
     // small decorative pills) are announced. Only mentions the layers actually present.
@@ -7145,30 +6423,6 @@ private fun OverviewHRChart(
                         pathEffect = wakeDash,
                     )
                 }
-                // Charge rule at wake.
-                if (chargeX != null) {
-                    drawLine(
-                        color = Palette.recoveryColor(recovery).copy(alpha = 0.85f),
-                        start = Offset(chargeX.coerceIn(0f, size.width), 0f),
-                        end = Offset(chargeX.coerceIn(0f, size.width), size.height),
-                        strokeWidth = 1.5f,
-                        cap = StrokeCap.Round,
-                        pathEffect = dash,
-                    )
-                }
-                // Effort rule at now.
-                if (effortX != null) {
-                    val x = (size.width - 1f).coerceIn(0f, size.width)
-                    drawLine(
-                        color = Palette.effortTint(strain / StrainScorer.maxStrain).copy(alpha = 0.85f),
-                        start = Offset(x, 0f),
-                        end = Offset(x, size.height),
-                        strokeWidth = 1.5f,
-                        cap = StrokeCap.Round,
-                        pathEffect = dash,
-                    )
-                }
-
                 // Glowing endpoint at the latest HR sample (right edge), a Bevel chart end-cap:
                 // a soft rose halo + white core sitting on the line's final point.
                 if (n >= 2) {
@@ -7182,7 +6436,6 @@ private fun OverviewHRChart(
             }
 
             // 3) Marker labels + sport glyphs, positioned composables (crisp text/icons vs Canvas).
-            val topPadDp = 10.dp
             // Sleep duration pill at the band's leading edge.
             if (sleepStartX != null && (sleepEndX ?: 0f) > (sleepStartX)) {
                 val durLabel = hrHoursMinutes((sleep.endTs - sleep.effectiveStartTs).toInt())
@@ -7190,21 +6443,7 @@ private fun OverviewHRChart(
                     text = durLabel,
                     color = Palette.sleepLight,
                     leadingIcon = Icons.Filled.Bedtime,
-                    modifier = Modifier.markerOffset(sleepStartX, density, topPadDp),
-                )
-            }
-            if (chargeX != null) {
-                ChartMarkerPill(
-                    text = uiString(R.string.l10n_today_screen_recovery_roundtoint_charge_92fbaa5e, recovery.roundToInt()),
-                    color = Palette.recoveryColor(recovery),
-                    modifier = Modifier.markerOffset(chargeX, density, topPadDp),
-                )
-            }
-            if (effortX != null) {
-                ChartMarkerPill(
-                    text = uiString(R.string.l10n_today_screen_unitformatter_effortdisplay_strain_effortscale_effort_53dbd951, UnitFormatter.effortDisplay(strain, effortScale)),
-                    color = Palette.effortTint(strain / StrainScorer.maxStrain),
-                    modifier = Modifier.markerOffset(plotW, density, topPadDp, alignEnd = true),
+                    modifier = Modifier.markerOffset(sleepStartX, density, with(density) { plotH.toDp() } - 34.dp),
                 )
             }
             // Sport glyph at each workout's in-window HR peak.
@@ -7310,39 +6549,45 @@ private fun WorkoutGlyph(icon: ImageVector, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TodayWorkoutsSection(workouts: List<WorkoutRow>, onSelect: (WorkoutRow) -> Unit) {
-    // Single column, newest first: the 2x2 grid truncated durations on narrow phones and read as
-    // unrelated stat tiles rather than a chronological feed. Full-width tiles have room for the
-    // kcal chip, so the #332 compactDelta workaround is no longer needed here.
+    // One row, newest first, so it reads as a history and long durations are never cut.
     val feed = lastWorkoutsFeed(workouts)
     if (feed.isEmpty()) return
 
     // "Latest Workouts", not "Last": "Last" read as "final". Mirrored on iOS (TodayView). Lives in
     // strings.xml (values + values-de) so the header is localizable like the nav labels.
-    SectionHeader(stringResource(R.string.today_latest_workouts), overline = uiString(R.string.today_workouts_activity), trailing = uiString(R.string.today_workouts_14_days))
-    // #1694: the feed was read-only, so the only way to a session's detail was More > Workouts. The
-    // tap opens the SAME read-only WorkoutDetailSheet the Workouts list uses — nothing there can edit
-    // or delete, so a tap from Today carries no risk that list does not already carry.
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+    SectionHeader(stringResource(R.string.today_latest_workouts))
+    // #1694: a tap opens the same read-only sheet as the Workouts list.
+    Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(horizontal = Metrics.screenPadding), horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         feed.forEach { workout ->
-            val interaction = remember(workout.startTs, workout.source) { MutableInteractionSource() }
-            StatTile(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .liquidPress(interaction)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClickLabel = uiString(R.string.today_action_show_workout),
-                        onClick = { onSelect(workout) },
-                    ),
-                label = WorkoutEditing.displaySport(workout.sport),
-                value = localizedMetricValue(workoutDuration(workout)),
-                caption = workoutCaption(workout),
-                accent = workout.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.textPrimary,
-                delta = workout.energyKcal?.let { "${it.roundToInt()} kcal" },
-                deltaColor = Palette.metricAmber,
+            val press = remember(workout.startTs, workout.source) { MutableInteractionSource() }
+            WorkoutTile(
+                workout, press,
+                Modifier.clickable(press, indication = null, onClickLabel = uiString(R.string.today_action_show_workout), onClick = { onSelect(workout) }),
             )
         }
+    }
+}
+
+/** One workout: how long, when, and its Effort as a filled row of dots. */
+@Composable
+private fun WorkoutTile(workout: WorkoutRow, press: MutableInteractionSource, tap: Modifier) {
+    val effort = workout.strain?.let { (it / StrainScorer.maxStrain).coerceIn(0.0, 1.0).toFloat() }
+    Column(
+        Modifier.width(196.dp).height(176.dp).liquidPress(press).aura(Aura.Effort, radius = 48.dp).then(tap)
+            .padding(horizontal = 22.dp, vertical = 20.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(sportIcon(workout.sport), null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(WorkoutEditing.displaySport(workout.sport), style = AuraType.cardTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(localizedMetricValue(workoutDuration(workout)), style = AuraType.dot(46f), color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+        val energy = workout.energyKcal?.let { "${it.roundToInt()} kcal" }
+        Text(
+            listOfNotNull(shortDayLabel(java.time.Instant.ofEpochSecond(workout.startTs).atZone(ZoneId.systemDefault()).toLocalDate().toString()), energy).joinToString("  "),
+            style = NoopType.footnote, color = Color.White.copy(alpha = 0.75f), maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+        if (effort != null) Canvas(Modifier.fillMaxWidth().height(12.dp)) { typicalDots(effort, null, Color.White) }
     }
 }
 
@@ -7356,8 +6601,7 @@ private fun TodaySourcesSection(
     expanded: Boolean = true,
     onToggle: () -> Unit = {},
 ) {
-    SectionHeader(uiString(R.string.today_data_sources), overline = uiString(R.string.today_provenance))
-    Spacer(Modifier.height(Metrics.gap))
+    if (expanded) SectionHeader(uiString(R.string.today_data_sources))
     val whoopPresent = (footer.whoopDays ?: 0) > 0 || strapBatteryPct != null
     val applePresent = (footer.appleDays ?: 0) > 0 || (footer.appleWorkouts ?: 0) > 0
     val hcPresent = (footer.hcDays ?: 0) > 0 || (footer.hcWorkouts ?: 0) > 0
@@ -7601,92 +6845,23 @@ private fun ReadinessSection(days: List<DailyMetric>, carriedDay: DailyMetric? =
     if (readiness.level == ReadinessEngine.Level.INSUFFICIENT) return
 
     val overline = carriedDay?.let { carriedCaption(it.day).localized() }
-        ?: uiString(R.string.today_should_you_push)
     SectionHeader(uiString(R.string.today_readiness_title), overline = overline)
     NoopCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Headline row: level dot + headline, then the ACWR load read-out.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(readinessColor(readiness.level)),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    readinessCopy(readiness.headlineRes),
-                    style = NoopType.headline,
-                    color = Palette.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                readiness.acwr?.let { acwr ->
-                    Text(
-                        uiString(R.string.today_load_ratio, String.format(Locale.getDefault(), "%.2f", acwr)),
-                        style = NoopType.captionNumber,
-                        color = Palette.textTertiary,
-                    )
-                }
-            }
-
-            // #1405: mark this card as a DIFFERENT axis from the home Synthesis word (which bands the
-            // Charge %). Stated at the point the two get compared, so "Primed" here vs "Steady" there
-            // doesn't read as one value contradicting itself. Raw string, matching this card's copy.
-            Text(
-                uiString(R.string.today_training_read_explanation),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-            )
-
-            // Plain-English summary.
-            Text(
-                readinessCopy(readiness.summaryRes),
-                style = NoopType.subhead,
-                color = Palette.textSecondary,
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(readinessCopy(readiness.headlineRes), style = AuraType.dot(34f), color = readinessColor(readiness.level), maxLines = 1)
+            Text(readinessCopy(readiness.summaryRes), style = NoopType.subhead, color = Palette.textSecondary)
 
             // Per-signal rows: flag dot + fixed-width label + detail.
             if (readiness.signals.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Palette.hairline),
-                )
                 readiness.signals.forEach { signal ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 5.dp)
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(flagColor(signal.flag)),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            readinessCopy(signal.labelRes),
-                            style = NoopType.caption,
-                            color = Palette.textSecondary,
-                            modifier = Modifier.width(104.dp),
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp),
-                        ) {
-                            Text(
-                                readinessSignalDetail(signal),
-                                style = NoopType.caption,
-                                color = Palette.textTertiary,
-                            )
-                            // The numbers behind the read (e.g. "48 vs 55 ms"), as a small mono caption,                             // mirrors the macOS readiness card and the "load X.XX" numeric readout above.
-                            signal.evidence?.let { evidence ->
-                                Text(
-                                    readinessEvidenceText(evidence),
-                                    style = NoopType.captionNumber,
-                                    color = Palette.textTertiary,
-                                )
-                            }
-                        }
+                    val detail = readinessSignalDetail(signal)
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) { stateDescription = detail },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(9.dp).background(flagColor(signal.flag), CircleShape))
+                        Text(readinessCopy(signal.labelRes), style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                        signal.evidence?.let { Text(readinessEvidenceText(it), style = NoopType.headline, color = Palette.textPrimary) }
                     }
                 }
             }
@@ -7841,7 +7016,7 @@ private fun IllnessBanner(message: String) {
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Palette.statusWarning.copy(alpha = StrandAlpha.warningFill)),
             contentAlignment = Alignment.Center,
         ) {
@@ -7928,7 +7103,7 @@ private fun greetingWord(): String {
 }
 
 @Composable
-private fun synthesisWord(score: Double?): String {
+internal fun synthesisWord(score: Double?): String {
     if (score == null) return uiString(R.string.today_no_data)
     // #1405: these are CHARGE/recovery-level words, a different axis from the ReadinessEngine training
     // verdict (Run down / Strained / Balanced / Primed). They must NOT share a word, or the Synthesis
@@ -8084,7 +7259,7 @@ private fun KeyMetricsEditorDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             color = Palette.surfaceOverlay,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),

@@ -62,7 +62,6 @@ internal data class Metric(
 internal data class ImportedSleepSeries(
     val performance: Map<String, Double> = emptyMap(), // sleep_performance, 0–100
     val consistency: Map<String, Double> = emptyMap(), // sleep_consistency, 0–100
-    val needMin: Map<String, Double> = emptyMap(),     // sleep_need_min, minutes
     val debtMin: Map<String, Double> = emptyMap(),     // sleep_debt_min, minutes
 )
 

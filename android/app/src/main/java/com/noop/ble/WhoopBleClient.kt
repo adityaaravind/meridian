@@ -217,6 +217,8 @@ data class LiveState(
      *  "Worn: Off" forever when no WRIST_ON event arrived — issue #18.) */
     val worn: Boolean = true,
     val lastEvent: String? = null,
+    /** Double taps felt so far. A count, because two taps in a row leave the same [lastEvent]. */
+    val taps: Int = 0,
     /** The strap's current BLE advertising name (the WHOOP 4.0 device name from the OS), captured on
      *  connect. Drives the "Rename strap" card in Settings → Strap. Null until connected. */
     val advertisingName: String? = null,
@@ -1642,7 +1644,7 @@ class WhoopBleClient(
                 if (!isWhoop5 && pay.size >= 9) {
                     val mv = (pay[7].toInt() and 0xFF) or ((pay[8].toInt() and 0xFF) shl 8)
                     sb.append("\nVoltage: ").append("%.2f V".format(java.util.Locale.US, mv / 1000.0))
-                        .append("  (mV=").append(mv).append(" @07) — the field NOOP already reads\n")
+                        .append("  (mV=").append(mv).append(" @07) — the field Meridian already reads\n")
                 }
                 // Per-byte diff vs the previous capture — the field-mapping signal.
                 sb.append('\n')
@@ -2007,7 +2009,7 @@ class WhoopBleClient(
         fun futureDatedStrapBanner(strapNewestTs: Long?, wallNowUnix: Long): String? =
             if (!isFutureDatedNewest(strapNewestTs, wallNowUnix)) null
             else "Synced, but your strap's clock is set in the future - its banked history is dated ahead of " +
-                "today, so NOOP can't trust those timestamps and didn't import them (importing them would " +
+                "today, so Meridian can't trust those timestamps and didn't import them (importing them would " +
                 "misfile your data days or years ahead). Fully charge the strap to 100% and power-cycle it so " +
                 "its clock re-syncs, then reconnect."
 
@@ -2941,6 +2943,7 @@ class WhoopBleClient(
     /** #2384: when the `HR notify:` line last went out, for [shouldLogStandardHrNotify]. Volatile for the
      *  same reason the stamps beside it are: 0x2A37 notifications arrive on a binder thread. */
     @Volatile private var lastStandardHrNotifyLogMs = 0L
+    @Volatile private var lastStandardRrMs = 0L
     @Volatile private var lastRealtimeInsertFailureLogMs = 0L
 
     /** #1635: ms since the CLIENT_HELLO write, or null when none is outstanding. Lets the bond-state
@@ -3824,7 +3827,7 @@ class WhoopBleClient(
             log("No Bluetooth LE on this device")
             _state.update { it.copy(
                 scanning = false,
-                statusNote = "This device has no Bluetooth LE. NOOP has to run on a real phone with " +
+                statusNote = "This device has no Bluetooth LE. Meridian has to run on a real phone with " +
                     "Bluetooth, near your strap. It can't connect from an emulator or virtual device.") }
             return
         }
@@ -3959,8 +3962,8 @@ class WhoopBleClient(
             log("Scan blocked (permission): ${se.message}")
             _state.update { it.copy(
                 scanning = false,
-                statusNote = "NOOP needs the Nearby devices / Bluetooth permission. Allow it in " +
-                    "Settings → Apps → NOOP → Permissions, then tap Connect.") }
+                statusNote = "Meridian needs the Nearby devices / Bluetooth permission. Allow it in " +
+                    "Settings → Apps → Meridian → Permissions, then tap Connect.") }
             return
         } catch (t: Throwable) {
             scanning = false
@@ -4637,6 +4640,15 @@ class WhoopBleClient(
         log("Buzz: patternId=2 loops=$n")
     }
 
+    private val patternToken = Any()
+
+    /** Buzzes at the given milliseconds, for so many loops each. A new pattern takes the place of one still playing. */
+    fun play(steps: List<Pair<Int, Int>>) {
+        handler.removeCallbacksAndMessages(patternToken)
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((at, loops) in steps) handler.postAtTime({ buzz(loops) }, patternToken, now + at)
+    }
+
     /**
      * One-shot user buzz (#921): the on-device-confirmed "vibrate the strap now" sequence, the twin
      * of Swift `BLEManager.buzzStrapOnce()`. RUN_HAPTICS_PATTERN(79) with `[patternId=2, loops=3,
@@ -4751,7 +4763,7 @@ class WhoopBleClient(
                 InactivityPrefs.saveState(context, decision.nextState)
 
                 if (decision.shouldBuzz) {
-                    handler.post { buzz(decision.buzzLoops) }
+                    com.noop.touch.StrapTouch.play(com.noop.touch.BuzzEvent.Sitting)
                     val mins = ((decision.bout?.durationS ?: 0.0) / 60).toInt()
                     log("Inactivity: nudged after a $mins-min sedentary stretch.")
                     // #577 — also surface the wrist buzz as a local notification (a pocketed phone can't
@@ -6930,7 +6942,7 @@ class WhoopBleClient(
             if (_state.value.reconnectGuide == null) {
                 _state.update { it.copy(
                     reconnectGuide = """
-                    Your strap connects but never finishes pairing with NOOP. This is almost always a stale Bluetooth pairing, usually after a WHOOP firmware update, or the official WHOOP app holding the strap. NOOP works fine once it's re-paired:
+                    Your strap connects but never finishes pairing with Meridian. This is almost always a stale Bluetooth pairing, usually after a WHOOP firmware update, or the official WHOOP app holding the strap. Meridian works fine once it's re-paired:
 
                     1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
                     2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
@@ -6974,7 +6986,7 @@ class WhoopBleClient(
             ) {
                 log("WHOOP 5/MG: CLIENT_HELLO never acknowledged across ${bondWatchdogBackoff.attributableBounces} silent bounces — surfacing the re-pair guide early (#1095)")
                 _state.update { it.copy(reconnectGuide = """
-                    Your WHOOP 5.0/MG connects and reads battery, but never finishes pairing with NOOP, so no health data comes through. This is almost always the official WHOOP app still holding the strap (a 5.0 pairs with one phone at a time), or a stale Bluetooth pairing:
+                    Your WHOOP 5.0/MG connects and reads battery, but never finishes pairing with Meridian, so no health data comes through. This is almost always the official WHOOP app still holding the strap (a 5.0 pairs with one phone at a time), or a stale Bluetooth pairing:
 
                     1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
                     2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
@@ -7614,9 +7626,7 @@ class WhoopBleClient(
                 log("WHOOP 5/MG detected — will send CLIENT_HELLO after subscribing (experimental).")
                 _state.update { it.copy(
                     whoop5Detected = true,
-                    statusNote = "WHOOP 5/MG connected - experimental. After bonding, NOOP brings up live " +
-                        "heart rate from the strap's realtime stream. Deeper metrics (recovery, strain, " +
-                        "sleep) for 5/MG are still being figured out. WHOOP 4.0 is fully supported today.",
+                    statusNote = "WHOOP 5/MG connected. Its support is newer than WHOOP 4.0.",
                 ) }
                 cmdCharacteristic = whoop5.getCharacteristic(WHOOP5_CMD_WRITE_CHAR)
                 // #1635: dump what the strap actually OFFERS, once per strap. Every characteristic in this
@@ -8218,7 +8228,9 @@ class WhoopBleClient(
                             frame, cmdOff, connectedFamily == DeviceFamily.WHOOP5, prevHex,
                         )
                         log("Extended-battery probe (#592):\n$text")
-                        _extendedBatteryProbe.value = text
+                        // Only answer a probe that was asked for here: the official app can share this link, and its
+                        // replies arrive too.
+                        _extendedBatteryProbe.compareAndSet(WAITING_EXTENDED_BATTERY_PROBE, text)
                         if (payHex != null) NoopPrefs.of(context).edit().putString(KEY_592_PREV_PAYLOAD, payHex).apply()
                     }
                     // #690 opcode probe: dump the raw GET_BODY_LOCATION_AND_STATUS(84) response in FULL,
@@ -8725,7 +8737,8 @@ class WhoopBleClient(
                 // actually carries intervals, so we don't wipe R-R sourced from the 0x2A37 profile.
                 // withRRIntervals also feeds the Live console's rolling rrRecent buffer.
                 intArrayValue(parsed.parsed["rr_intervals"])?.let { rr ->
-                    if (rr.isNotEmpty()) _state.update { it.withRRIntervals(rr) }
+                    val live = !replayedOffload && realtimeRrIsNeeded(System.currentTimeMillis(), lastStandardRrMs)
+                    if (rr.isNotEmpty() && live) _state.update { it.withRRIntervals(rr) }
                 }
             }
 
@@ -9177,11 +9190,7 @@ class WhoopBleClient(
                         if (fresh) {
                             _state.update { it.copy(lastEvent = ev) }
                             when {
-                                ev.startsWith("DOUBLE_TAP") -> {
-                                    // Surfaced via lastEvent only — the decode is unchanged. AppViewModel's
-                                    // LiveState collector (dispatchDoubleTap) debounces on the event identity
-                                    // and runs the user's chosen DoubleTapAction (parity since 4.2.8).
-                                }
+                                ev.startsWith("DOUBLE_TAP") -> _state.update { it.copy(taps = it.taps + 1) }
                                 ev.startsWith("WRIST_ON") -> {
                                     if (!_state.value.worn) _state.update { it.copy(worn = true) }
                                 }
@@ -9249,7 +9258,10 @@ class WhoopBleClient(
 
         // R-R: the standard profile is the reliable source — surface whenever present. withRRIntervals
         // also feeds the Live console's rolling rrRecent buffer.
-        if (rr.isNotEmpty()) _state.update { it.withRRIntervals(rr) }
+        if (rr.isNotEmpty()) {
+            lastStandardRrMs = System.currentTimeMillis()
+            _state.update { it.withRRIntervals(rr) }
+        }
         // HR: accept only physiologically plausible values; reject 0/garbage (off-wrist).
         if (hr in 30..220) {
             // Skip the redundant it.copy() when HR is unchanged — StateFlow drops an equal state anyway, so
@@ -9891,7 +9903,7 @@ class WhoopBleClient(
             // The R22 SET_CONFIG writes go over the encrypted command channel, so the live-HR-only
             // shortcut (bonded true, encryptedBond false on a 5/MG still owned by the official app,
             // #69/#266) can't carry them. Require the genuine bond, or the writes silently fail (#269).
-            log("Deep-data: needs the full encrypted bond, not the live-HR-only link. Close the official WHOOP app, put the strap in pairing mode, and bond it to NOOP first — ignored."); return
+            log("Deep-data: needs the full encrypted bond, not the live-HR-only link. Close the official WHOOP app, put the strap in pairing mode, and bond it to Meridian first — ignored."); return
         }
         if (!s.worn) {
             log("Deep-data: the R22 stream is on-wrist only — put the strap ON, then try again."); return
@@ -9947,7 +9959,7 @@ class WhoopBleClient(
         // r22DisableRun != null instead, which is the state that is actually about this operation. (#174)
         val s = _state.value
         if (!s.connected || !s.encryptedBond) {
-            log("Deep-data disable: needs the full encrypted bond, not the live-HR-only link. Close the official WHOOP app, put the strap in pairing mode, and bond it to NOOP first — ignored."); return
+            log("Deep-data disable: needs the full encrypted bond, not the live-HR-only link. Close the official WHOOP app, put the strap in pairing mode, and bond it to Meridian first — ignored."); return
         }
         if (r22DisableRun != null) {
             log("Deep-data disable: a disable run is already walking its plan — ignored."); return
@@ -11880,7 +11892,7 @@ class WhoopBleClient(
             if (_state.value.reconnectGuide == null) {
                 _state.update { it.copy(
                     reconnectGuide = """
-                    Your strap keeps connecting and then dropping a second later. This is almost always a stale Bluetooth pairing - usually after a WHOOP firmware update, or the official WHOOP app holding the strap. NOOP works fine once it's re-paired:
+                    Your strap keeps connecting and then dropping a second later. This is almost always a stale Bluetooth pairing - usually after a WHOOP firmware update, or the official WHOOP app holding the strap. Meridian works fine once it's re-paired:
 
                     1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
                     2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
@@ -12118,7 +12130,7 @@ class WhoopBleClient(
                 if (staleDirectFailures >= 2) {
                     _state.update { it.copy(
                         reconnectGuide = """
-                        Your strap's Bluetooth pairing was reset - usually by a WHOOP firmware update, or the official WHOOP app reconnecting. NOOP works fine on the new firmware; you just need to re-pair:
+                        Your strap's Bluetooth pairing was reset - usually by a WHOOP firmware update, or the official WHOOP app reconnecting. Meridian works fine on the new firmware; you just need to re-pair:
 
                         1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
                         2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
@@ -13151,3 +13163,9 @@ internal class Whoop5EmptyOffloadTracker(
         historyEmpty = false
     }
 }
+
+/**
+ * Whether live R-R should come from the realtime stream. Both channels can carry the same beats, and adding
+ * both made a 60 s HRV reading count more beats than fit in it. The standard profile wins while it delivers.
+ */
+internal fun realtimeRrIsNeeded(nowMs: Long, lastStandardRrMs: Long): Boolean = nowMs - lastStandardRrMs > 5_000L

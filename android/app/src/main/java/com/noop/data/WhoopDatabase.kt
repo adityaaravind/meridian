@@ -1,12 +1,16 @@
 package com.noop.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.noop.push.PushDao
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 
 /**
  * Local Room database, the Android port of the GRDB store in
@@ -100,6 +104,34 @@ abstract class WhoopDatabase : RoomDatabase() {
             synchronized(this) {
                 instance?.close()
                 instance = null
+            }
+        }
+
+        /**
+         * Replace the database file with [staged] (same folder, already verified) in one atomic rename.
+         * Holds the [get] lock throughout, so nothing can reopen the old file halfway.
+         */
+        @Throws(IOException::class)
+        fun replaceFile(context: Context, staged: File) {
+            // Flush to disk first, or a power cut could keep the rename and lose the contents.
+            FileInputStream(staged).use { it.fd.sync() }
+            synchronized(this) {
+                close()
+                val live = context.getDatabasePath(DB_NAME)
+                val wal = File(live.path + "-wal")
+                // close() normally folds the WAL in. If one is left, fold it in here, so the old
+                // database keeps its newest rows if we are killed before the rename. Best effort: a
+                // damaged current database must not block the restore that repairs it.
+                if (wal.length() > 0) {
+                    runCatching {
+                        SQLiteDatabase.openDatabase(live.path, null, SQLiteDatabase.OPEN_READWRITE) { it.close() }
+                            .use { db -> db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+                    }
+                }
+                // A leftover WAL would be replayed onto the new file, so it goes before the rename.
+                wal.delete()
+                File(live.path + "-shm").delete()
+                if (!staged.renameTo(live)) throw IOException("could not replace the database file")
             }
         }
 

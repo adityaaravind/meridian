@@ -134,6 +134,12 @@ fun Modifier.frostedCardSurface(
     // opacity so cards fade toward the background. Reading the reactive value here makes the slider
     // live-preview. Content drawn above the surface is unaffected, so numbers/labels stay readable.
     val op = CardAppearance.opacity
+    if (!Palette.isLight) {
+        return@composed aura(
+            Aura.tinted(tint ?: LocalGroup.current.tint),
+            radius = maxOf(cornerRadius, 26.dp), alpha = op,
+        )
+    }
     this
         // Elevation idiom: DARK is flat (the hairline + hue carry the edge). LIGHT raises the white card
         // off the warm-paper canvas with a soft drop shadow — the hairline alone is too faint on paper.
@@ -195,7 +201,7 @@ fun NoopCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
+            .then(if (Palette.isLight) Modifier.clip(shape) else Modifier)
             .frostedCardSurface(tint = tint, cornerRadius = Metrics.cardRadius)
             .padding(padding),
     ) {
@@ -211,23 +217,7 @@ fun NoopCard(
 
 @Composable
 fun DataPendingNote(title: String, body: String, modifier: Modifier = Modifier) {
-    NoopCard(modifier = modifier, padding = 18.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                Icons.Filled.AutoGraph,
-                contentDescription = null,
-                tint = Palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(body, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
+    NoticeRow(Icons.Filled.AutoGraph, Palette.accent, title, body, modifier)
 }
 
 // MARK: - SyncingHistoryNote — pulsing "history sync in progress" line (#77)
@@ -255,12 +245,12 @@ fun SyncingHistoryNote(chunks: Int, modifier: Modifier = Modifier) {
     }
 }
 
-// MARK: - Overline label (ALL-CAPS, semibold, +0.8 tracking, secondary)
+// MARK: - Small label above a value
 
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier, color: Color = Palette.textSecondary) {
     Text(
-        text = text.uppercase(),
+        text = text,
         style = NoopType.overline,
         color = color,
         modifier = modifier,
@@ -276,21 +266,14 @@ fun SectionHeader(
     trailing: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
+    // The name, and one short note beside it.
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (overline != null || trailing != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-            ) {
-                if (overline != null) Overline(overline, modifier = Modifier.weight(1f))
-                if (trailing != null) {
-                    Text(trailing, style = NoopType.footnote, color = Palette.textSecondary)
-                }
-            }
-        }
-        Text(title, style = NoopType.title2, color = Palette.textPrimary)
+        Text(title, style = NoopType.title2, color = Palette.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        (trailing ?: overline)?.let { Text(it, style = NoopType.footnote, color = Palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -582,7 +565,7 @@ fun StatTile(
                 // The chip keeps its intrinsic size at the end.
                 AutoSizeValue(
                     value,
-                    style = NoopType.number(26f),
+                    style = AuraType.dot(30f),
                     color = accent,
                     modifier = Modifier.weight(1f),
                 )
@@ -652,7 +635,7 @@ fun <T> SegmentedPillControl(
     accessibilityLabel: String? = null,
 ) {
     val outerShape = RoundedCornerShape(50)
-    val scrollsForLargeText = adaptsToAvailableWidth && LocalDensity.current.fontScale > 1f
+    val scrollsForLargeText = adaptsToAvailableWidth && LocalDensity.current.fontScale > 1.2f
     val usesEqualWidth = adaptsToAvailableWidth && !scrollsForLargeText
     val rangeScrollState = rememberScrollState()
     // The track is a fixed-height pill; the selected pill FILLS that height so its inset is EQUAL on
@@ -665,10 +648,9 @@ fun <T> SegmentedPillControl(
             .then(if (accessibilityLabel != null) Modifier.semantics { contentDescription = accessibilityLabel } else Modifier)
             .then(if (scrollsForLargeText) Modifier.horizontalScroll(rangeScrollState) else Modifier)
             .then(if (usesEqualWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(36.dp)
+            .height(44.dp)
             .clip(outerShape)
-            .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, outerShape)
+            .background(Palette.textPrimary.copy(alpha = 0.08f))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -676,13 +658,10 @@ fun <T> SegmentedPillControl(
         items.forEach { item ->
             val selected = item == selection
             val itemEnabled = enabled(item)
-            // Selected segment is SELECTION CHROME → follows the accent: a gold gradient + gold-deep ink
-            // on dark; a flat blue accent + white ink on light (so light selection matches the blue
-            // chrome, not gold). Unselected stays clear with tertiary text; disabled dims further.
+            // The chosen segment is a lit bead in the screen's own colour. The rest stay clear; disabled dims further.
             val pillShape = RoundedCornerShape(50)
             val pillBg = if (selected) {
-                if (Palette.isLight) Modifier.background(Palette.accent, pillShape)
-                else Modifier.background(Brush.linearGradient(*Palette.goldGradient.toTypedArray()), pillShape)
+                Modifier.bead(LocalGroup.current.tint)
             } else {
                 Modifier
             }
@@ -710,8 +689,7 @@ fun <T> SegmentedPillControl(
                     maxLines = if (adaptsToAvailableWidth) 1 else Int.MAX_VALUE,
                     overflow = if (adaptsToAvailableWidth) TextOverflow.Ellipsis else TextOverflow.Clip,
                     color = when {
-                        selected && Palette.isLight -> androidx.compose.ui.graphics.Color.White
-                        selected -> Palette.goldDeepText
+                        selected -> Color.White
                         !itemEnabled -> Palette.textTertiary.copy(alpha = 0.45f)
                         else -> Palette.textTertiary
                     },
@@ -744,7 +722,6 @@ fun <T> SegmentedPillControl(
 @Composable
 fun BevelGauge(
     fraction: Double,
-    stops: List<Pair<Float, Color>>,
     tipColor: Color,
     numberText: String,
     modifier: Modifier = Modifier,
@@ -752,165 +729,18 @@ fun BevelGauge(
     stateText: String? = null,
     supporting: String? = null,
     diameter: Dp = 200.dp,
-    lineWidth: Dp = 16.dp,
     showsLabel: Boolean = true,
-    startDeg: Float = 150f,      // default: lower-left start of the 240° Bevel gauge
-    spanDeg: Float = 240f,       // default: 240° open gauge, gap centered at bottom
-    coreDot: Color? = null,      // RecoveryRing brand glyph: a solid core dot at the centre
-    wordmark: String? = null,    // RecoveryRing brand glyph: micro ALL-CAPS mark above the number
 ) {
-    val frac = fraction.toFloat().coerceIn(0f, 1f)
-
-    val animatedFraction by animateFloatAsState(
-        targetValue = frac,
-        animationSpec = tween(Motion.durationSlow, easing = Motion.drawIn),
-        label = uiString(R.string.l10n_components_ringfill_59cd4fb9),
-    )
-    // Outer bloom — a faint, STATIC glow. The breathing pulse is gone (matching iOS): it sits calm so
-    // the ring reads flat/Material, not glowing. Strength tracks the iOS bloomOpacity (0.05 + 0.13·frac)
-    // — a restrained additive halo, well down from the old (0.16 + 0.40·frac) pulse.
-    val bloomOpacity = 0.05f + 0.13f * frac
-    val sweep = Brush.sweepGradient(*stops.toTypedArray())
-
-    Box(
-        modifier = modifier.size(diameter),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(diameter)
-                // PERF (#scroll-jank): the frosted inner disc + its hairline rim — and crucially the
-                // radial-gradient disc Brush they need — are STATIC (they read neither the animated
-                // fraction nor any scroll state) yet shared one drawBehind with the fraction-driven arc,
-                // so they were re-issued every animation/scroll frame. Hoist JUST the disc + rim into
-                // drawWithCache (keyed on the implicit size + lineWidth + the palette tones) so they
-                // rasterise once and replay as a texture. The track stays in the per-frame layer because
-                // the original z-order is disc → rim → BLOOM → track → fill arc → cap, i.e. the bloom (a
-                // fraction-driven, per-frame layer) sits BETWEEN the rim and the track — caching the track
-                // above the bloom would move it over the bloom and change the pixels. The remaining
-                // per-frame layer is just the track + bloom + fill arc + cap + core (a handful of
-                // drawArc/drawCircle calls), no longer the expensive radial disc. Pixel-identical.
-                .drawWithCache {
-                    val stroke = lineWidth.toPx()
-                    val radius = (min(size.width, size.height) - stroke) / 2f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val discRadius = (radius - stroke * 0.4f).coerceAtLeast(1f)
-                    val discBrush = Brush.radialGradient(
-                        colors = listOf(
-                            Palette.surfaceInset.copy(alpha = 0f),
-                            Palette.surfaceInset.copy(alpha = 0.55f),
-                        ),
-                        center = center,
-                        radius = radius,
-                    )
-                    val rimStroke = Stroke(width = 1.dp.toPx())
-                    onDrawBehind {
-                        // Frosted inner disc behind the arc — a glassy "well".
-                        drawCircle(brush = discBrush, radius = discRadius, center = center)
-                        // Faint hairline rim around the inner disc (iOS innerDisc strokeBorder hairline 0.5).
-                        drawCircle(
-                            color = Palette.hairline.copy(alpha = 0.5f),
-                            radius = discRadius,
-                            center = center,
-                            style = rimStroke,
-                        )
-                    }
-                }
-                // The per-frame layer: bloom + full-span track + fill arc + end cap + brand core, in the
-                // ORIGINAL order. Drawn AFTER (over) the cached disc/rim. Reads animatedFraction so it
-                // re-issues per frame, but it is only a few drawArc/drawCircle calls now.
-                .drawBehind {
-                    val stroke = lineWidth.toPx()
-                    val radius = (min(size.width, size.height) - stroke) / 2f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val topLeft = Offset(center.x - radius, center.y - radius)
-                    val arcSize = Size(radius * 2f, radius * 2f)
-                    val sweepStroke = Stroke(width = stroke, cap = StrokeCap.Round)
-
-                    // Outer bloom — a soft, lower-opacity wide arc (drawn first, under the track).
-                    // A glow only reads on the dark canvas; on the white light card it just smears the
-                    // edge, so it's suppressed there (the deepened arc carries the ring on its own).
-                    // Drawn at the restrained, static [bloomOpacity] (≈0.05–0.18) — crisp, not glowing.
-                    if (animatedFraction > 0.001f && !Palette.isLight) {
-                        drawArc(
-                            brush = sweep,
-                            startAngle = startDeg,
-                            sweepAngle = spanDeg * animatedFraction,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = stroke * 1.15f, cap = StrokeCap.Round),
-                            alpha = bloomOpacity,
-                        )
-                    }
-
-                    // Full-span track — the carved inset "well" the arc sits in (iOS: solid surfaceInset,
-                    // full opacity, same round cap), not a faint hairline. Stays here (over the bloom,
-                    // under the fill arc) to preserve the exact original z-order.
-                    drawArc(
-                        color = Palette.surfaceInset,
-                        startAngle = startDeg,
-                        sweepAngle = spanDeg,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = sweepStroke,
-                    )
-
-                    // Filled gradient arc.
-                    if (animatedFraction > 0.001f) {
-                        drawArc(
-                            brush = sweep,
-                            startAngle = startDeg,
-                            sweepAngle = spanDeg * animatedFraction,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = sweepStroke,
-                        )
-
-                        // Clean Material end-cap (iOS BevelGauge.endCap): a single small tipCore dot with a
-                        // faint tip-coloured overlay — half the old size, no saturated full-colour disc and
-                        // no hard white centre pip ("the dot" the maintainer flagged).
-                        val tipAngle = Math.toRadians((startDeg + spanDeg * animatedFraction).toDouble())
-                        val bead = Offset(
-                            center.x + radius * cos(tipAngle).toFloat(),
-                            center.y + radius * sin(tipAngle).toFloat(),
-                        )
-                        drawCircle(color = Palette.tipCore, radius = stroke * 0.35f, center = bead)
-                        drawCircle(color = tipColor.copy(alpha = 0.35f), radius = stroke * 0.35f, center = bead)
-                    }
-
-                    // Brand glyph core: a small solid gold dot at the very centre — but ONLY in the
-                    // glyph-only lock-up (logo / nav). When a number is shown the dot sits behind the
-                    // digits and muddies them (community feedback at the v3 launch), so suppress it
-                    // whenever showsLabel — leaving a clean ring + number + micro-NOOP wordmark.
-                    if (coreDot != null && !showsLabel) {
-                        drawCircle(color = coreDot, radius = stroke * 0.40f, center = center)
-                    }
-                },
-        )
-
+    Box(modifier = modifier.size(diameter), contentAlignment = Alignment.Center) {
+        AuraDial(fraction, Modifier.matchParentSize())
         if (showsLabel) {
             // Big bold number ≈ diameter * 0.30.
             val numberSp = diameter.value * 0.30f
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // Micro ALL-CAPS NOOP wordmark above the number (RecoveryRing brand glyph).
-                if (wordmark != null) {
-                    Text(
-                        text = wordmark.uppercase(),
-                        style = NoopType.overline.copy(
-                            fontSize = (numberSp * 0.16f).sp,
-                            letterSpacing = (numberSp * 0.055f).sp,  // ≈ .34em wordmark tracking
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = Palette.gold,
-                        modifier = Modifier.padding(bottom = 1.dp),
-                    )
-                }
                 Text(
                     text = numberText,
-                    style = NoopType.display(numberSp).copy(fontWeight = FontWeight.Bold),
+                    style = AuraType.dot(numberSp),
                     color = Palette.textPrimary,
                 )
                 if (captionText != null) {
@@ -989,6 +819,11 @@ fun GlowRing(
     format: (Double) -> String = { it.toInt().toString() },
     targetRange: ClosedFloatingPointRange<Float>? = null,
 ) {
+    // At hero size the ring becomes the tick dial used across the app; small rings keep the arc.
+    if (diameter >= 120.dp && showsLabel && targetRange == null) {
+        DialReading(value, fraction.toDouble(), format, diameter, modifier)
+        return
+    }
     val target = fraction.coerceIn(0f, 1f)
     val renderStill = rememberPoseStill()
 
@@ -1117,26 +952,19 @@ fun RecoveryRing(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     diameter: Dp = 240.dp,
-    lineWidth: Dp = 16.dp,
     showsLabel: Boolean = true,
     valueFormat: ((Double) -> String)? = null,
 ) {
     BevelGauge(
         fraction = score / 100.0,
-        stops = Palette.recoveryStops,
         tipColor = Palette.recoveryColor(score),
         numberText = valueFormat?.invoke(score) ?: score.toInt().toString(),
         stateText = Palette.recoveryState(score),
         supporting = supporting,
         diameter = diameter,
-        lineWidth = lineWidth,
         showsLabel = showsLabel,
         // Brand-glyph geometry: open ~80% ring (288° of 360°), 12-o'clock start, clockwise,
         // plus the solid gold core dot + micro NOOP wordmark that mark the recovery hero.
-        startDeg = -90f,
-        spanDeg = 288f,
-        coreDot = Palette.gold,
-        wordmark = "NOOP",
         modifier = modifier,
     )
 }
@@ -1159,14 +987,12 @@ fun StrainGauge(
     outOf: Double = 21.0,
     valueText: String? = null,
     diameter: Dp = 240.dp,
-    lineWidth: Dp = 16.dp,
     showsLabel: Boolean = true,
 ) {
     val clamped = strain.coerceIn(0.0, outOf)
     val fraction = if (outOf > 0) clamped / outOf else 0.0
     BevelGauge(
         fraction = fraction,
-        stops = Palette.strainStops,
         // Tip tint sampled by the fill FRACTION so it spans the full ember→amber ramp identically on the
         // 0–100 and 0–21 display scales (a maxed gauge reaches the bright-amber peak, not a stuck ember).
         tipColor = Palette.effortTint(fraction),
@@ -1174,7 +1000,6 @@ fun StrainGauge(
             ?: if (clamped % 1.0 == 0.0) clamped.toInt().toString() else String.format(java.util.Locale.US, "%.1f", clamped),
         captionText = "of ${outOf.toInt()}",
         diameter = diameter,
-        lineWidth = lineWidth,
         showsLabel = showsLabel,
         modifier = modifier,
     )
@@ -1272,7 +1097,7 @@ fun ScreenScaffold(
     // supplies its own compact header (Today, title = null) can pass a smaller value to tighten the
     // gap above its first element — Compose forbids negative padding, so this is how iOS's
     // `.padding(top: -16)` tightening is expressed.
-    topPadding: Dp = 28.dp,
+    topPadding: Dp = 8.dp,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     // Optional full-bleed view drawn behind the scroll content at the TOP of the screen (e.g. Today's
@@ -1288,28 +1113,17 @@ fun ScreenScaffold(
     fullBleedBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The scrolling content column. Its OUTER modifier differs by path: with no topBackground it is the
-    // original root Column (the caller's `modifier` + an opaque-canvas background — byte-for-byte the old
-    // layout); with a topBackground the canvas + scene paint in the wrapping Box's background (below) and
-    // the column stays TRANSPARENT so the scene shows through behind the scroll content. Pulled out so the
-    // two paths share one body.
-    val columnModifier: Modifier =
-        if (topBackground == null) {
-            modifier.fillMaxWidth().background(Palette.surfaceBase)
-        } else {
-            Modifier.fillMaxWidth()
-        }
     val column: @Composable () -> Unit = {
         Column(
-            modifier = columnModifier
+            modifier = Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 // #1836: the bar's height is added to the CONTENT's bottom padding, not to the screen's
                 // layout. That distinction is the whole overlay: the screen reaches the bottom edge so its
                 // backdrop paints behind and around the glass, while the scrolling content still stops
                 // clear of the bar. Zero when the overlay is off, so the slot layout is untouched.
                 .padding(
-                    start = 28.dp,
-                    end = 28.dp,
+                    start = Metrics.screenPadding,
+                    end = Metrics.screenPadding,
                     top = topPadding,
                     bottom = 28.dp + BottomBarStyleStore.barHeightForContent(),
                 ),
@@ -1323,69 +1137,42 @@ fun ScreenScaffold(
             // When BOTH title and subtitle are null the large-title header block is omitted entirely, so a
             // screen can supply its own custom header in `content` (iOS Today's compact top bar) — mirroring
             // the iOS ScreenScaffold which only renders the header `if title != nil || subtitle != nil`.
-            if (title != null || subtitle != null) {
-                Row(verticalAlignment = Alignment.Top) {
-                    if (leading != null) {
-                        leading()
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (title != null) {
-                            Text(title, style = NoopType.title1, color = Palette.textPrimary)
-                        }
-                        if (subtitle != null) {
-                            Text(subtitle, style = NoopType.subhead, color = Palette.textSecondary)
-                        }
-                    }
-                    if (trailing != null) trailing()
-                }
-            }
+            if (title != null || subtitle != null) AuraHeader(title, subtitle, leading, trailing)
             content()
         }
     }
 
+    ScaffoldBackdrop(modifier, topBackground, fullBleedBackground, column)
+}
+
+/** The canvas behind a scaffold: the caller's [topBackground], or the moving colour of the screen's group. */
+@Composable
+private fun ScaffoldBackdrop(
+    modifier: Modifier,
+    topBackground: (@Composable () -> Unit)?,
+    fullBleed: Boolean,
+    content: @Composable () -> Unit,
+) {
     if (topBackground == null) {
-        // Unchanged path: the column IS the root, with the caller's `modifier` + opaque canvas background
-        // applied to it directly — byte-for-byte the previous layout (no wrapping Box).
-        column()
-    } else {
-        // Scene-backed path (Today): the wrapping Box paints the flat canvas, then the SCREEN-level scene
-        // backdrop over it, anchored to the TOP and bled UP behind the status bar so it reads as a
-        // full-bleed scenic header; the (transparent) scroll content floats OVER both. Mirrors the iOS
-        // scaffold's `.background(alignment: .top){ ZStack { surfaceBase; topBackground }.ignoresSafeArea() }`.
-        // Pull the scene up by the status-bar inset (the Scaffold already pushed this content below the
-        // bar), so the scene bleeds behind the status bar rather than starting under it.
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        Box(modifier = modifier.fillMaxSize().background(Palette.surfaceBase)) {
-            Box(
-                modifier = (
-                    if (fullBleedBackground) {
-                        // Sky-behind-cards: the backdrop fills the whole viewport (no band offset), so
-                        // the transparent content scrolls OVER a full-height sky. Identical to the lazy
-                        // twin's fullBleedBackground container.
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                            .offset(y = -statusBarTop)
-                    }
-                    )
-                    // PERF (#scroll-jank): promote the static scene backdrop to its OWN compositing layer so
-                    // its gradient + bitmap rasterise ONCE into a render node and are reused as a texture on
-                    // every scroll frame, instead of the parent re-issuing the scene's `drawBehind` draw each
-                    // time the (sibling) scroll column composites over it. The backdrop reads no scroll state
-                    // and never moves, so an empty `graphicsLayer {}` is purely an isolation hint —
-                    // appearance-identical. Mirrors keeping the iOS scene as a static screen-level backdrop.
-                    .graphicsLayer { },
-            ) {
-                topBackground()
-            }
-            column()
+        Box(modifier.fillMaxWidth()) {
+            GroupBackdrop()
+            content()
         }
+        return
+    }
+    // Pull a top band up by the status-bar inset, since the app shell already pushed this screen below it.
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(modifier = modifier.fillMaxSize().background(Palette.surfaceBase)) {
+        Box(
+            // An own layer, so a still backdrop is drawn once and reused while the content scrolls over it.
+            modifier = (
+                if (fullBleed) Modifier.fillMaxSize()
+                else Modifier.fillMaxWidth().align(Alignment.TopCenter).offset(y = -statusBarTop)
+                ).graphicsLayer { },
+        ) {
+            topBackground()
+        }
+        content()
     }
 }
 
@@ -1409,7 +1196,7 @@ fun LazyScreenScaffold(
     // Mirrors ScreenScaffold: a screen with a scene-backed header (Today-style) can tighten the gap
     // above its first row, and supply leading/trailing header actions + a screen-level scene backdrop.
     // All defaulted, so the existing flat callers (Intelligence) are byte-for-byte untouched.
-    topPadding: Dp = 28.dp,
+    topPadding: Dp = 8.dp,
     // The inter-row vertical spacing between top-level items. Defaults to the shared `screenRowSpacing`
     // (20dp) so every existing caller is byte-for-byte untouched; the liquid Today passes a tighter value
     // to match the iOS Today's compact `VStack(spacing: 12)` section rhythm (the maintainer's "iOS is
@@ -1436,45 +1223,19 @@ fun LazyScreenScaffold(
     // ScreenScaffold's header block so the eager + lazy scaffolds read identically.
     val header: (@Composable () -> Unit)? =
         if (title != null || subtitle != null || leading != null || trailing != null) {
-            {
-                Row(verticalAlignment = Alignment.Top) {
-                    if (leading != null) {
-                        leading()
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (title != null) {
-                            Text(title, style = NoopType.title1, color = Palette.textPrimary)
-                        }
-                        if (subtitle != null) {
-                            Text(subtitle, style = NoopType.subhead, color = Palette.textSecondary)
-                        }
-                    }
-                    if (trailing != null) trailing()
-                }
-            }
+            { AuraHeader(title, subtitle, leading, trailing) }
         } else {
             null
         }
 
-    // The lazy list itself. Its background + the contentPadding differ by path so the scene-backed list
-    // is transparent (scene shows through) while keeping the SAME 28dp screen inset + shared row spacing as
-    // the eager ScreenScaffold. The top inset honours [topPadding] (so a custom-header screen can tighten
-    // the gap above the first row, exactly like ScreenScaffold's `padding(top = topPadding)`).
-    val listModifier: Modifier =
-        if (topBackground == null) {
-            modifier.fillMaxWidth().background(Palette.surfaceBase)
-        } else {
-            Modifier.fillMaxWidth()
-        }
     val list: @Composable () -> Unit = {
         LazyColumn(
-            modifier = listModifier,
+            modifier = Modifier.fillMaxWidth(),
             state = listState,
-            contentPadding = PaddingValues(start = 28.dp, top = topPadding, end = 28.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = Metrics.screenPadding, top = topPadding, end = Metrics.screenPadding,
+                bottom = 28.dp + BottomBarStyleStore.barHeightForContent(),
+            ),
             // #765: the shared inter-card spacing token by default (Today/Explore + the eager screens share
             // one uniform card rhythm); a caller may pass a tighter [rowSpacing] (the liquid Today does, for
             // the iOS-compact section rhythm).
@@ -1487,33 +1248,7 @@ fun LazyScreenScaffold(
         }
     }
 
-    if (topBackground == null) {
-        list()
-    } else {
-        // Scene-backed path: the wrapping Box paints the flat canvas + the screen-level scene backdrop
-        // (anchored TOP, bled up behind the status bar), and the transparent LazyColumn floats over both.
-        // Identical scene treatment to ScreenScaffold — including promoting the static backdrop to its own
-        // compositing layer (an empty graphicsLayer {}) so the scene rasterises once and replays as a
-        // texture on every scroll frame instead of being re-issued under the scrolling rows.
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        Box(modifier = modifier.fillMaxSize().background(Palette.surfaceBase)) {
-            Box(
-                modifier = (
-                    if (fullBleedBackground) {
-                        // Sky-behind-cards: the backdrop fills the whole viewport (covers under the status
-                        // bar already), so the transparent rows scroll OVER a full-height sky.
-                        Modifier.fillMaxSize()
-                    } else {
-                        // Default: a top-anchored band bled up behind the status bar.
-                        Modifier.fillMaxWidth().align(Alignment.TopCenter).offset(y = -statusBarTop)
-                    }
-                    ).graphicsLayer { },
-            ) {
-                topBackground()
-            }
-            list()
-        }
-    }
+    ScaffoldBackdrop(modifier, topBackground, fullBleedBackground, list)
 }
 
 // MARK: - Stepper field (Compose has no Stepper — tabular value + round −/+ buttons)
@@ -1559,10 +1294,8 @@ fun StepperField(
 fun StepperButton(symbol: String, onClick: () -> Unit, label: String, enabled: Boolean = true) {
     Box(
         modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, RoundedCornerShape(8.dp))
+            .size(36.dp)
+            .matteGlass(RoundedCornerShape(50))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -1610,7 +1343,7 @@ fun BackupFailureDialog(message: String, onDismiss: () -> Unit) {
         dismissButton = {
             TextButton(onClick = {
                 val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clip?.setPrimaryClip(ClipData.newPlainText("NOOP backup error", message))
+                clip?.setPrimaryClip(ClipData.newPlainText("Meridian backup error", message))
                 // Dismiss on copy. Android 13+ shows its own clipboard confirmation, but minSdk here is
                 // 26, and on everything below that a Copy that left the dialog sitting there gave no
                 // sign it had done anything. Dialog buttons conventionally dismiss anyway.

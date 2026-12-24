@@ -34,6 +34,8 @@ object GpsSession {
         val paused: Boolean = false,
         val pausedAtMs: Long? = null,
         val pausedDurationMs: Long = 0L,
+        /** Set by [resume]: the next leg spans the pause, so it must not count as distance. */
+        val skipNextLeg: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State())
@@ -55,14 +57,18 @@ object GpsSession {
         _state.value = State(active = true, startMs = startMs, sportName = sportName)
     }
 
-    /** Fold one accepted fix into the route, recomputing distance + pace. No-op when not active. */
+    /** Fold one accepted fix into the route, adding its leg to the distance and updating pace. No-op when not active. */
     fun append(pt: LatLng) {
         val s = _state.value
         if (!s.active || s.paused) return
         val track = s.track + pt
-        val dist = RouteMath.totalMeters(track)
+        val last = s.track.lastOrNull()
+        val leg = if (last == null || s.skipNextLeg) 0.0 else RouteMath.haversineMeters(last, pt)
+        val dist = s.distanceM + leg
         val secs = (System.currentTimeMillis() - s.startMs - s.pausedDurationMs) / 1000.0
-        _state.value = s.copy(track = track, distanceM = dist, paceSecPerKm = RouteMath.paceSecPerKm(dist, secs))
+        _state.value = s.copy(
+            track = track, distanceM = dist, paceSecPerKm = RouteMath.paceSecPerKm(dist, secs), skipNextLeg = false,
+        )
         // Workouts & GPS test mode: one GPS-fix-progress line per accepted fix, only when the service wired a
         // sink (the WORKOUTS gate was on). The LocationTracker pre-filters UPSTREAM, so the raw pre-filter
         // count is not available at this seam (every fix here is already accepted). Pass rawFixes = null so
@@ -76,11 +82,11 @@ object GpsSession {
         )
     }
 
-    /** End the route and clear it. Returns the final accumulated track for the saved WorkoutRow. */
-    fun stop(): List<LatLng> {
-        val track = _state.value.track
+    /** End the route and clear it. Returns the final state (track + distance) for the saved WorkoutRow. */
+    fun stop(): State {
+        val final = _state.value
         _state.value = State()
-        return track
+        return final
     }
 
     fun pause() {
@@ -93,7 +99,7 @@ object GpsSession {
         if (s.active && s.paused) {
             val added = s.pausedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
             _state.value = s.copy(paused = false, pausedAtMs = null,
-                pausedDurationMs = s.pausedDurationMs + added)
+                pausedDurationMs = s.pausedDurationMs + added, skipNextLeg = true)
         }
     }
 }

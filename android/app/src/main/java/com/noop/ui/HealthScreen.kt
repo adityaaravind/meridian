@@ -1,11 +1,10 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.Canvas
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,9 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import android.widget.Toast
@@ -39,41 +34,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.noop.analytics.Baselines
 import com.noop.analytics.IllnessSignalEngine
 import com.noop.analytics.V5HealthSignals
 import com.noop.analytics.FitnessAgeEngine
@@ -87,9 +68,7 @@ import com.noop.analytics.VitalBands
 import com.noop.ble.LiveState
 import com.noop.data.DailyMetric
 import com.noop.data.Vo2MaxEstimator
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -114,8 +93,6 @@ import kotlinx.coroutines.flow.StateFlow
 fun HealthScreen(
     vm: AppViewModel,
     onVitalClick: (String) -> Unit = {},
-    onOpenLabBook: () -> Unit = {},
-    onOpenFusedRecord: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -176,22 +153,11 @@ fun HealthScreen(
             // Even with no history yet, a freshly-connected strap can be told to sync now (#364) — the
             // manual "Sync now" + honest status sits above the empty state so it's always reachable.
             item { SyncStatusSection(vm = vm, onSyncNow = { vm.syncNow() }) }
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
             item { HealthEmptyState() }
         } else {
-            // Manual "Sync now" + honest sync status (#364) — the first section so the strap-history
-            // control is reachable above the live hero. Mirrors HealthView.swift's top Sync section.
-            item { SyncStatusSection(vm = vm, onSyncNow = { vm.syncNow() }) }
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
-            // ScreenScaffold applies a 20dp arrangement gap between its direct children;
-            // a small top-up reaches the section gap (28dp) used between macOS sections.
-            item { HeartRateSection(vm = vm, hrMax = hrMax) }
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
+            if (hasLiveHr) item { HeartRateSection(vm = vm, hrMax = hrMax) }
             item {
                 VitalsSection(
-                    title = uiString(R.string.l10n_health_screen_vital_signs_e7d9e1b1),
-                    overline = "Latest readings",
-                    trailing = null,
                     vitals = latestVitals(
                         days,
                         UnitPrefs.temperature(LocalContext.current),
@@ -206,13 +172,11 @@ fun HealthScreen(
             // FITNESS AGE — the weekly Saturday number from the engine (resting HR + activity vs your
             // age), with an honest readiness checklist behind a tap. Authoritative value comes from the
             // metricSeries the IntelligenceEngine writes; readiness is derived from what this screen sees.
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
             item { FitnessAgeSection(vm = vm, days = days, profile = profile, onOpenSettings = onOpenSettings) }
             item { VitalitySection(vm = vm, days = days, profile = profile) }
             // SKIN TEMPERATURE (v5 pillar) — Cycle awareness (opt-in), Body clock + an illness heads-up,
             // each from a pure engine RESULT the ViewModel publishes. A section of Health, never its own
             // destination (umbrella §2.4). Non-clinical observations about your own numbers.
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
             item {
                 SkinTempSuiteSection(
                     signals = v5Signals,
@@ -229,18 +193,19 @@ fun HealthScreen(
                     onTurnOffCycle = { vm.setCycleTrackingEnabled(false) },
                 )
             }
-            // CONTRIBUTORS (README screen #5, recovery detail) — the signals behind recovery as
-            // labelled progress bars in the shared stage/zone bar style, mirroring Today's section.
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
-            item { HealthContributorsSection(today) }
-            // RECORDS & SOURCES (Swift parity) — deep-link rows into the local Lab Book and the
-            // "Your Data, Fused" record, so both are discoverable from Health, not just the drawer.
-            item { Spacer(Modifier.height(Metrics.selectorTopUp)) }
+            // Manual sync (#364).
+            item { SyncStatusSection(vm = vm, onSyncNow = { vm.syncNow() }) }
             item {
-                RecordsAndSourcesSection(
-                    onOpenLabBook = onOpenLabBook,
-                    onOpenFusedRecord = onOpenFusedRecord,
-                )
+                FoldCard(uiString(R.string.health_about)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(
+                            R.string.l10n_health_screen_spo_respiratory_rate_and_skin_temperature_0ae0ad8f,
+                            R.string.l10n_health_screen_5_yr_a_fitness_comparison_not_418aa11d,
+                            R.string.l10n_health_screen_a_wellness_estimate_from_your_habits_d00f36de,
+                            R.string.l10n_health_screen_cycle_phase_body_clock_and_illness_59e2d9a4,
+                        ).forEach { Text(uiString(it), style = NoopType.footnote, color = Palette.textSecondary) }
+                    }
+                }
             }
         }
     }
@@ -281,14 +246,7 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
     // historyReady, not `bonded`: on a 5/MG the live-HR path sets `bonded` for a strap that has never
     // completed a handshake, so this button enabled itself and beginBackfill then declined it silently.
     val canSync = live.connected && live.bonded && live.historyReady && !live.backfilling
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(
-            "Sync",
-            overline = "Strap history",
-            trailing = if (live.connected) (if (live.bonded) "Connected" else "Pairing…") else "Offline",
-        )
-
-        NoopCard(tint = Palette.chargeColor) {
+    NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Status line: an in-progress note while syncing (with the live chunk count), an honest
                 // "not connected" pill, a last-synced read-out, else a "ready to sync"/"pairing" pill.
@@ -346,112 +304,7 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
                     onClick = onSyncNow,
                 )
 
-                Text(
-                    syncHelperText(live),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
             }
-        }
-    }
-}
-
-/** The helper line below the Sync-now button: explains the current state (syncing / offline / pairing /
- *  ready), copy-matched to HealthView.swift's SyncStatusSection.helperText. */
-private fun syncHelperText(live: LiveState): String = when {
-    live.backfilling -> "Pulling your strap's stored history. This drains oldest-first; a deep backlog " +
-        "now continues automatically across passes instead of waiting between syncs."
-    !live.connected -> "Connect your strap to sync its stored history. Until then, only imported data " +
-        "shows here."
-    // historyReady, not `bonded`. This branch already said the right thing and simply never fired on the
-    // strap that needed it: `bonded` is set by the live-HR path, so a 5/MG that never completed a
-    // handshake fell through to the "syncs right away" line, directly under a Sync-now button that had
-    // just been disabled. Same condition as the button and the card title, so all three agree.
-    !live.historyReady ->
-        "Finishing the pairing handshake. Sync now becomes available once the strap is paired."
-    else -> "Syncs your strap's stored history right away, instead of waiting for the next automatic sync."
-}
-
-// MARK: - Records & sources (Swift parity) — discoverable deep-links into the on-device records
-//
-// Mirrors the Swift Health screen's "Records & sources" section: two clickable rows that route into
-// the Lab Book (your own bloods / BP / body numbers) and the fused multi-source record ("Your Data,
-// Fused"). Both live entirely on this phone, so the overline says so. Plain navigation rows in the
-// house NoopCard style with an icon, a title/subtitle and a trailing chevron, each carrying a single
-// combined contentDescription for screen readers.
-
-@Composable
-private fun RecordsAndSourcesSection(
-    onOpenLabBook: () -> Unit,
-    onOpenFusedRecord: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Records & sources", overline = "On this phone")
-        RecordRow(
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-            tint = Palette.metricCyan,
-            title = uiString(R.string.l10n_health_screen_lab_book_f966c140),
-            subtitle = "Your bloods, BP and body numbers. Kept private here.",
-            onClick = onOpenLabBook,
-        )
-        RecordRow(
-            icon = Icons.AutoMirrored.Filled.CompareArrows,
-            tint = Palette.accent,
-            title = uiString(R.string.l10n_health_screen_your_data_fused_a740fd4a),
-            subtitle = "The best-sourced number per metric, across your bands.",
-            onClick = onOpenFusedRecord,
-        )
-    }
-}
-
-/** One navigation row in the Records & sources section: a tinted glyph, a title + subtitle, and a
- *  trailing chevron, wrapped in a clickable NoopCard with a combined accessibility label. */
-@Composable
-private fun RecordRow(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    // liquidPress on the whole tappable row — the SAME interactionSource drives the clickable + the press
-    // so the card settles inward on tap (the pilot LiquidPressStyle feel). Nav route is unchanged.
-    val interaction = remember { MutableInteractionSource() }
-    NoopCard(
-        modifier = Modifier
-            .liquidPress(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = uiString(R.string.l10n_health_screen_title_subtitle_8d9004e8, title, subtitle) },
-        padding = Metrics.space16,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(Metrics.cornerSm))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.space2)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(subtitle, style = NoopType.footnote, color = Palette.textTertiary)
-            }
-            Icon(
-                Icons.Filled.ChevronRight,
-                contentDescription = null,
-                tint = Palette.textTertiary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
     }
 }
 
@@ -493,8 +346,6 @@ private fun SkinTempSuiteSection(
     onTurnOffCycle: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Skin Temperature", overline = "From your nightly readings")
-
         // Illness heads-up first when it has something to say (it's the most time-sensitive card).
         signals?.illness?.let { illness ->
             if (illness.level != IllnessSignalEngine.Level.QUIET) {
@@ -520,117 +371,6 @@ private fun SkinTempSuiteSection(
 
         // Body clock: only when the engine produced an estimate (no faked card while the input pipe is empty).
         signals?.bodyClock?.let { BodyClockCard(estimate = it) }
-
-        Text(
-            uiString(R.string.l10n_health_screen_cycle_phase_body_clock_and_illness_59e2d9a4),
-            style = NoopType.footnote,
-            color = Palette.textTertiary,
-        )
-    }
-}
-
-// MARK: - Contributors (README screen #5) — labelled progress bars on the health detail
-//
-// "CONTRIBUTORS" — the signals that drive recovery (HRV / Resting HR / Sleep / Respiratory), each as a
-// labelled progress bar in the shared stage/zone bar style (inset track, round-capped metric-hue fill,
-// right-aligned read-out). Per the Titanium & Gold recovery detail, HRV + Resting HR read on the gold
-// recovery world and Sleep + Respiratory on the blue sleep world. A SOLID/CALIBRATING pill states data
-// confidence. Fractions are presentation-only normalisations of today's row to typical adult spans —
-// no scoring change. Mirrors the Today RecoveryContributorsSection so the two screens read identically.
-
-@Composable
-private fun HealthContributorsSection(day: DailyMetric?) {
-    val hrv = day?.avgHrv
-    val rhr = day?.restingHr?.toDouble()
-    val sleepMin = day?.totalSleepMin
-    val resp = day?.respRateBpm
-    if (hrv == null && rhr == null && sleepMin == null && resp == null) return
-
-    // SOLID once recovery has been scored from these signals; CALIBRATING while the baseline seeds.
-    val solid = day.recovery != null
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f)) {
-                SectionHeader("Contributors", overline = "Recovery")
-            }
-            StatePill(
-                title = if (solid) "SOLID" else "CALIBRATING",
-                tone = if (solid) StrandTone.Accent else StrandTone.Neutral,
-            )
-        }
-        NoopCard {
-            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
-                // Recovery-world tints, matched to HealthView.swift's RecoveryContributorsSection (NO gold):
-                // HRV = teal (metricCyan), Resting HR = WHOOP green (chargeColor, the recovery contributor
-                // hue), Sleep + Respiratory share the blue sleep world (sleepLight). Each bar reveals with
-                // a staggered fade+rise, mirroring iOS `.staggeredAppear(index:)`.
-                ContributorBar(
-                    label = "HRV",
-                    readout = hrv?.let { "${it.roundToInt()} ms" } ?: "—",
-                    fraction = hrv?.let { (it - 20.0) / 100.0 },
-                    color = Palette.metricCyan,
-                    modifier = Modifier.staggeredAppear(0),
-                )
-                ContributorBar(
-                    label = uiString(R.string.l10n_health_screen_resting_hr_26677094),
-                    readout = rhr?.let { "${it.roundToInt()} bpm" } ?: "—",
-                    fraction = rhr?.let { 1.0 - ((it - 40.0) / 40.0) },
-                    color = Palette.chargeColor,
-                    modifier = Modifier.staggeredAppear(1),
-                )
-                ContributorBar(
-                    label = uiString(R.string.l10n_health_screen_sleep_3cac34e6),
-                    readout = sleepMin?.let { sleepHoursText(it) } ?: "—",
-                    fraction = sleepMin?.let { (it / 60.0) / 8.0 },
-                    color = Palette.sleepLight,
-                    modifier = Modifier.staggeredAppear(2),
-                )
-                ContributorBar(
-                    label = uiString(R.string.l10n_health_screen_respiratory_1cd8c175),
-                    readout = resp?.let { String.format(Locale.US, "%.1f rpm", it) } ?: "—",
-                    fraction = resp?.let { 1.0 - ((it - 12.0) / 8.0) },
-                    color = Palette.sleepLight,
-                    modifier = Modifier.staggeredAppear(3),
-                )
-                Text(
-                    uiString(R.string.l10n_health_screen_baselines_learned_on_device_over_14_c107f375),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
-            }
-        }
-    }
-}
-
-/** "Hh Mm" for sleep minutes, matching the Today Rest read-out. */
-private fun sleepHoursText(totalMin: Double): String {
-    val t = totalMin.roundToInt()
-    return "${t / 60}h ${t % 60}m"
-}
-
-/** One labelled contributor bar: a label + right-aligned read-out over the NOOP signature segmented
- *  [PipBar] (metric-hue pips that cascade up to the strength on appear/change), mirroring
- *  HealthView.swift's `ContributorBar` / `PipBar(value:tint:)`. A null fraction renders an empty
- *  (calibrating) bar — no fabricated fill. */
-@Composable
-private fun ContributorBar(
-    label: String,
-    readout: String,
-    fraction: Double?,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    // PipBar takes a 0…100 value; map the presentation fraction up onto that span (null → empty bar).
-    val strength = fraction?.coerceIn(0.0, 1.0)?.let { (it * 100.0).toFloat() } ?: 0f
-    Column(
-        modifier = modifier.semantics { contentDescription = uiString(R.string.l10n_health_screen_label_readout_3f166607, label, readout) },
-        verticalArrangement = Arrangement.spacedBy(Metrics.space6),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline(label, modifier = Modifier.weight(1f))
-            Text(readout, style = NoopType.captionNumber, color = Palette.textPrimary)
-        }
-        PipBar(value = strength, tint = color)
     }
 }
 
@@ -709,7 +449,6 @@ private fun FitnessAgeSection(vm: AppViewModel, days: List<DailyMetric>, profile
     var showChecklist by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Fitness Age", overline = "Weekly", trailing = "± 5 yr")
         val value = fitnessAge
         if (value != null) {
             FitnessAgeHero(
@@ -727,7 +466,7 @@ private fun FitnessAgeSection(vm: AppViewModel, days: List<DailyMetric>, profile
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable(onClick = onOpenSettings)
                         .padding(vertical = Metrics.space8),
                     verticalAlignment = Alignment.CenterVertically,
@@ -811,7 +550,6 @@ private fun VitalitySection(vm: AppViewModel, days: List<DailyMetric>, profile: 
     val v = vitality; val ba = bodyAge
     if (v != null && ba != null) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            SectionHeader("Vitality", overline = "Weekly", trailing = "Body Age ${ba.roundToInt()}")
             VitalityHero(vitality = v, bodyAge = ba, chronoAge = profile.age, contributions = contributions)
         }
     }
@@ -827,112 +565,31 @@ private fun VitalityHero(
     val sorted = contributions.sortedBy { it.lnHazard }
     val best = sorted.firstOrNull()
     val worst = sorted.lastOrNull()
-    // The frosted liquid hero-card wrapper floats the vessel + white count-up over the sky (the pilot).
-    LiquidHeroCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Overline("Vitality")
-                    // The Vitality 0–100 rides a filling LiquidVessel on the charge world, the count-up
-                    // number rolled up over it (white, tabular) — the Today HeroScoreVessel idiom. Same
-                    // value + fraction (vitality / 100) as the bare headline this replaced.
-                    HealthHeroVessel(
-                        fraction = vitality / 100.0,
-                        value = vitality,
-                        tint = Palette.chargeColor,
-                        diameter = 96.dp,
-                    )
-                    Text(uiString(R.string.l10n_health_screen_out_of_100_da0953a8), style = NoopType.footnote, color = Palette.textTertiary)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Overline("Body Age")
-                    CountUpText(
-                        value = bodyAge,
-                        format = { it.roundToInt().toString() },
-                        style = NoopType.number(34f),
-                        color = Palette.textPrimary,
-                    )
-                    Text(
-                        if (delta == 0) "about your age"
-                        else "${kotlin.math.abs(delta)} ${yearWord(delta)} ${if (younger) "younger" else "older"}",
-                        style = NoopType.footnote,
-                        color = if (delta == 0) Palette.textSecondary
-                        else if (younger) Palette.statusPositive else Palette.statusWarning,
-                    )
-                }
-            }
-            if (best != null && best.lnHazard < 0) {
-                Text(uiString(R.string.l10n_health_screen_helping_most_best_label_edee8773, best.label), style = NoopType.footnote, color = Palette.statusPositive)
-            }
-            if (worst != null && worst.lnHazard > 0) {
-                Text(uiString(R.string.l10n_health_screen_holding_you_back_worst_label_863a1809, worst.label), style = NoopType.footnote, color = Palette.statusWarning)
-            }
-            Text(
-                uiString(R.string.l10n_health_screen_a_wellness_estimate_from_your_habits_d00f36de),
-                style = NoopType.footnote, color = Palette.textTertiary,
-            )
+    AgeCard(uiString(R.string.health_vitality), Aura.Orchid, vitality / 100.0, vitality, { it.roundToInt().toString() }) {
+        Text(uiString(R.string.health_body_age, bodyAge.roundToInt()), style = NoopType.title2, color = Palette.textPrimary)
+        Text(
+            if (delta == 0) "about your age"
+            else "${kotlin.math.abs(delta)} ${yearWord(delta)} ${if (younger) "younger" else "older"}",
+            style = NoopType.subhead, color = if (delta != 0 && younger) (if (Palette.isLight) Palette.textPrimary else Aura.Lime) else heroText,
+        )
+        if (best != null && best.lnHazard < 0) {
+            Text(uiString(R.string.l10n_health_screen_helping_most_best_label_edee8773, best.label), style = NoopType.footnote, color = heroText)
+        }
+        if (worst != null && worst.lnHazard > 0) {
+            Text(uiString(R.string.l10n_health_screen_holding_you_back_worst_label_863a1809, worst.label), style = NoopType.footnote, color = heroText)
         }
     }
 }
 
-// MARK: - Liquid hero-card wrapper + hero vessel (the pilot idiom)
-//
-// The frosted translucent-black hero-card wrapper (mock rgba(13,14,20,.80), radius 26, white@0.11
-// hairline) that floats the hero over the day-of-sky so the vessel + white count-up stay crisp — the
-// card does the contrast work, not a muted sky. Byte-matched to the Today pilot's LIQUID_HERO_* values.
-private val HEALTH_HERO_RADIUS: Dp = 26.dp
-
-/** Wrap a hero's content in the frosted liquid glass surface so it floats over the sky backdrop. Applied
- *  to the HERO cards only (Fitness Age, Vitality), matching the pilot's heroCard: the content sits DIRECTLY
- *  in the translucent box (no inner NoopCard surface to double up on the glass), padded like a card. */
+/** One of the two weekly numbers: a dial with the number inside, and what it means beside it. */
 @Composable
-private fun LiquidHeroCard(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(HEALTH_HERO_RADIUS))
-            .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-            .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(HEALTH_HERO_RADIUS))
-            .padding(Metrics.cardPadding),
-    ) {
-        content()
-    }
-}
-
-/**
- * The health hero gauge: a [LiquidVessel] filled to [fraction] (0..1) in the domain [tint], with a
- * [CountUpText] rolled up over it — white, tabular, a soft shadow, hit-transparent so a tap falls through
- * to the vessel (which owns its own splash+haptic). The Today `HeroScoreVessel` idiom, reused verbatim so
- * the Fitness Age / Vitality numbers ride a filling vessel instead of a bare hand-drawn gauge. The number
- * size tracks the diameter (≈0.27×, capped) so the vessel and numeral stay balanced. Values/fraction/tint
- * are the SAME as the number this replaced — presentation only.
- */
-@Composable
-private fun HealthHeroVessel(
-    fraction: Double,
-    value: Double,
-    tint: Color,
-    diameter: Dp,
-    modifier: Modifier = Modifier,
-    animated: Boolean = true,
-    format: (Double) -> String = { it.roundToInt().toString() },
-) {
-    Box(modifier = modifier.size(diameter), contentAlignment = Alignment.Center) {
-        LiquidVessel(
-            value = fraction.coerceIn(0.0, 1.0),
-            tint = tint,
-            animated = animated,
-            modifier = Modifier.size(diameter),
-        )
-        val numberSp = (diameter.value * 0.27f).coerceIn(20f, 30f)
-        CountUpText(
-            value = value,
-            format = format,
-            style = NoopType.number(numberSp, weight = FontWeight.Bold)
-                .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
-            color = Color.White,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
+private fun AgeCard(title: String, preset: AuraPreset, fraction: Double, value: Double, format: (Double) -> String, facts: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().heroSurface(preset).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = AuraType.cardTitle, color = Palette.textPrimary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            DialReading(value, fraction, format, 132.dp, scale = 0.32f)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { facts() }
+        }
     }
 }
 
@@ -999,97 +656,30 @@ private fun FitnessAgeHero(
     // interactionSource drives its clickable + press.
     val howAccurateInteraction = remember { MutableInteractionSource() }
 
-    // The frosted liquid hero-card wrapper floats the vessel + white count-up over the sky (the pilot).
-    LiquidHeroCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Overline("Fitness Age")
-                    // The hero age rides a filling LiquidVessel on the gold Charge world, the age number
-                    // rolled up over it (white, tabular) — the Today HeroScoreVessel idiom. The shown NUMBER
-                    // is the same value (fitnessAge, rounded) as the bare headline this replaced.
-                    HealthHeroVessel(
-                        fraction = youthFraction,
-                        value = shown.toDouble(),
-                        tint = Palette.chargeColor,
-                        diameter = 96.dp,
-                        // The vessel already takes a formatter, so a bounded reading needs no change
-                        // to the component: the count-up still runs, it just arrives at "≤20".
-                        format = { "$boundSymbol${it.roundToInt()}" },
-                    )
-                    Text(
-                        text = deltaWord,
-                        style = NoopType.subhead,
-                        color = if (deltaYears == 0) Palette.textSecondary
-                        else if (younger) Palette.statusPositive else Palette.statusWarning,
-                    )
-                }
-                if (vo2max != null) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        StatePill(
-                            title = uiString(R.string.l10n_health_screen_vo_max_vo2max_roundtoint_c32a04b3, vo2max.roundToInt()),
-                            tone = StrandTone.Accent,
-                            showsDot = false,
-                        )
-                        Text(
-                            text = uiString(vo2MaxAttributionLabelRes(vo2maxEstimator)),
-                            style = NoopType.footnote,
-                            color = Palette.textTertiary,
-                        )
-                    }
-                }
-            }
-
-            // At a bound the age has stopped carrying information: every model output past the end of
-            // the scale banks as the same number, so someone who is still improving sees nothing move
-            // (#2184). The VO₂max in the row above is NOT clamped and is the same estimate this age is
-            // derived from, so it keeps resolving where the age cannot. Pointing at it asserts nothing
-            // the model cannot support, which an extended reporting floor could not manage: two more
-            // years of range would still sit inside the ±5 band the line below already states.
-            //
-            // FULL WIDTH, beside that band line, rather than inside the weighted column with the vessel:
-            // a 44-character sentence in half a hero's width wraps to three lines and crowds the number
-            // it is explaining. Same trap as #2145, where the reading and its chip each got half a row
-            // and neither fitted.
-            if (boundSymbol.isNotEmpty() && vo2max != null) {
-                Text(
-                    text = uiString(R.string.l10n_health_screen_fitness_age_stops_here_vo_max_383d989a),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
-            }
-            Text(
-                text = uiString(R.string.l10n_health_screen_5_yr_a_fitness_comparison_not_418aa11d),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-            )
-
-            // "How accurate is this?" affordance — toggles the readiness checklist below the hero.
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(Metrics.cornerSm))
-                    .liquidPress(howAccurateInteraction)
-                    .clickable(
-                        interactionSource = howAccurateInteraction,
-                        indication = null,
-                        onClick = onHowAccurate,
-                    )
-                    .padding(vertical = Metrics.space4)
-                    .semantics { contentDescription = uiString(R.string.l10n_health_screen_how_accurate_is_this_fitness_age_935c9a6d) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Metrics.space6),
-            ) {
-                Text(
-                    uiString(R.string.l10n_health_screen_how_accurate_is_this_dae653a8),
-                    style = NoopType.captionNumber,
-                    color = Palette.accent,
-                )
-                Text(
-                    if (checklistOpen) "▾" else "›",
-                    style = NoopType.captionNumber,
-                    color = Palette.accent,
-                )
-            }
+    AgeCard(
+        uiString(R.string.health_fitness_age), Aura.Charge, youthFraction, shown.toDouble(),
+        // A bounded reading arrives at "≤20" at the end of the count-up.
+        { "$boundSymbol${it.roundToInt()}" },
+    ) {
+        Text(deltaWord, style = NoopType.title2, color = Palette.textPrimary)
+        if (vo2max != null) {
+            Text(uiString(R.string.l10n_health_screen_vo_max_vo2max_roundtoint_c32a04b3, vo2max.roundToInt()), style = NoopType.subhead, color = heroText)
+            if (checklistOpen) Text(uiString(vo2MaxAttributionLabelRes(vo2maxEstimator)), style = NoopType.footnote, color = heroText)
+            // At a bound the age has stopped carrying information: every model output past the end of the
+            // scale banks as the same number (#2184). The VO₂max above is NOT clamped and is the estimate
+            // this age is derived from, so it keeps moving where the age cannot.
+            if (boundSymbol.isNotEmpty()) Text(uiString(R.string.l10n_health_screen_fitness_age_stops_here_vo_max_383d989a), style = NoopType.footnote, color = heroText)
+        }
+        // Opens the checklist below the card.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.liquidPress(howAccurateInteraction)
+                .clickable(howAccurateInteraction, indication = null, role = Role.Button, onClick = onHowAccurate)
+                .padding(vertical = 10.dp)
+                .semantics { contentDescription = uiString(R.string.l10n_health_screen_how_accurate_is_this_fitness_age_935c9a6d) },
+        ) {
+            Text(uiString(R.string.l10n_health_screen_how_accurate_is_this_dae653a8), style = NoopType.footnote, color = Palette.textPrimary)
+            Icon(Icons.Filled.ChevronRight, null, tint = Palette.textPrimary, modifier = Modifier.size(16.dp).rotate(if (checklistOpen) 90f else 0f))
         }
     }
 }
@@ -1260,7 +850,9 @@ fun VitalSignsScreen(vm: AppViewModel, onVitalClick: (String) -> Unit = {}) {
     val days by vm.recentDays.collectAsStateWithLifecycle()
     val spo2CandidateByDay by vm.spo2CandidateByDay.collectAsStateWithLifecycle()
     val hrvOverCountByDay by vm.hrvOverCountByDay.collectAsStateWithLifecycle()   // #1118
-    var selectedDayOffset by remember { mutableIntStateOf(0) }
+    // Opens on the newest day that has readings: early in the morning today has none yet.
+    var pickedOffset by remember { mutableStateOf<Int?>(null) }
+    val selectedDayOffset = pickedOffset ?: remember(days) { (0..2).firstOrNull { back -> days.any { it.day == LocalDate.now().minusDays(back.toLong()).toString() } } ?: 0 }
     val selectedDay = remember(selectedDayOffset) { LocalDate.now().minusDays(selectedDayOffset.toLong()) }
     val selectedDayKey = remember(selectedDay) { selectedDay.toString() }
     val selectedMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
@@ -1281,7 +873,7 @@ fun VitalSignsScreen(vm: AppViewModel, onVitalClick: (String) -> Unit = {}) {
         title = uiString(R.string.l10n_health_screen_vital_signs_e7d9e1b1),
         subtitle = "Historical vitals from your cached daily metrics.",
     ) {
-        RecentDaySelectorBar(selectedOffset = selectedDayOffset, onSelect = { selectedDayOffset = it })
+        RecentDaySelectorBar(selectedOffset = selectedDayOffset, onSelect = { pickedOffset = it })
         if (selectedMetric == null || vitals.all { it.value == null }) {
             DataPendingNote(
                 title = missingVitalsTitle(selectedDayOffset),
@@ -1289,12 +881,8 @@ fun VitalSignsScreen(vm: AppViewModel, onVitalClick: (String) -> Unit = {}) {
             )
         } else {
             VitalsSection(
-                title = uiString(R.string.l10n_health_screen_vital_signs_e7d9e1b1),
-                overline = selectedDayLabel(selectedDayOffset),
-                trailing = "as of ${selectedMetric.day}",
                 vitals = vitals,
                 onVitalClick = onVitalClick,
-                footer = false,
                 captionMode = VitalCaptionMode.RANGE,
             )
         }
@@ -1349,113 +937,20 @@ private fun HeartRateSection(vm: AppViewModel, hrMax: Int) {
     val series = hrSeries(hrHistory, live, displayHr)
     val zoneColor = Palette.hrZoneColor(zone)
 
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(
-            title = uiString(R.string.l10n_health_screen_heart_rate_dde6e8f7),
-            overline = "Live",
-            trailing = if (derived) "from R-R" else null,
-        )
-
-        // The live HR hero is Apple-flat — a plain card tinted rose (heart-rate's metric accent) over a
-        // SUBTLE time-of-day backdrop, NOT a scenic starfield/bloom. Mirrors HealthView.swift's reset:
-        // "No scenic starfield / bloom: fill contrast carries the edge (Apple-flat)."
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(Metrics.cardRadius))
-                .timeOfDayBackground(),
-        ) {
-            NoopCard(padding = Metrics.space18, tint = Palette.metricRose) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Card header: title + subtitle on the left, live bpm read-out right.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(uiString(R.string.l10n_health_screen_heart_rate_dde6e8f7), style = NoopType.headline, color = Palette.textPrimary)
-                        Text(
-                            text = when {
-                                derived -> "Estimated from R-R interval"
-                                hasLiveHr -> "Streaming live"
-                                else -> "Awaiting strap"
-                            },
-                            style = NoopType.footnote,
-                            color = Palette.textSecondary,
-                        )
-                    }
-                    Text(
-                        text = if (hasLiveHr) "$displayHr bpm" else "—",
-                        style = NoopType.metricInline,
-                        color = if (hasLiveHr) zoneColor else Palette.textTertiary,
-                    )
-                }
-
-                // Hero chart: a tall HR line tinted to the current zone, with a status
-                // pill floated top-trailing. Falls back to a big number when R-R is sparse.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(Metrics.chartHeight)
-                        .semantics {
-                            contentDescription = if (hasLiveHr) {
-                                "Live heart rate over time, $displayHr beats per minute, zone $zone"
-                            } else {
-                                "Live heart rate over time, no data"
-                            }
-                        },
-                ) {
-                    if (series.size > 1) {
-                        LiveHrTimeChart(
-                            samples = series,
-                            color = zoneColor,
-                            modifier = Modifier.fillMaxWidth().height(Metrics.chartHeight),
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().height(Metrics.chartHeight),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            // The big fallback numeral ticks up to the live value (mirrors HealthView.swift's
-                            // CountUpText); a crisp em-dash when there's no HR yet.
-                            if (displayHr != null) {
-                                CountUpText(
-                                    value = displayHr.toDouble(),
-                                    format = { it.roundToInt().toString() },
-                                    style = NoopType.display(72f),
-                                    color = zoneColor,
-                                )
-                            } else {
-                                Text(
-                                    text = "—",
-                                    style = NoopType.display(72f),
-                                    color = Palette.textTertiary,
-                                )
-                            }
-                            Text("bpm", style = NoopType.subhead, color = Palette.textTertiary)
-                        }
-                    }
-
-                    StatePill(
-                        title = zoneLabel(hasLiveHr, zone, fraction),
-                        tone = if (hasLiveHr) StrandTone.Accent else StrandTone.Neutral,
-                        showsDot = hasLiveHr,
-                        pulsing = hasLiveHr,
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    )
-                }
-
-                // Footer read-out row: Zone · % Max · Max HR · State.
-                HeartRateFooter(
-                    zone = if (hasLiveHr) "Z$zone" else "—",
-                    percentMax = if (hasLiveHr) "${(fraction * 100).roundToInt()}%" else "—",
-                    maxHr = "$hrMax",
-                    state = if (hasLiveHr) "STREAMING" else "IDLE",
-                )
+    if (displayHr == null) return
+    Column(
+        Modifier.fillMaxWidth().heroSurface(Aura.Heart).padding(24.dp).semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(uiString(R.string.l10n_health_screen_heart_rate_dde6e8f7), style = AuraType.cardTitle, color = Palette.textPrimary)
+                Text(if (derived) "Estimated from R-R interval" else zoneLabel(true, zone, fraction), style = NoopType.subhead, color = zoneColor)
             }
-            }
+            Text(displayHr.toString(), style = AuraType.dot(56f), color = Palette.textPrimary, maxLines = 1)
+            Text("bpm", style = NoopType.subhead, color = heroText, modifier = Modifier.padding(start = 6.dp))
         }
+        if (series.size > 1) LiquidThread(series.map { it.bpm }, zoneColor)
     }
 }
 
@@ -1464,326 +959,34 @@ private fun zoneLabel(hasLiveHr: Boolean, zone: Int, fraction: Double): String {
     return "Zone $zone · ${(fraction * 100).roundToInt()}%"
 }
 
-@Composable
-private fun HeartRateFooter(zone: String, percentMax: String, maxHr: String, state: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(top = Metrics.space4)) {
-        FooterStat("Zone", zone, Modifier.weight(1f))
-        FooterStat("% Max", percentMax, Modifier.weight(1f))
-        FooterStat("Max HR", maxHr, Modifier.weight(1f))
-        FooterStat("State", state, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun FooterStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Metrics.space2)) {
-        Overline(label)
-        Text(value, style = NoopType.captionNumber, color = Palette.textPrimary)
-    }
-}
-
-// MARK: - Live HR time chart
-//
-// The live HR hero plotted over a real TIME x-axis (HH:mm:ss), so the trace visibly scrolls as new
-// samples arrive (#198). Replaces the axis-less LineChart on this hero — a phone user has no hover,
-// so the visible clock axis is the fix. A local Canvas chart (not the shared LineChart, which has no
-// axis): x is time-proportional, y auto-fits with headroom, the zone colour drives line + soft fill.
-
-private val liveHrAxisFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US).withZone(ZoneId.systemDefault())
-
-@Composable
-private fun LiveHrTimeChart(
-    samples: List<LiveHrSample>,
-    color: Color,
-    modifier: Modifier,
-) {
-    Box(modifier = modifier.fillMaxWidth().clipToBounds()) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (samples.size < 2 || size.width <= 0f || size.height <= 0f) {
-                drawHrBaseline()
-                return@Canvas
-            }
-
-            val strokePx = 2.5f
-            val topPad = strokePx + 4f
-            // Reserve a strip at the bottom for the time labels.
-            val axisHeight = 26f
-            val plotBottom = (size.height - axisHeight).coerceAtLeast(1f)
-            val usableH = (plotBottom - topPad).coerceAtLeast(1f)
-
-            val tMin = samples.first().timeMs
-            val tMax = samples.last().timeMs
-            val tSpan = (tMax - tMin).coerceAtLeast(1L)
-
-            val values = samples.map { it.bpm }
-            val vMin = values.min()
-            val vMax = values.max()
-            val vSpan = (vMax - vMin)
-            // A little y-headroom so the trace never kisses the plot edges.
-            val pad = if (vSpan > 0.0) vSpan * 0.12 else 5.0
-            val lo = vMin - pad
-            val hi = vMax + pad
-            val span = (hi - lo).coerceAtLeast(0.0001)
-
-            fun xFor(t: Long): Float = ((t - tMin).toFloat() / tSpan.toFloat()) * size.width
-            fun yFor(v: Double): Float {
-                val norm = ((v - lo) / span).toFloat()
-                return topPad + (1f - norm) * usableH
-            }
-
-            val pts = samples.map { Offset(xFor(it.timeMs), yFor(it.bpm)) }
-
-            // Soft gradient fill under the curve (down to the plot baseline, above the axis strip).
-            val fillPath = Path().apply {
-                moveTo(pts.first().x, plotBottom)
-                lineTo(pts.first().x, pts.first().y)
-                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-                lineTo(pts.last().x, plotBottom)
-                close()
-            }
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        color.copy(alpha = StrandAlpha.chartFillStrong),
-                        color.copy(alpha = StrandAlpha.chartFillSoft),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = plotBottom,
-                ),
-            )
-
-            // The line itself.
-            val linePath = Path().apply {
-                moveTo(pts.first().x, pts.first().y)
-                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-            }
-            drawPath(
-                path = linePath,
-                color = color,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-
-            // Time x-axis: a faint baseline + evenly-spaced clock labels across the time span.
-            drawLine(
-                color = Palette.hairline.copy(alpha = 0.4f),
-                start = Offset(0f, plotBottom),
-                end = Offset(size.width, plotBottom),
-                strokeWidth = 1f,
-                cap = StrokeCap.Round,
-            )
-            val tickCount = 4
-            drawContext.canvas.nativeCanvas.apply {
-                val paint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    textSize = 24f
-                    this.color = Palette.textTertiary.toArgb()
-                }
-                val baselineY = size.height - 6f
-                for (i in 0 until tickCount) {
-                    val frac = i.toFloat() / (tickCount - 1)
-                    val t = tMin + (tSpan * frac).toLong()
-                    val label = liveHrAxisFormatter.format(Instant.ofEpochMilli(t))
-                    val labelWidth = paint.measureText(label)
-                    // Keep the first/last labels inside the plot bounds.
-                    val rawX = frac * size.width
-                    val x = rawX.coerceIn(0f, (size.width - labelWidth).coerceAtLeast(0f))
-                    drawText(label, x, baselineY, paint)
-                }
-            }
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHrBaseline() {
-    val y = size.height / 2f
-    drawLine(
-        color = Palette.hairline.copy(alpha = StrandAlpha.subtleLine),
-        start = Offset(0f, y),
-        end = Offset(size.width, y),
-        strokeWidth = 1f,
-        cap = StrokeCap.Round,
-    )
-}
-
 // MARK: - Vitals grid (uniform StatTiles)
 
 @Composable
 private fun VitalsSection(
-    title: String,
-    overline: String,
-    trailing: String? = null,
     vitals: List<Vital>,
     onVitalClick: (String) -> Unit,
-    footer: Boolean = true,
     captionMode: VitalCaptionMode = VitalCaptionMode.AS_OF,
 ) {
-    // Temperature display preference (D#103). Skin temp is stored in °C; the toggle re-labels it to °F.
-    // Display-only — banding still runs on the stored °C value.
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(title = title, overline = overline, trailing = trailing)
-
-        // A uniform 2-column grid of fixed-height tiles. The macOS LazyVGrid is
-        // adaptive(min: 168); on phones two columns is the faithful equivalent.
-        vitals.chunked(2).forEach { rowVitals ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
-            ) {
-                rowVitals.forEach { v ->
-                    // liquidPress on the tappable vital tile — the SAME interactionSource drives its
-                    // clickable + the press so the whole tile settles inward on tap (the pilot feel).
-                    // Keyed on the vital key so each tile keeps a stable source across recomposition.
-                    // The detail route (onVitalClick) is unchanged.
-                    val tileInteraction = remember(v.key) { MutableInteractionSource() }
-                    VitalTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .liquidPress(tileInteraction)
-                            .clickable(
-                                interactionSource = tileInteraction,
-                                indication = null,
-                            ) { onVitalClick(v.key) }
-                            .semantics { contentDescription = v.accessibilityText },
-                        vital = v,
-                        value = v.formattedValue ?: "—",
-                        caption = when (captionMode) {
-                            VitalCaptionMode.AS_OF -> v.asOfLabel ?: v.stateCaption
-                            VitalCaptionMode.RANGE -> v.rangeCaption ?: v.stateCaption
-                        },
-                        accent = v.accent,
-                    )
-                }
-                // Pad an odd final row so the tile keeps half-width, matching the grid.
-                if (rowVitals.size == 1) Spacer(Modifier.weight(1f))
-            }
+    val today = LocalDate.now().toString()
+    // Raw SpO₂ exists only on some straps; an empty tile for it tells everyone else nothing.
+    val tiles = vitals.filter { it.value != null || it.key != "spo2raw" }.map { v ->
+        // "As of today" is what every tile means, so only an older reading or a caveat gets a line.
+        val plain = v.readingDay == today && !v.isEstimate && v.caveat == null && v.secondary == null
+        val caption = when {
+            v.value == null -> v.missingCaption
+            captionMode == VitalCaptionMode.RANGE -> v.rangeCaption ?: v.stateCaption
+            plain -> null
+            v.readingDay == today -> v.stateCaption
+            else -> v.asOfLabel ?: v.stateCaption
         }
-
-        if (footer) {
-            Text(
-                text = uiString(R.string.l10n_health_screen_spo_respiratory_rate_and_skin_temperature_0ae0ad8f),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-            )
-        }
-    }
-}
-
-// MARK: - Vital model
-
-@Composable
-private fun VitalTile(
-    vital: Vital,
-    modifier: Modifier = Modifier,
-    value: String = vital.formattedValue ?: "—",
-    caption: String = vital.stateCaption,
-    accent: Color = vital.accent,
-) {
-    // The tile borrows its accent as a faint card wash, so each vital reads as part of its colour
-    // world while staying legible on the deep blue-black — matching Today's StatTile.
-    NoopCard(modifier = modifier.height(Metrics.tileHeight), padding = Metrics.space14, tint = accent) {
-        Column {
-            Overline(vital.label)
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = value,
-                style = NoopType.tileValueLarge,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // A metric-tinted sparkline trail with a glowing "now" end-cap, mirroring Today's tiles.
-            // Hidden below two points so a sparse vital shows the caption with no flat trail.
-            if (vital.sparkline.size > 1) {
-                TileSparkline(
-                    values = vital.sparkline,
-                    color = vital.metricColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(20.dp)
-                        .padding(top = Metrics.space4),
-                )
-            }
-            Text(
-                text = caption,
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = Metrics.space2),
-            )
-        }
-    }
-}
-
-/**
- * A compact metric-tinted sparkline for a tile trail: a soft gradient fill under a coloured line,
- * capped with a glowing end-cap (a halo + white core) at the latest point so it reads as "now".
- * Built locally with Canvas + Palette colours (there is no shared tile-spark composable), mirroring
- * the Bevel chart end-cap used on the macOS sparkline and the Today HR chart. Decorative — the tile
- * already carries a combined contentDescription, so the spark is not separately announced.
- */
-@Composable
-private fun TileSparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.clipToBounds()) {
-        if (values.size < 2 || size.width <= 0f || size.height <= 0f) return@Canvas
-        val strokePx = 2f
-        val pad = strokePx + 2f
-        val usableH = (size.height - pad * 2).coerceAtLeast(1f)
-        val lo = values.min()
-        val hi = values.max()
-        val span = (hi - lo).takeIf { it > 0.0 } ?: 1.0
-        val n = values.size
-        fun xFor(i: Int): Float = if (n > 1) size.width * i / (n - 1) else 0f
-        fun yFor(v: Double): Float {
-            val norm = ((v - lo) / span).toFloat().coerceIn(0f, 1f)
-            return pad + (1f - norm) * usableH
-        }
-        val pts = values.mapIndexed { i, v -> Offset(xFor(i), yFor(v)) }
-
-        // Soft gradient fill under the curve.
-        val fillPath = Path().apply {
-            moveTo(pts.first().x, size.height)
-            lineTo(pts.first().x, pts.first().y)
-            for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-            lineTo(pts.last().x, size.height)
-            close()
-        }
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    color.copy(alpha = StrandAlpha.chartFillSoft),
-                    Color.Transparent,
-                ),
-                startY = 0f,
-                endY = size.height,
-            ),
+        BentoTile(
+            key = v.key, label = v.label, value = v.value?.let(v.format) ?: "--", unit = v.unit, fraction = null, caption = caption,
+            spark = v.sparkline, preset = groupForMetric(v.key).hero, tint = v.accent, hasValue = v.value != null, goal = false,
+            spoken = v.accessibilityText, onClick = { onVitalClick(v.key) },
         )
-
-        // The line, tinted lighter → full at the leading edge so it reads as building toward "now".
-        val linePath = Path().apply {
-            moveTo(pts.first().x, pts.first().y)
-            for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-        }
-        drawPath(
-            path = linePath,
-            brush = Brush.horizontalGradient(
-                colors = listOf(color.copy(alpha = 0.5f), color),
-                startX = 0f,
-                endX = size.width,
-            ),
-            style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // Glowing "now" end-cap at the latest point: a soft halo + white core.
-        val end = pts.last()
-        drawCircle(color = color.copy(alpha = 0.30f), radius = 6f, center = end)
-        drawCircle(color = color.copy(alpha = 0.65f), radius = 3.5f, center = end)
-        drawCircle(color = Palette.tipCore, radius = 1.6f, center = end)
     }
+    // Pairs, so that every tile is tall enough to show its caption.
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) { tiles.chunked(2).forEach { BentoGrid(it, detailed = false) } }
 }
 
 internal data class VitalDetailModel(
@@ -2066,6 +1269,14 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
             return@ScreenScaffold
         }
 
+        if (!isStepsDetail || detail.readings.isNotEmpty()) {
+            val today = LocalDate.now()
+            val shownDays = remember(detail, today) { metricDays(detail.readings, today) { day, now -> vitalReadingDateLabel(day, now) } }
+            var back by rememberSaveable(key) { mutableStateOf(0) }
+            MetricHero(detail, shownDays, back.coerceIn(shownDays.indices)) { back = it }
+        }
+        if (key == HERO_CHARGE_METRIC_KEY) ChargeReasons(vm, days)
+
         // #943 (ryanbr): gate the range chips by available history so short history can't draw six
         // byte-identical charts. A locked selection (e.g. the MONTH default during the first week)
         // coerces DOWN to the largest unlocked range so a calibrating user always has a live chart.
@@ -2082,7 +1293,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
             if (isStepsDetail) projectStepsDetail(detail.readings, effectiveRange) else null
         }
         val filteredPoints = stepsSeries?.points ?: filteredReadings.map { it.day to it.value }
-        if (filteredPoints.isEmpty() || (!isStepsDetail && filteredPoints.size < 2)) {
+        if (filteredPoints.isEmpty()) {
             DataPendingNote(
                 title = uiString(R.string.l10n_health_screen_not_enough_history_in_this_range_2da72f80),
                 body = if (isStepsDetail) uiString(R.string.steps_empty_range) else "Try a longer interval like 3M, 6M, 1Y, or ALL to see this vital’s trend.",
@@ -2097,43 +1308,11 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
         // across this chart produces. Keyed on `filteredPoints`, whose structural equality holds it stable
         // across recompositions that do not change the window.
         val dayLabels = remember(filteredPoints) { filteredPoints.map { shortDayLabel(it.first) } }
-        val latest = filteredPoints.last()
-        val latestLabel = stepsSeries?.selectionLabels?.lastOrNull() ?: latest.first
         val min = values.minOrNull()
         val max = values.maxOrNull()
         val avg = values.average()
 
-        if (!isStepsDetail) SectionHeader(
-            detail.title,
-            overline = "Vital Signs",
-            trailing = stepsSeries?.let { "${it.buckets.size} bars" } ?: "${filteredReadings.size} readings",
-        )
-        NoopCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Overline(uiString(R.string.steps_latest))
-                        Text(
-                            text = uiString(R.string.l10n_health_screen_detail_format_latest_second_detail_unit_9664278b, detail.format(latest.second), detail.unit).trim(),
-                            style = NoopType.chartValueLarge,
-                            color = detail.color,
-                        )
-                        Text(
-                            text = uiString(if (isStepsDetail) R.string.steps_as_of else R.string.l10n_health_screen_as_of_latest_first_726f20bb, latestLabel),
-                            style = NoopType.footnote,
-                            color = Palette.textTertiary,
-                        )
-                        detail.fallbackNote?.let { note ->
-                            Text(
-                                text = note,
-                                style = NoopType.footnote,
-                                color = Palette.textTertiary,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
-                }
-                SegmentedPillControl(
+        SegmentedPillControl(
                     items = VitalDetailRange.entries,
                     selection = effectiveRange,
                     label = { if (isStepsDetail) context.resources.getStringArray(R.array.steps_ranges)[it.ordinal] else it.label },
@@ -2141,154 +1320,30 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                     adaptsToAvailableWidth = true,
                     enabled = { it in unlockedRanges },
                 )
-                if (unlockedRanges.size < VitalDetailRange.entries.size) {
-                    Text(
-                        uiString(if (isStepsDetail) R.string.steps_ranges_hint else R.string.l10n_health_screen_longer_ranges_unlock_as_more_history_d7da5fee),
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                    )
-                }
-                // BARS or a line is the user's chart-style setting, and nothing else. #2008's follow-up
-                // decided it per METRIC here, forcing bars for the daily scores because a line asserts a
-                // continuity a daily score never travelled. That reasoning holds and the slot layout below
-                // is unchanged, but this screen had never read the setting, so a chosen LINE drew bars and
-                // a chosen BAR drew lines for every other metric. Trends applies the same preference to
-                // every metric, so a detail chart reached from a Today ring now agrees with the trend chart
-                // for that metric instead of contradicting it. See `vitalChartIsBars`.
-                //
-                // Read on recompose exactly as Trends reads it: SharedPreferences is not reactive, and
-                // reaching Settings means leaving this screen, so returning re-reads it. `chartStyle` is a
-                // remember key so flipping the setting rebuilds or drops the slots rather than serving the
-                // previous shape.
-                //
-                // One slot per DAY positions bars by date and turns a missing day into an empty slot.
-                // Remembered like `dayLabels` beside it: densifying rebuilds a slot per day and formats a
-                // label for each, and on the ALL range that is hundreds of both. The slot count follows the
-                // RANGE rather than the metric, so a sparse series costs no more than a daily one.
-                val chartStyle = UnitPrefs.trendChartStyle(LocalContext.current)
+        detail.fallbackNote?.let { Text(it, style = NoopType.footnote, color = Palette.textSecondary) }
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Folded over the FULL history, not the visible window: the reference is the reader's
                 // normal, which does not change because they narrowed the range to a week. Null for every
                 // metric but HRV and resting HR, and null until the baseline is trusted.
                 val baseline = remember(detail.readings, key) { vitalBaseline(key, detail.readings) }
-                val bars = remember(filteredReadings, stepsSeries, key, chartStyle) {
-                    when {
-                        stepsSeries != null -> stepsSeries.points
-                        vitalChartIsBars(key, chartStyle) -> densifyByDay(filteredReadings)
-                        else -> null
-                    }
-                }
-                val barValues = remember(bars) { bars?.map { it.second } }
-                val barLabels = remember(bars, stepsSeries) {
-                    stepsSeries?.selectionLabels ?: bars?.map { shortDayLabel(it.first) }
-                }
-                if (barValues != null && barLabels != null) {
-                    val chart: @Composable () -> Unit = {
-                        BarChart(
-                            baselineValue = baseline,
-                            values = barValues,
-                            modifier = Modifier.height(if (isStepsDetail) 300.dp else Metrics.chartHeight),
-                            color = detail.color,
-                            selectionEnabled = true,
-                            selectionLabels = barLabels,
-                            axisStep = if (isStepsDetail) 5000.0 else null,
-                            showValueLabels = isStepsDetail && (effectiveRange == VitalDetailRange.WEEK || effectiveRange == VitalDetailRange.TWO_WEEK),
-                            largeSelectionReadout = isStepsDetail,
-                            formatValue = { value ->
-                                stepsSeries?.let {
-                                    if (it.granularity == com.noop.analytics.StepsDetailGranularity.DAILY) stepsBucketValueLabel(value, it.granularity)
-                                    else uiString(R.string.steps_chart_mean, java.text.NumberFormat.getIntegerInstance().format(value))
-                                }
-                                    ?: "${detail.format(value)} ${detail.unit}".trim()
-                            },
-                        )
-                    }
-                    if (stepsSeries != null) {
-                        Box(
-                            modifier = Modifier.clearAndSetSemantics {
-                                contentDescription = stepsSeries.accessibilitySummary
-                            },
-                        ) { chart() }
-                    } else {
-                        chart()
-                    }
-                } else {
-                LineChart(
-                    values = values,
-                    modifier = Modifier.height(Metrics.chartHeight),
-                    color = detail.color,
-                    fill = true,
-                    selectionEnabled = true, // the Vital Signs detail chart is meant to be tappable
-                    // #1600: name the DAY on the scrub readout. `lineChartSelectionLabel` prints
-                    // "label · value" when given one and the bare value otherwise, so a chart that opts
-                    // into selection without labels answers "96" — a number with nothing to say which day
-                    // it belongs to, against a Trends chart that reads "16 Jul · 92" beside it.
-                    //
-                    // Derived from `filteredPoints`, the same (day, value) list `values` comes from, so the
-                    // two are equal in length by construction rather than by luck — `LineChart` drops
-                    // mismatched labels SILENTLY, which is a failure that looks exactly like doing nothing.
-                    selectionLabels = dayLabels,
-                    // Position by DATE, not by reading index: a four-day gap now occupies four days of
-                    // width, which is what makes the break across it read as "nothing measured here"
-                    // rather than as a chopped line. Days that do not parse fall back to index spacing.
-                    timestamps = dayEpochSeconds(filteredReadings),
-                    // #1662: the metric's OWN formatter AND unit — byte-for-byte what the Min/Avg/Max
-                    // row below renders. Without it the scrub read-out falls back to LineChart's
-                    // default, which prints a decimal for any non-integer, so a rounded metric answered
-                    // "72.4" on tap with "72 ms" written directly underneath.
-                    formatValue = { "${detail.format(it)} ${detail.unit}".trim() },
-                    // VO2max breaks on an estimator change; every other metric breaks on a missing day,
-                    // so the line stops asserting a value for days that were never measured.
-                    // Only VO2max breaks, on an estimator change. Breaking on a missing DAY was tried and
-                    // removed: with points positioned by date a gap already shows as a longer run between
-                    // two readings, and breaking as well fragmented the line into pieces with the odd
-                    // orphan dot, which reads as a rendering fault rather than as missing data.
-                    segmentIds = if (key == "vo2max_est") vo2MaxTrendSegmentIds(filteredReadings) else null,
-                    // Anchor the metrics whose natural range IS their interesting range, so a calm one
-                    // stops being drawn as violently as a wild one.
-                    yDomain = vitalChartYDomain(key),
-                    baselineValue = baseline,
-                    // A daily trend has few enough readings for a marker each, and they are what say where
-                    // the measurements actually are once gaps stretch the line between them.
-                    showsPoints = true,
+                PeriodBars(
+                    remember(filteredReadings) { filteredReadings.map { it.day } }, remember(filteredReadings) { filteredReadings.map { it.value } },
+                    detail.color, detail.format, fromZero = isStepsDetail || key == "strain", usual = baseline, height = if (isStepsDetail) 260.dp else 200.dp,
                 )
-                }
-                // #1662: the VO2max line is SPLIT on purpose wherever the estimator changes, so two
-                // non-adjacent Nes runs are never joined across an incompatible Uth stretch. Nothing said
-                // so, and a silent gap in a trend is indistinguishable from a rendering fault - it was
-                // reported as "something weird with a broken line". Shown only when a break actually
-                // exists, so it explains the chart in front of the reader rather than describing a
-                // behaviour they cannot see.
-                if (key == "vo2max_est" && vo2MaxTrendHasBreak(filteredReadings)) {
-                    Text(
-                        text = uiString(R.string.vo2max_method_change_caption),
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(Metrics.divider)
-                        .background(Palette.hairline),
-                )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf(
-                        uiString(R.string.steps_min) to min,
-                        uiString(R.string.steps_avg) to avg,
-                        uiString(R.string.steps_max) to max,
-                    ).forEach { (label, metric) ->
-                        Column(modifier = Modifier.weight(1f)) {
-                            Overline(label, color = Palette.textTertiary)
-                            Text(
-                                text = metric?.let { "${detail.format(it)} ${detail.unit}".trim() } ?: "—",
-                                style = NoopType.bodyNumber,
-                                color = Palette.textPrimary,
-                            )
-                        }
-                    }
-                }
+                // Without a word, two methods look like one trend.
+                if (key == "vo2max_est" && vo2MaxTrendHasBreak(filteredReadings))
+                    Text(uiString(R.string.vo2max_method_change_caption), style = NoopType.footnote, color = Palette.textTertiary)
             }
         }
+        val ends = filteredReadings.takeIf { it.isNotEmpty() }
+        NumberRow(
+            listOf(
+                Triple(uiString(R.string.steps_min), min?.let(detail.format) ?: "--", ends?.minBy { it.value }?.let { shortDayLabel(it.day) }.takeIf { stepsSeries == null }),
+                Triple(uiString(R.string.steps_avg), detail.format(avg), detail.unit.takeIf { it != "%" && it.isNotEmpty() }),
+                Triple(uiString(R.string.steps_max), max?.let(detail.format) ?: "--", ends?.maxBy { it.value }?.let { shortDayLabel(it.day) }.takeIf { stepsSeries == null }),
+            ),
+        )
 
         // Per-reading breakdown so the provenance behind the trend is visible — whether each reading came
         // from the WHOOP strap, a Health Connect / Apple Health import, or the on-device pipeline — not
@@ -2308,34 +1363,8 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
 @Composable
 private fun VitalReadingsTable(rows: List<VitalReadingRow>) {
     if (rows.isEmpty()) return
-    NoopCard {
+    FoldCard(uiString(R.string.metric_readings), rows.size.toString()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Overline(uiString(R.string.steps_readings))
-            // Slim column header naming the three columns — SAME weights as the data rows below so each
-            // label sits over its column. Swift twin (MetricExplorerView.readingsTable) mirrors this.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    uiString(R.string.l10n_health_screen_date_eb9a4bc1),
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    uiString(R.string.l10n_health_screen_value_8dce170d),
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                )
-                Text(
-                    uiString(R.string.l10n_health_screen_source_6da13add),
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
-                )
-            }
             rows.forEachIndexed { index, row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2397,7 +1426,7 @@ private fun buildVitalDetail(
     // Sleep night-detail pattern. Today's DRIVERS stay on the hero ring's breakdown sheet; this is history.
     "recovery" -> VitalDetailModel(
         key = key,
-        title = uiString(R.string.l10n_health_screen_recovery_ea924f72),
+        title = uiString(R.string.today_metric_charge),
         unit = "%",
         color = Palette.chargeColor,
         readings = days.mapNotNull { row -> row.recovery?.let { VitalReading(row.day, it, row.deviceId) } },

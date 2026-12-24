@@ -36,6 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -504,87 +507,28 @@ internal fun NightNavHeader(
     }
 
     // #1311: nightLabel is now the calendar-aware label passed in (was nightRelativeLabel(offset)).
-    val blockShape = RoundedCornerShape(Metrics.cornerSm)
-    val clockParts = clock?.split(" · ", limit = 2)
-    val dateLabel = clockParts?.getOrNull(0)
-    val timeLabel = clockParts?.getOrNull(1)
+    val dateLabel = clock?.substringBefore(" · ")
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Metrics.selectorSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { if (canGoOlder) onNavigate(offset + 1) }, enabled = canGoOlder) {
-                Icon(Icons.Filled.ChevronLeft, contentDescription = uiString(R.string.l10n_sleep_screen_previous_night_9f339047), tint = if (canGoOlder) Palette.accent else Palette.textTertiary)
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(blockShape)
-                    // Clean material surface (matches DayNavBar) — no gold wash behind the date;
-                    // the gold pop lives only on the date text below.
-                    .background(Palette.surfaceInset)
-                    .border(Metrics.divider, Palette.hairline, blockShape)
-                    .clickable(enabled = onPickNightDate != null, onClickLabel = "Pick night date") { showDatePicker = true }
-                    .padding(vertical = Metrics.selectorPadding, horizontal = Metrics.selectorPadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(nightLabel, style = NoopType.caption, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (dateLabel != null) {
-                    Text(dateLabel, style = NoopType.captionNumber, color = Palette.accentHover, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            IconButton(onClick = { if (canGoNewer) onNavigate(offset - 1) }, enabled = canGoNewer) {
-                Icon(Icons.Filled.ChevronRight, contentDescription = uiString(R.string.l10n_sleep_screen_next_night_7deeb06b), tint = if (canGoNewer) Palette.accent else Palette.textTertiary)
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NavDisc(Icons.Filled.ChevronLeft, uiString(R.string.l10n_sleep_screen_previous_night_9f339047), canGoOlder) { onNavigate(offset + 1) }
             Text(
-                timeLabel ?: clock ?: "—",
-                style = NoopType.captionNumber,
-                color = Palette.accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                dateLabel ?: nightLabel, style = NoopType.subhead, color = Palette.textPrimary, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = onPickNightDate != null, onClickLabel = "Pick night date") { showDatePicker = true }.wrapContentHeight(),
             )
+            NavDisc(Icons.Filled.ChevronRight, uiString(R.string.l10n_sleep_screen_next_night_7deeb06b), canGoNewer) { onNavigate(offset - 1) }
             if (session != null) {
-                Spacer(Modifier.width(Metrics.space6))
-                Icon(
-                    Icons.Filled.Edit,
-                    contentDescription = uiString(R.string.l10n_sleep_screen_adjust_sleep_times_1e325561),
-                    tint = Palette.textTertiary,
-                    modifier = Modifier.size(14.dp).clickable {
-                        // #1492: open on the window the header shows (the whole bridged night), not the
-                        // winning fragment's — otherwise a split night's pickers pre-fill with times the
-                        // user never saw and is not trying to correct.
-                        val shown = SleepGroupEdit.groupWindow(heroGroup)
-                        sleepEditDraft = SleepTimeEditDraft(
-                            shown?.first ?: session.effectiveStartTs,
-                            shown?.second ?: session.endTs,
-                        )
-                        showTimeChoice = true
-                    },
-                )
-                Spacer(Modifier.width(Metrics.space12))
-                Icon(
-                    Icons.Filled.DeleteOutline,
-                    contentDescription = uiString(R.string.l10n_sleep_screen_delete_this_sleep_session_6932e931),
-                    tint = Palette.textTertiary,
-                    modifier = Modifier.size(14.dp).clickable { showDeleteConfirm = true },
-                )
-                // Add a missed nap as its OWN session (#508) — staged from raw, never folded into this
-                // night's main sleep. Two pickers (start → end), the end day derived from the start.
-                Spacer(Modifier.width(Metrics.space12))
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f),
-                    tint = Palette.textTertiary,
-                    modifier = Modifier.size(14.dp).clickable { addingNapStart = true },
-                )
+                Spacer(Modifier.width(4.dp))
+                NavDisc(Icons.Filled.Edit, uiString(R.string.l10n_sleep_screen_adjust_sleep_times_1e325561)) {
+                    // #1492: open on the window the header shows (the whole bridged night), not the
+                    // winning fragment's, so a split night's pickers start from times the user has seen.
+                    val shown = SleepGroupEdit.groupWindow(heroGroup)
+                    sleepEditDraft = SleepTimeEditDraft(shown?.first ?: session.effectiveStartTs, shown?.second ?: session.endTs)
+                    showTimeChoice = true
+                }
+                NavDisc(Icons.Filled.DeleteOutline, uiString(R.string.l10n_sleep_screen_delete_this_sleep_session_6932e931)) { showDeleteConfirm = true }
+                // Adds a missed nap as its own session (#508), never folded into this night's sleep.
+                NavDisc(Icons.Filled.Add, uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f)) { addingNapStart = true }
             }
         }
         // When the older-night arrow is disabled because no earlier night is banked yet, the chevron
@@ -640,3 +584,7 @@ internal fun NightNavHeader(
 }
 
 // MARK: - 2. Metric grid (row-equalized min-height tiles, each with a bottom sparkline)
+
+@Composable
+private fun NavDisc(icon: androidx.compose.ui.graphics.vector.ImageVector, spoken: String, enabled: Boolean = true, onClick: () -> Unit) =
+    RoundButton(icon, spoken, Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.35f }, size = 44.dp) { if (enabled) onClick() }

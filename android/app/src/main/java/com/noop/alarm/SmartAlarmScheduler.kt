@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
 /**
@@ -55,7 +56,7 @@ object SmartAlarmScheduler {
         // night even when the window opens the previous evening.
         val weekdays = store.weekdays
         val deadline = nextDeadline(
-            now = Calendar.getInstance(),
+            now = Calendar.getInstance().apply { timeInMillis = store.searchFromMs() },
             weekdays = weekdays,
             windowMinutes = store.windowMinutes,
             afterFire = afterFire,
@@ -84,12 +85,16 @@ object SmartAlarmScheduler {
 
     /**
      * Re-arm the EXACT same hard deadline that was previously persisted (used by the boot receiver so
-     * the alarm survives a restart). No-op if nothing is scheduled or it's already in the past.
+     * the alarm survives a restart). If that deadline passed while the phone was off, arm the next one:
+     * nothing else would, because [arm] otherwise only runs after a fire or a settings change.
      */
     fun rearmPersisted(context: Context, store: SmartAlarmStore) {
         if (!store.enabled) return
         val deadlineMs = store.scheduledDeadlineMs
-        if (deadlineMs <= System.currentTimeMillis()) return
+        if (deadlineMs <= System.currentTimeMillis()) {
+            arm(context, store)
+            return
+        }
         if (!canScheduleExact(context)) return
         scheduleExact(context, deadlineMs)
     }
@@ -129,6 +134,19 @@ object SmartAlarmScheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         return am.canScheduleExactAlarms()
     }
+
+    /** True if the alarm can be seen and heard: it IS a notification, so blocked ones make it silent. */
+    fun canNotify(context: Context): Boolean {
+        val mgr = NotificationManagerCompat.from(context)
+        return mgr.areNotificationsEnabled() &&
+            mgr.getNotificationChannelCompat(SmartAlarmReceiver.CHANNEL_ID)?.importance !=
+            NotificationManagerCompat.IMPORTANCE_NONE
+    }
+
+    /** Whether the alarm may light up a locked screen. Android 14 and later deny this until the user allows it. */
+    fun canFullScreen(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            NotificationManagerCompat.from(context).canUseFullScreenIntent()
 
     // MARK: - internals
 

@@ -26,7 +26,7 @@ object RouteExportShare {
         row: WorkoutRow,
     ) {
         runCatching {
-            val filename = "noop-route-${row.startTs}.${format.ext}"
+            val filename = "meridian-route-${row.startTs}.${format.ext}"
             // Build the file AND write it off the main thread — a long route (10k+ points) is a non-trivial
             // string/byte build, and file IO must never block the UI. Only the chooser launch stays on Main.
             val file = withContext(Dispatchers.IO) {
@@ -43,7 +43,7 @@ object RouteExportShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "NOOP workout route")
+                putExtra(Intent.EXTRA_SUBJECT, "Meridian workout route")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(send, "Share route"))

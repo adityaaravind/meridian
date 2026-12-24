@@ -160,7 +160,7 @@ object DemoSeeder {
                 SleepSession(
                     deviceId = WHOOP, startTs = onset, endTs = onset + inBedSec,
                     efficiency = round1(efficiency), restingHr = rhr, avgHrv = round1(hrv),
-                    stagesJSON = stagesJson(deep, rem, light, disturbances),
+                    stagesJSON = stagesJson(onset, onset + inBedSec, deep, rem, light, rng),
                 )
             )
 
@@ -292,6 +292,7 @@ object DemoSeeder {
 
         repo.upsertDailyMetrics(daily)
         repo.upsertSleepSessions(sleeps)
+        repo.insertHr(recentHeart(rng, zone))
         repo.upsertMetricSeries(series)
         repo.upsertAppleDaily(apple)
         if (workouts.isNotEmpty()) repo.upsertWorkouts(workouts)
@@ -319,15 +320,41 @@ object DemoSeeder {
         return m to maxOf(sqrt(v), 0.0001)
     }
 
-    /** A plausible light→deep→rem cycle as a stage-segments array (minutes). Tolerant by design. */
-    private fun stagesJson(deep: Double, rem: Double, light: Double, awakeMin: Int): String {
+    /** A plausible night: four or five cycles, deep sleep mostly early, REM mostly late, short wakes between. */
+    private fun stagesJson(onset: Long, end: Long, deep: Double, rem: Double, light: Double, rng: Random): String {
         val arr = JSONArray()
+        var at = onset
         fun seg(stage: String, min: Double) {
-            arr.put(JSONObject().put("stage", stage).put("min", round1(min)))
+            val to = minOf(end, at + (min * 60).toLong())
+            if (to <= at) return
+            arr.put(JSONObject().put("start", at).put("end", to).put("stage", stage))
+            at = to
         }
-        seg("light", light * 0.35); seg("deep", deep * 0.6); seg("light", light * 0.30)
-        seg("rem", rem * 0.6); seg("deep", deep * 0.4); seg("light", light * 0.35)
-        seg("rem", rem * 0.4); seg("awake", awakeMin.toDouble())
+        val deepShare = listOf(0.42, 0.32, 0.16, 0.10, 0.0)
+        val remShare = listOf(0.08, 0.16, 0.22, 0.26, 0.28)
+        val awake = (end - onset) / 60.0 - deep - rem - light
+        for (c in 0..4) {
+            seg("light", light * 0.12)
+            seg("deep", deep * deepShare[c])
+            seg("light", light * 0.08)
+            seg("rem", rem * remShare[c])
+            if (c < 4) seg("wake", awake * (0.15 + 0.08 * rng.nextDouble()))
+        }
+        seg("wake", (end - at) / 60.0)
         return arr.toString()
+    }
+
+    /** Heart rate every ten seconds from the start of yesterday until now: slow at night, with two busy spells in the day. */
+    private fun recentHeart(rng: Random, zone: ZoneId): List<HrSample> {
+        val midnight = LocalDate.now().atStartOfDay(zone).toEpochSecond()
+        val now = System.currentTimeMillis() / 1000
+        var drift = 0.0
+        return (midnight - 86_400..now step 10).map { ts ->
+            val hour = Math.floorMod(ts - midnight, 86_400L) / 3600.0
+            drift = drift * 0.995 + gauss(rng, 0.0, 0.35)
+            fun spell(centre: Double, width: Double) = kotlin.math.exp(-((hour - centre) / width).let { it * it })
+            val base = if (hour < 6) 56.0 else 66.0 + 17 * spell(9.5, 0.9) + 22 * spell(15.0, 1.4) + 6 * spell(19.0, 1.0)
+            HrSample(WHOOP, ts, (base + drift + gauss(rng, 0.0, 1.5)).toInt().coerceIn(44, 130))
+        }
     }
 }

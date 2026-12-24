@@ -1,5 +1,6 @@
 package com.noop
 
+import kotlinx.coroutines.flow.map
 import android.app.Application
 import android.content.Context
 import androidx.annotation.PluralsRes
@@ -50,6 +51,9 @@ class NoopApplication : Application() {
         // #1008: pin the pre-change Overnight-only default for existing installs before anything
         // reads it. Idempotent; a no-op on fresh installs and on every launch after the first.
         com.noop.ui.NoopPrefs.migrateContinuousHrvOvernightDefault(this)
+        // A restore killed while unpacking leaves its copy behind, which can be gigabytes, and a finished
+        // one leaves small SQLite side files. No restore can be running yet at launch.
+        android.database.sqlite.SQLiteDatabase.deleteDatabase(com.noop.data.DataBackup.stagedDatabase(this))
         // #2185: a stress widget placed by an older version fired its `onEnabled` long before the
         // scheduler existed, so the receiver hook alone would never reach it. Enqueued with KEEP, so
         // this is a no-op once a schedule exists, and the worker retires itself when no widget is
@@ -59,6 +63,8 @@ class NoopApplication : Application() {
         // case it exists for is a strap that stopped talking. Scheduled here rather than beside a widget
         // so it does not inherit that widget's lifecycle. KEEP, so this is a no-op once scheduled.
         com.noop.notif.StaleBatteryWorker.ensureScheduled(this)
+        com.noop.mind.PracticeReminder.ensureScheduled(this)
+        com.noop.touch.StrapTouch.start(this)
     }
 
     /** Process-wide Room-backed store. One instance shared by the UI and the background service. */
@@ -138,6 +144,7 @@ class NoopApplication : Application() {
             // #1881: the same fact seeds the connect gate, closing the launch race where the radio can
             // reach the WHOOP flow before SourceCoordinator has wired up and asserted it.
             if (startupId != activeDeviceId) setWhoopIsActiveDevice(false)
+            com.noop.touch.StrapTouch.listen(state.map { it.taps })
             // Apply the persisted "Debug logging" preference at the composition root so the low-level
             // client never has to read the UI/prefs layer. Default OFF — see WhoopBleClient.debugLogcat.
             debugLogcat = NoopPrefs.debugLogging(applicationContext)

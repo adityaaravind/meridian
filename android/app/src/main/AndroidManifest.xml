@@ -53,6 +53,12 @@
         android:name="android.permission.FOREGROUND_SERVICE_LOCATION"
         tools:targetApi="34" />
 
+    <!-- A meditation or a sleep sound keeps playing with the screen off. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        tools:targetApi="34" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Android 13+ (API 33+): the ongoing "strap connected" notification is user-dismissable and
          must be granted at runtime. Requested in MainActivity alongside the BLE permissions. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -173,7 +179,7 @@
           point is split into two <activity-alias> elements below (.IconDefault / .IconNavy), each
           carrying the LAUNCHER filter and a different launcher icon. Settings → "App Icon" enables
           exactly one alias at runtime via PackageManager.setComponentEnabledSetting, which is what
-          lets the user swap the machined-titanium and blued-titanium icons without a reinstall. The
+          lets the user swap the dusk and night icons without a reinstall. The
           activity stays exported so the enabled alias can target it. (#v3-titanium-gold)
         -->
         <activity
@@ -195,8 +201,8 @@
 
         <!--
           Launcher icon aliases. Exactly one is ever enabled (see SettingsScreen "App Icon"):
-            .IconDefault — machined-titanium icon (@mipmap/ic_launcher), enabled by default.
-            .IconNavy    — blued/dark-blue titanium icon (@mipmap/ic_launcher_navy), disabled.
+            .IconDefault — dusk icon (@mipmap/ic_launcher), enabled by default.
+            .IconNavy    — night icon (@mipmap/ic_launcher_navy), disabled.
           Both target MainActivity and carry the MAIN/LAUNCHER filter, so whichever is enabled is the
           one home-screen entry point. Toggling them is what re-paints the launcher icon at runtime.
         -->
@@ -248,13 +254,25 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
 
+        <!-- Plays meditations and sleep sounds. Started and stopped only from within the app. -->
+        <service
+            android:name="com.noop.mind.MindService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name="com.noop.mind.PracticeReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.noop.touch.StrapTouchReceiver"
+            android:exported="false" />
+
         <!-- Wrist alerts: this is what makes NOOP appear in Android's Notification Access list. The
              system binds it (guarded by BIND_NOTIFICATION_LISTENER_SERVICE) only after the user grants
              access; it reads which app posted a notification — never the content — to buzz the strap,
              gated by the Notifications-screen settings. Does nothing until access is granted + enabled. -->
         <service
             android:name="com.noop.notif.NoopNotificationListener"
-            android:label="NOOP wrist alerts"
+            android:label="Meridian wrist alerts"
             android:exported="false"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

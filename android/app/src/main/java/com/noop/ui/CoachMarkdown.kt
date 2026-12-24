@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -134,7 +133,7 @@ fun parseInline(s: String, color: Color): AnnotatedString = buildAnnotatedString
             c == '*' && emphasisOpensAt(s, i) -> emitUntil("*", SpanStyle(fontStyle = FontStyle.Italic))
             c == '_' && (i + 1 >= n || s[i + 1] != '_') && emphasisOpensAt(s, i) ->
                 emitUntil("_", SpanStyle(fontStyle = FontStyle.Italic))
-            c == '`' -> emitUntil("`", SpanStyle(fontFamily = FontFamily.Monospace))
+            c == '`' -> emitUntil("`", SpanStyle(fontFamily = AuraFonts.dotSquare))
             else -> false
         }
         if (!handled) { append(c); i++ }

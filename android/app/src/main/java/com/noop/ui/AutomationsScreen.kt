@@ -1,7 +1,6 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,23 +17,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -52,10 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.noop.analytics.HrZones
 import com.noop.analytics.NapCandidate
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import com.noop.analytics.ClockFormat
 
 /**
@@ -67,10 +55,6 @@ import com.noop.analytics.ClockFormat
 fun AutomationsScreen(viewModel: AppViewModel) {
     val live by viewModel.live.collectAsStateWithLifecycle()
 
-    // Double-tap action (parity since 4.2.8) — real + persisted via the ViewModel (NoopPrefs). The
-    // dispatch runs in the ViewModel on a fresh strap DOUBLE_TAP event; this card just edits the choice.
-    val doubleTapAction by viewModel.doubleTapAction.collectAsStateWithLifecycle()
-
     // (#766) The strap firmware wake-alarm state used to be read here; it moved to SmartAlarmScreen with
     // the rest of the alarm UI.
     // Illness watch is real + persisted (opt-OUT — the watch has always run on Android).
@@ -80,16 +64,6 @@ fun AutomationsScreen(viewModel: AppViewModel) {
     val predictiveBatteryAlerts by viewModel.predictiveBatteryAlertsEnabled.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
-    // HR-zone coaching is real + persisted (zone-based, mirrors macOS): the ViewModel owns the toggle +
-    // recovery option and buzzes the strap on entering the top zone (and Zone 1 if recovery is on).
-    val profile = remember { ProfileStore.from(ctx.applicationContext) }
-    val zoneCoaching by viewModel.zoneCoaching.collectAsStateWithLifecycle()
-    val zoneCoachRecovery by viewModel.zoneCoachRecovery.collectAsStateWithLifecycle()
-    // The Zone 5 entry threshold (≥ 90% of HR-max), from the same HrZones model used everywhere.
-    val zone5Bpm = remember(profile.hrMax) {
-        profile.hrZoneSet.zones.firstOrNull { it.number == 5 }?.lower?.roundToInt() ?: 0
-    }
-
     // Inactivity reminder (#419) — real + persisted via InactivityPrefs (opt-in, default OFF). Seeded
     // once, written through on change (SharedPreferences isn't reactive). The buzz itself fires from the
     // BLE offload path (WhoopBleClient.maybeBuzzInactivity → the shipped SedentaryDetector engine); this
@@ -97,22 +71,12 @@ fun AutomationsScreen(viewModel: AppViewModel) {
     var inactivityEnabled by remember { mutableStateOf(InactivityPrefs.enabled(ctx)) }
     var inactivityThreshold by remember { mutableStateOf(InactivityPrefs.thresholdMinutes(ctx)) }
     var inactivityReNudge by remember { mutableStateOf(InactivityPrefs.reNudgeMinutes(ctx)) }
-    var inactivityBuzzLoops by remember { mutableStateOf(InactivityPrefs.buzzLoops(ctx)) }
     var inactivityActiveHours by remember { mutableStateOf(InactivityPrefs.activeHoursEnabled(ctx)) }
     var inactivityActiveStart by remember { mutableStateOf(InactivityPrefs.activeStartMinutes(ctx)) }
     var inactivityActiveEnd by remember { mutableStateOf(InactivityPrefs.activeEndMinutes(ctx)) }
     // The engine also requires the global notification master (default OFF); surface that dependency so
     // enabling the reminder while master is off isn't silently inert.
     val notifMasterOn = NotifPrefs.getBool(ctx, NotifPrefs.MASTER, false)
-
-    // #haptics (#1115): per-event toggles for NOOP's IN-SESSION strap buzzes. Default ON (opt-out) — these
-    // are feedback to a feature you started, so a fresh install buzzes as before and a user turns off any
-    // cue they find noisy. Ambient cues (inactivity / calls / notifications) keep their own opt-in sections;
-    // double-tap is gated by its action picker, not here. SharedPreferences isn't reactive → read into state.
-    var breathingHaptic by remember { mutableStateOf(HapticPrefs.enabled(ctx, HapticPrefs.BREATHING)) }
-    var intervalsHaptic by remember { mutableStateOf(HapticPrefs.enabled(ctx, HapticPrefs.INTERVALS)) }
-    var liveSessionHaptic by remember { mutableStateOf(HapticPrefs.enabled(ctx, HapticPrefs.LIVE_SESSION)) }
-    var workoutHaptic by remember { mutableStateOf(HapticPrefs.enabled(ctx, HapticPrefs.WORKOUT)) }
 
     // PERF (#707): lazy scaffold — each settings section is an unconditional top-level child, so each
     // becomes one `item { }` in the same order. No standalone Spacers (the eager `spacedBy(20.dp)` is
@@ -122,108 +86,6 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         title = uiString(R.string.l10n_automations_screen_automations_82542d6d),
         subtitle = "Make the strap do things: tap to act, walk away to lock, train by feel.",
     ) {
-        // #haptics (#1115): per-event in-session haptic toggles, default ON (opt-out) — turn off any cue you
-        // find noisy; the feature keeps working, just without that wrist buzz.
-        item {
-        SettingsSection(
-            icon = Icons.Filled.Vibration,
-            title = uiString(R.string.haptics_section_title),
-            blurb = "Choose which in-session cues buzz your wrist during a breathing session, timer, or workout.",
-            active = breathingHaptic || intervalsHaptic || liveSessionHaptic || workoutHaptic,
-        ) {
-            ToggleRow(
-                label = uiString(R.string.haptics_breathing_label),
-                help = "Buzz each inhale and exhale during a breathing or resonance session.",
-                checked = breathingHaptic,
-                onChange = { breathingHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.BREATHING, it) },
-            )
-            RowDivider()
-            ToggleRow(
-                label = uiString(R.string.haptics_intervals_label),
-                help = "Buzz on each interval change.",
-                checked = intervalsHaptic,
-                onChange = { intervalsHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.INTERVALS, it) },
-            )
-            RowDivider()
-            ToggleRow(
-                label = uiString(R.string.haptics_live_session_label),
-                help = "Coaching buzzes during a live workout session.",
-                checked = liveSessionHaptic,
-                onChange = { liveSessionHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.LIVE_SESSION, it) },
-            )
-            RowDivider()
-            ToggleRow(
-                label = uiString(R.string.haptics_workout_label),
-                help = "A buzz confirms a workout starting and saving.",
-                checked = workoutHaptic,
-                onChange = { workoutHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.WORKOUT, it) },
-            )
-        }
-        }
-        // Double-tap (parity since 4.2.8): a real, persisted action picker bound to the ViewModel, with a
-        // Test action button. Mirrors AutomationsView.swift's Picker (Apple-applicable subset only; no
-        // lockScreen / runShortcut on Android).
-        item {
-        SettingsSection(
-            icon = Icons.Filled.TouchApp,
-            title = uiString(R.string.l10n_automations_screen_double_tap_8d2f1646),
-            blurb = "Double-tap the strap to trigger an action on this device. (The strap exposes a single double-tap gesture.)",
-            active = doubleTapAction != DoubleTapAction.NONE,
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(uiString(R.string.l10n_automations_screen_when_i_double_tap_a1f1e04d), style = NoopType.body, color = Palette.textPrimary)
-                Spacer(Modifier.weight(1f))
-                DoubleTapActionPicker(
-                    selected = doubleTapAction,
-                    onSelect = { viewModel.setDoubleTapAction(it) },
-                )
-            }
-            RowDivider()
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = { viewModel.testDoubleTapAction() },
-                    enabled = doubleTapAction != DoubleTapAction.NONE,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(uiString(R.string.l10n_automations_screen_test_action_266df314), style = NoopType.body)
-                }
-                Spacer(Modifier.weight(1f))
-                StatePill(
-                    if (live.bonded) "Strap bonded" else "Not connected",
-                    tone = if (live.bonded) StrandTone.Positive else StrandTone.Warning,
-                )
-            }
-        }
-        }
-
-        // Haptic coaching.
-        item {
-        SettingsSection(
-            icon = Icons.Filled.Bolt,
-            title = uiString(R.string.l10n_automations_screen_haptic_coaching_e2fab286),
-            blurb = "Train by feel. The strap buzzes so you don't have to watch a screen.",
-            active = zoneCoaching,
-        ) {
-            ToggleRow(
-                label = uiString(R.string.l10n_automations_screen_hr_zone_coaching_9306e6e1),
-                help = "A triple-buzz when you climb into your top zone (Zone 5, ≥ $zone5Bpm bpm), a cue to ease off. Max HR comes from Settings.",
-                checked = zoneCoaching,
-                onChange = { viewModel.setZoneCoaching(it) },
-            )
-            if (zoneCoaching) {
-                RowDivider()
-                ToggleRow(
-                    label = uiString(R.string.l10n_automations_screen_recovery_buzz_1abc9a51),
-                    help = "Also buzz once when your heart rate drops back to Zone 1, a cue that you've recovered.",
-                    checked = zoneCoachRecovery,
-                    onChange = { viewModel.setZoneCoachRecovery(it) },
-                )
-            }
-        }
-        }
-
         // #766: the strap's silent wake-alarm card used to sit here, which let users conflate it with the
         // Wake Window + Wind-Down reminder over on the Alarms screen. It's moved to SmartAlarmScreen so
         // every wake/alarm control lives in one place. Automations is just inputs-to-actions now.
@@ -271,16 +133,6 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                     onChange = {
                         inactivityReNudge = it
                         InactivityPrefs.setInt(ctx, InactivityPrefs.RENUDGE_MIN, it)
-                    },
-                )
-                RowDivider()
-                StepperRow(
-                    label = uiString(R.string.l10n_automations_screen_buzz_strength_e895f99e),
-                    help = "How strong the buzz is.",
-                    value = inactivityBuzzLoops, suffix = "×", range = 1..4, step = 1,
-                    onChange = {
-                        inactivityBuzzLoops = it
-                        InactivityPrefs.setInt(ctx, InactivityPrefs.BUZZ_LOOPS, it)
                     },
                 )
                 RowDivider()
@@ -391,13 +243,13 @@ private fun NapDetectionSection(viewModel: AppViewModel) {
         icon = Icons.Filled.Bedtime,
         title = uiString(R.string.l10n_automations_screen_nap_detection_ca2dedf5),
         blurb = "Spots a likely daytime nap from the strap's motion and heart rate on each history sync, " +
-            "then asks you to confirm it. Inferred and approximate: NOOP never adds a nap to your sleep " +
+            "then asks you to confirm it. Inferred and approximate: Meridian never adds a nap to your sleep " +
             "without your OK.",
         active = enabled,
     ) {
         ToggleRow(
             label = uiString(R.string.l10n_automations_screen_detect_short_naps_bbfd136d),
-            help = "When a sync shows a quiet, settled stretch in the day, NOOP offers it here for you to keep or skip.",
+            help = "When a sync shows a quiet, settled stretch in the day, Meridian offers it here for you to keep or skip.",
             checked = enabled,
             onChange = {
                 viewModel.setNapDetectionEnabled(it)
@@ -552,49 +404,6 @@ private fun SettingsSection(
             }
             Text(blurb, style = NoopType.subhead, color = Palette.textSecondary)
             content()
-        }
-    }
-}
-
-/** A compact dropdown that mirrors the iOS double-tap Picker: a tappable label + chevron that opens a
- *  menu of [DoubleTapAction]s. Labels come from [DoubleTapAction.label] so both clients read the same. */
-@Composable
-private fun DoubleTapActionPicker(
-    selected: DoubleTapAction,
-    onSelect: (DoubleTapAction) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { expanded = true }
-                .background(Palette.surfaceInset)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(selected.label, style = NoopType.body, color = Palette.textPrimary)
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                Icons.Filled.ArrowDropDown,
-                contentDescription = uiString(R.string.l10n_automations_screen_choose_double_tap_action_6ac9a313),
-                tint = Palette.textSecondary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (action in DoubleTapAction.entries) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            action.label,
-                            style = NoopType.body,
-                            color = if (action == selected) Palette.accent else Palette.textPrimary,
-                        )
-                    },
-                    onClick = { onSelect(action); expanded = false },
-                )
-            }
         }
     }
 }

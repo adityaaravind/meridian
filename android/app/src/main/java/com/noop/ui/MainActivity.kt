@@ -250,12 +250,6 @@ object NoopPrefs {
     const val NAME = "noop_prefs"
     const val KEY_ONBOARDED = "noop.onboarded"
     const val KEY_LAST_SEEN_CHANGELOG = "noop.lastSeenChangelogVersion"
-    /** Terms-of-use version the user last accepted. Empty until the first-run gate is accepted; a
-     *  material terms change bumps [Terms.CURRENT_VERSION] and re-prompts. Mirrors macOS @AppStorage. */
-    const val KEY_ACCEPTED_TERMS_VERSION = "noop.acceptedTermsVersion"
-    /** ISO-8601 timestamp of the last terms acceptance — the on-device consent record (version + when). */
-    const val KEY_ACCEPTED_TERMS_AT = "noop.acceptedTermsAt"
-
     /** "Keep connected in the background", drives [com.noop.ble.WhoopConnectionService]. Default on. */
     const val KEY_BACKGROUND_CONNECTION = "noop.backgroundConnection"
 
@@ -730,8 +724,8 @@ object NoopPrefs {
         of(context).edit().putBoolean(KEY_BUZZ_WHOOP4_WITH_ALARM, enabled).apply()
     }
 
-    /** Launcher-icon preference (v3 "Titanium & Gold"). false = machined-titanium (.IconDefault,
-     *  the default); true = blued/dark-blue titanium (.IconNavy). The actual swap is done by
+    /** Launcher-icon preference: false = dusk (.IconDefault, the default); true = night
+     *  (.IconNavy). The actual swap is done by
      *  enabling exactly one of the two <activity-alias> entries via PackageManager, this bool just
      *  records the user's choice so the App Icon control reflects it across restarts. */
     const val KEY_APP_ICON_NAVY = "noop.appIconNavy"
@@ -752,6 +746,9 @@ object NoopPrefs {
 
     /** #1836 follow-up: how much bigger the bar is drawn, one of [com.noop.ui.BOTTOM_BAR_SCALES]. */
     const val KEY_BOTTOM_BAR_SCALE = "noop.bottomBarScale"
+
+    /** Which rooms are on the bottom bar, by name. */
+    const val KEY_BAR_ROOMS = "noop.barRooms"
 
     /** #1836: draw the bottom bar as an overlay (glass over the screen's backdrop) instead of a reserved
      *  Scaffold slot. Default ON (#1841), after the overlay was confirmed on a device. */
@@ -1015,7 +1012,7 @@ object NoopPrefs {
     const val KEY_SHOW_DAY_CYCLE_BACKGROUND = "noop.showDayCycleBackground"
 
     fun showDayCycleBackground(context: Context): Boolean =
-        of(context).getBoolean(KEY_SHOW_DAY_CYCLE_BACKGROUND, true)
+        of(context).getBoolean(KEY_SHOW_DAY_CYCLE_BACKGROUND, false)
 
     fun setShowDayCycleBackground(context: Context, enabled: Boolean) {
         of(context).edit().putBoolean(KEY_SHOW_DAY_CYCLE_BACKGROUND, enabled).apply()
@@ -1585,7 +1582,7 @@ fun NoopRoot() {
 
     // #267: app-wide "came to foreground" hook, mirrors the iOS/macOS scenePhase == .active trigger.
     // requestSync(FOREGROUND) is a safe no-op when nothing's connected/bonded yet (e.g. during
-    // onboarding), so this is placed above the onboarding/terms gates rather than duplicated below them.
+    // onboarding), so this is placed above the onboarding gate rather than duplicated below them.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, appViewModel) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -1613,37 +1610,15 @@ fun NoopRoot() {
         // release and say so in the same inbox. On by default and switchable off in Settings — see
         // UpdateAvailability.DEFAULT_ENABLED.
         //
-        // Gated on onboarding AND terms, matching both Swift hooks: a default-on check must not reach the
-        // network during first run, nor while a returning user is looking at a re-prompted clickwrap —
-        // the Terms gate below sits AFTER this effect, so `onboarded` alone would not have held it back.
-        // Read from prefs rather than the `acceptedTerms` state, which is not declared until after this
-        // block.
+        // Gated on onboarding: a default-on check must not reach the network during first run.
         //
         // No re-entrancy guard here, unlike the Swift twin's `inFlight`: LaunchedEffect does not re-run on
         // recomposition, only when its key changes, so this cannot fire twice for one launch. `.onAppear`
         // gives no such promise, which is why the Swift side needs the flag. Moving this call anywhere
         // that re-runs (a plain composable body, a keyless effect) would need the guard back.
-        val termsCurrent =
-            prefs.getString(NoopPrefs.KEY_ACCEPTED_TERMS_VERSION, "") == Terms.CURRENT_VERSION
-        if (onboarded && termsCurrent) {
+        if (onboarded) {
             com.noop.update.UpdateWatch.runIfDue(context, BuildConfig.VERSION_NAME)
         }
-    }
-
-    // Terms acknowledgment gate, over EVERYTHING (before onboarding/pairing/Bluetooth) until the
-    // current terms version is accepted; re-appears if the terms materially change. (clickwrap)
-    var acceptedTerms by remember {
-        mutableStateOf(prefs.getString(NoopPrefs.KEY_ACCEPTED_TERMS_VERSION, "") ?: "")
-    }
-    if (acceptedTerms != Terms.CURRENT_VERSION) {
-        TermsGateScreen(onAccept = {
-            prefs.edit()
-                .putString(NoopPrefs.KEY_ACCEPTED_TERMS_VERSION, Terms.CURRENT_VERSION)
-                .putString(NoopPrefs.KEY_ACCEPTED_TERMS_AT, java.time.Instant.now().toString())
-                .apply()
-            acceptedTerms = Terms.CURRENT_VERSION
-        })
-        return
     }
 
     if (!onboarded) {

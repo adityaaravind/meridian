@@ -405,21 +405,21 @@ object Metrics {
     val space18 = 18.dp
     val space24 = 24.dp
     val sourceBadgeHeight = 18.dp
-    val cardRadius = 18.dp   // Bevel continuous radius (18–22dp)
+    val cardRadius = 34.dp
     val cornerXs = 2.dp
-    val cornerSm = 12.dp
+    val cornerSm = 16.dp
     val cornerBadge = 6.dp
     val cornerPill = 50.dp
-    val cardPadding = 16.dp
-    val gap = 12.dp           // gap between cards
+    val cardPadding = 20.dp
+    val gap = 8.dp            // gap between cards
     val sectionGap = 28.dp    // gap between sections
     // #765: the ONE inter-card vertical spacing for a screen's top-level scroll rows. Both ScreenScaffold
     // and LazyScreenScaffold use this for `spacedBy(...)`, so every Today/Explore card sits on the same
     // rhythm instead of a bare `20.dp` literal repeated per scaffold (and Today no longer injects ad-hoc
     // Spacer rows that broke that rhythm). One token = uniform, consistent gaps across the screens.
-    val screenRowSpacing = 20.dp
-    val screenPadding = 24.dp
-    val tileHeight = 108.dp   // every metric tile is this tall
+    val screenRowSpacing = 12.dp
+    val screenPadding = 14.dp
+    val tileHeight = 116.dp   // every metric tile is this tall
     val chartHeight = 220.dp
     val dialogScrollableMaxHeight = 560.dp
     val divider = 1.dp
@@ -457,59 +457,53 @@ object Metrics {
 
 // MARK: - Typography (ported from StrandDesign/Typography.swift §9.2)
 //
-// Helvetica Neue on Apple; on Android we use a Helvetica-Neue FontFamily where one
-// is bundled in res/font, else FontFamily.SansSerif as the documented substitute
-// (no Helvetica asset is bundled, so the platform grotesque stands in) with the same
-// sizes/weights. Numeric/live styles stay in the house sans and request TABULAR
-// figures via fontFeatureSettings = "tnum" (mirroring iOS .monospacedDigit()) so live
-// values don't reflow; Monospace is reserved for the `mono` raw/log style only.
+// Doto (bundled, OFL) for everything. Every character has the same width, so live values never reflow,
+// and tracking is pulled in to keep words together.
 
 object NoopType {
-    // Helvetica Neue family — falls back to the platform grotesque (SansSerif) when
-    // no res/font/helvetica_neue asset is bundled, per the v3 type spec.
-    private val sans = FontFamily.SansSerif
-    private val monoFamily = FontFamily.Monospace
+    private val sans = AuraFonts.ui
+    private val monoFamily = AuraFonts.ui
 
     /** Display 64–80 / Bold — the recovery ring number. Tight tracking (≈ -0.04em),
      *  tabular figures so a changing value never reflows. Mirrors StrandFont.display. */
     fun display(size: Float = 72f) = TextStyle(
         fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = size.sp,
-        letterSpacing = displayTracking(size).sp, fontFeatureSettings = "tnum",
+        letterSpacing = displayTracking(size).sp,
     )
 
     /** The tight tracking for big display numbers (≈ -0.04em). Already applied inside
      *  display(); exposed to mirror StrandFont.displayTracking. */
     fun displayTracking(size: Float = 72f): Float = -size * 0.04f
 
-    val title1 = TextStyle(fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 28.sp)
-    val title2 = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
-    val headline = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-    val body = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 15.sp)
-    val subhead = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 13.sp)
-    val caption = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 12.sp)
-    val footnote = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 11.sp)
+    val title1 = TextStyle(fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.98).sp)
+    val title2 = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = (-0.77).sp)
+    val headline = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.60).sp)
+    val body = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 15.5.sp, letterSpacing = (-0.54).sp)
+    val subhead = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, letterSpacing = (-0.51).sp)
+    val caption = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = (-0.46).sp)
+    val footnote = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = (-0.46).sp)
 
     /** Overline 11 / Bold, +1.4 tracking, ALL-CAPS at use site. */
     val overline = TextStyle(
-        fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-        letterSpacing = 1.4.sp,
+        fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+        letterSpacing = 0.sp,
     )
 
     /** Mono 13 — raw / log views. */
-    val mono = TextStyle(fontFamily = monoFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp)
+    val mono = TextStyle(fontFamily = monoFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, letterSpacing = (-0.46).sp)
 
     /** A numeric style at an arbitrary size — the house sans with TABULAR figures
      *  ('tnum') so live values don't reflow. Mirrors StrandFont.number. */
     fun number(size: Float, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
-        fontFamily = sans, fontWeight = weight, fontSize = size.sp, fontFeatureSettings = "tnum",
+        fontFamily = sans, fontWeight = weight, fontSize = size.sp, letterSpacing = (-size * 0.035f).sp,
     )
 
     fun mono(size: Float, weight: FontWeight = FontWeight.Normal) = TextStyle(
-        fontFamily = monoFamily, fontWeight = weight, fontSize = size.sp,
+        fontFamily = monoFamily, fontWeight = weight, fontSize = size.sp, letterSpacing = (-size * 0.035f).sp,
     )
 
-    val bodyNumber = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, fontFeatureSettings = "tnum")
-    val captionNumber = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum")
+    val bodyNumber = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 15.5.sp, letterSpacing = (-0.54).sp)
+    val captionNumber = TextStyle(fontFamily = sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = (-0.46).sp)
     val metricInline = number(15f)
     val chartValue = number(18f)
     val chartValueLarge = number(22f)
@@ -562,11 +556,11 @@ private val NoopMaterialTypography = Typography(
 )
 
 private val NoopShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(Metrics.cardRadius),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(18.dp),
+    small = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
 )
 
 /**
@@ -598,6 +592,7 @@ fun NoopTheme(content: @Composable () -> Unit) {
         }
     }
 
+    AuraClock.Run()
     MaterialTheme(
         colorScheme = noopColorScheme(tokens, dark),
         typography = NoopMaterialTypography,

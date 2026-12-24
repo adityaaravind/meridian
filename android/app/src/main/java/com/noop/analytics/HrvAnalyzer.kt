@@ -186,6 +186,15 @@ object HrvAnalyzer {
         return kept
     }
 
+    /**
+     * RMSSD for a live read-out over the last few beats. One missed beat reads as a double-length interval and
+     * would swing the figure by hundreds of ms, so it is dropped first. Null until 3 beats are clean.
+     */
+    fun liveRmssd(rr: List<Int>): Double? {
+        val clean = cleanRRGapAware(rr.map { it.toDouble() })
+        return if (clean.nn.size < 3) null else rmssdGapAware(clean.nn, clean.contiguous)
+    }
+
     /** Full clean: range filter → ectopic rejection. Returns the clean NN series. */
     fun cleanRR(rr: List<Double>): List<Double> = rejectEctopic(rangeFilter(rr))
 

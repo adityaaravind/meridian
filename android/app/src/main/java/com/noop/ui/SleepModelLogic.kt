@@ -185,14 +185,11 @@ internal fun buildSleepModel(
     val typicalRemMin = mean(days.mapNotNull { it.remMin }.filter { it > 0.0 })
     val typicalLightMin = mean(days.mapNotNull { it.lightMin }.filter { it > 0.0 })
 
-    // Personal sleep need (minutes): mean asleep, floored at 7.5h (450 min).
-    val needMin = max(450.0, typicalTotalMin ?: 450.0)
-    // #242: NORMATIVE need (min) the DEBT surfaces measure against — population-anchored, age-floored,
-    // upper-quartile personalizedNeedHours (the SAME estimator Rest/Intelligence score against), NOT the
-    // descriptive `needMin` mean which drifts toward a chronic under-sleeper's own deficit and quietly
-    // erases their debt. Age isn't plumbed here (null → adult target). One need across the debt tile +
-    // ledger + trend, agreeing with the engine. Need-unification from #464 by @vishk23; the descriptive
-    // `needMin` still drives the "hours vs needed" performance tile.
+    // #242: the ONE sleep need (min) everything on this page measures against — population-anchored, age-floored,
+    // upper-quartile personalizedNeedHours (the SAME estimator Rest/Intelligence score against), NOT the mean
+    // of past nights, which drifts toward a chronic under-sleeper's own deficit and quietly erases their debt.
+    // Age isn't plumbed here (null → adult target). Need-unification from #464 by @vishk23. An imported per-day
+    // need is not used: it put a second, different need beside this one on the same page.
     val debtNeedMin = RestScorer.personalizedNeedHours(
         days.mapNotNull { it.totalSleepMin?.let { m -> m / 60.0 } }, null) * 60.0
 
@@ -223,8 +220,7 @@ internal fun buildSleepModel(
         }
     }
     val hoursVsNeeded = metric(days, todayKey) { d ->
-        val need = imported.needMin[d.day] ?: needMin   // imported need wins per day
-        d.totalSleepMin?.takeIf { it > 0.0 && need > 0.0 }?.let { it / need * 100.0 }
+        d.totalSleepMin?.takeIf { it > 0.0 }?.let { it / debtNeedMin * 100.0 }
     }
     val restorative = metric(days, todayKey) { d ->
         val dp = d.deepMin; val rm = d.remMin; val sl = d.totalSleepMin
@@ -247,7 +243,7 @@ internal fun buildSleepModel(
     // not the browsed night). Mirrors iOS's trailing trend over repo.days.
     val trendRows = days.filter { (it.totalSleepMin ?: 0.0) > 0.0 }.takeLast(14)
     val trendHours = trendRows.mapNotNull { it.totalSleepMin?.let { minutes -> minutes / 60.0 } }
-    val trendNeedHours = trendRows.map { row -> ((imported.needMin[row.day] ?: debtNeedMin) / 60.0) }
+    val trendNeedHours = trendRows.map { debtNeedMin / 60.0 }
     val trendDebtHours = trendRows.map { row ->
         (localDebtByDay[row.day] ?: 0.0) / 60.0
     }
@@ -370,7 +366,6 @@ internal suspend fun buildHostedSleepModel(
     val imported = ImportedSleepSeries(
         performance = load("sleep_performance"),
         consistency = load("sleep_consistency"),
-        needMin = load("sleep_need_min"),
         debtMin = load("sleep_debt_min"),
     )
 
@@ -424,7 +419,8 @@ internal fun consistencySeries(sessions: List<SleepSession>): Metric {
         if (m < 12 * 60) m += 24 * 60   // wrap evening onsets into one continuous scale
         return m
     }
-    val mins = sessions.sortedBy { it.startTs }.map { bedMinutes(it.effectiveStartTs) }
+    // One bedtime per night. A nap is not a bedtime, and counting it drove a steady sleeper to 0%.
+    val mins = consistencyNightSpans(sessions, limit = Int.MAX_VALUE).map { bedMinutes(it.first) }
     if (mins.size < 3) return Metric(null, null, null, emptyList())
     val scores = ArrayList<Double>()
     for (i in mins.indices) {

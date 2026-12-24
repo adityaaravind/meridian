@@ -53,6 +53,9 @@ enum class SleepSection(val raw: String, val title: String) {
             SLEEP_MARKS, STAGES, BODY_CLOCK, NIGHT_DETAIL, SLEEP_DEBT, STAGES_VS_TYPICAL, ASLEEP_DURATION,
             HOURS_VS_NEEDED, CONSISTENCY,
         )
+
+        /** Off until asked for: the page opens with the night, tonight's bedtime, the stages and the debt. */
+        val defaultHidden: List<SleepSection> = defaultOrder - setOf(STAGES, SLEEP_DEBT)
     }
 }
 
@@ -94,9 +97,9 @@ object SleepLayoutPrefs {
         NoopPrefs.of(context).edit().putString(KEY_ORDER, encode(sections)).apply()
     }
 
-    /** The explicitly hidden cards in their editor order. Empty/unset means every card is visible. */
+    /** The hidden cards in their editor order: the user's own choice once made, the short default page until then. */
     fun hidden(context: Context): List<SleepSection> =
-        decodeHidden(NoopPrefs.of(context).getString(KEY_HIDDEN, null))
+        NoopPrefs.of(context).getString(KEY_HIDDEN, null)?.let(::decodeHidden) ?: SleepSection.defaultHidden
 
     /** Persist the explicit reversible hidden list. */
     fun setHidden(context: Context, sections: List<SleepSection>) {

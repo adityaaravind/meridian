@@ -1,5 +1,16 @@
 package com.noop.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.Canvas
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -116,7 +127,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
     // A scenic Effort-tinted backdrop behind the whole in-exercise screen — the live workout reads as
     // an Effort-world hero, not a flat panel.
     Box(modifier = Modifier.fillMaxSize().background(Palette.surfaceBase)) {
-        ScenicHeroBackground(modifier = Modifier.matchParentSize(), domain = DomainTheme.Effort)
+        AuraCanvas(Modifier.matchParentSize())
         // #845: the in-exercise content is fixed-height (HR hero + effort gauge + zone rail + stat row +
         // End button). On a tall, content-dense screen it ran PAST the available height: the old layout was a
         // plain fillMaxSize Column with a weighted Spacer pushing End down, so when content overflowed the
@@ -128,9 +139,10 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = Metrics.screenPadding, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(Metrics.screenRowSpacing),
         ) {
             // Header — sport name on the left, a recording-status capsule on the right (glanceable
             // hierarchy parity with the iOS live-workout redesign; the elapsed clock moved to its own
@@ -157,85 +169,59 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 }
             }
 
-            // Centered TIME hero — the elapsed clock, promoted out of the header into the glanceable stack.
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Overline("Time", color = Palette.textSecondary)
-                Text(
-                    // elapsedClock, not a local %d:%02d — that one had no hour roll-over, so this hero
-                    // read "90:00" for a 90-minute session while every card that opens this screen read
-                    // "1:30:00". The iOS twin had the identical local formatter and is fixed alongside.
-                    elapsedClock(elapsedS),
-                    style = NoopType.number(56f), color = Palette.textPrimary,
-                )
-            }
-
-            // Centered live-HR hero — tinted to the current zone; the zone label sits on the zone rail below.
             HeroHeartRate(bpm = bpm, zone = zone)
 
-            // The accumulating Effort — same liveStrain source and 0–21 / 0–100 scale, rendered as a centered
-            // free metric to sit alongside TIME and HEART RATE. Keeps the "of N" scale the iOS redesign dropped.
-            EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale)
-
-            // Zone section — the zone label capsule on the header row, the five-segment rail, and the band.
             ZoneRail(zone = zone, zoneSet = zoneSet)
 
-            // Live stats grid — avg / peak / effort, from the captured window.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_avg_cdc93143), value = if (w.avgHr > 0) "${w.avgHr}" else "—",
-                    accent = if (w.avgHr > 0) Palette.metricRose else Palette.textPrimary)
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_peak_c83dbbd3), value = if (w.peakHr > 0) "${w.peakHr}" else "—",
-                    accent = if (w.peakHr > 0) Palette.metricRose else Palette.textPrimary)
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_effort_8c974bc6), value = UnitFormatter.effortDisplay(w.liveStrain, effortScale),
-                    accent = Palette.strainColor(w.liveStrain))
-            }
-
-            // Live GPS distance + average pace for distance sports (#1195). The values are already computed
-            // and published on every accepted fix (mirrored from GpsSession into ActiveWorkout) — this only
-            // surfaces them live, where before they appeared solely in the post-workout detail. Hidden until
-            // the first accepted fix, so a denied-permission session shows no empty tiles. Reuses the already
-            // localized "Distance"/"Pace" labels. Mirrors the iOS DistancePaceRowIfPresent leaf.
-            if (w.gpsEnabled && w.track.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-                    StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_distance_42320809),
-                        value = UnitFormatter.distanceFromMeters(w.distanceM, unitSystem), accent = Palette.effortColor)
-                    StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_pace_7a9a6226),
-                        value = UnitFormatter.paceFromSecPerKm(w.paceSecPerKm, unitSystem), accent = Palette.effortColor)
+                EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale, modifier = Modifier.weight(1f))
+                Column(
+                    Modifier.weight(1f).height(156.dp).heroSurface(Aura.Slate, 40.dp).padding(20.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    HeartFigure(uiString(R.string.l10n_live_workout_screen_avg_cdc93143), w.avgHr)
+                    HeartFigure(uiString(R.string.l10n_live_workout_screen_peak_c83dbbd3), w.peakHr)
                 }
             }
 
-            // Additive sensor readout — only renders when a connected standard fitness sensor is feeding.
             SensorRow(sensor)
 
             // #845: a fixed gap before End instead of a weighted Spacer. A weight needs a bounded height to
             // share out, but the column is now scrollable (unbounded), so a weighted Spacer can't size and
             // the End button would no longer be separated from the stats. A constant gap keeps the spacing
             // and the button stays reachable by scrolling when the content overflows.
-            Spacer(Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { vm.toggleWorkoutPause() }, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 14.dp),
-                ) { Text(if (w.pausedAtMs != null) uiString(R.string.workout_action_resume) else uiString(R.string.workout_action_pause), style = NoopType.headline) }
-                Button(
-                    onClick = { showDeleteConfirm = true }, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.statusCritical),
-                ) { Text(uiString(R.string.workout_action_delete), style = NoopType.headline) }
-                Button(
-                    onClick = { showEndConfirm = true }, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 14.dp),
-                ) { Text(uiString(R.string.workout_action_end), style = NoopType.headline) }
+            Column(
+                Modifier.fillMaxWidth().heroSurface(Aura.Rest, 60.dp).padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                if (w.gpsEnabled && w.track.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(UnitFormatter.distanceFromMeters(w.distanceM, unitSystem), style = NoopType.title2, color = Palette.textPrimary)
+                            Text(uiString(R.string.l10n_live_screen_distance_42320809), style = NoopType.caption, color = heroText)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(UnitFormatter.paceFromSecPerKm(w.paceSecPerKm, unitSystem), style = NoopType.title2, color = Palette.textPrimary)
+                            Text(uiString(R.string.l10n_live_screen_pace_7a9a6226), style = NoopType.caption, color = heroText)
+                        }
+                    }
+                }
+                Text(
+                    elapsedClock(elapsedS), style = AuraType.dot(64f), color = Palette.textPrimary, maxLines = 1, softWrap = false,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(
+                        if (w.pausedAtMs != null) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        uiString(if (w.pausedAtMs != null) R.string.workout_action_resume else R.string.workout_action_pause), size = 54.dp,
+                    ) { vm.toggleWorkoutPause() }
+                    NoopButton(uiString(R.string.workout_action_end), fullWidth = true, modifier = Modifier.weight(1f)) { showEndConfirm = true }
+                    RoundButton(Icons.Filled.Delete, uiString(R.string.workout_action_delete), size = 54.dp) { showDeleteConfirm = true }
+                }
             }
         }
     }
 
-    // Confirm before ending (#517): a stray tap on "End workout" used to stop the session and
-    // discard the in-progress recording with no way back.
     if (showEndConfirm) {
         AlertDialog(
             onDismissRequest = { showEndConfirm = false },
@@ -323,53 +309,61 @@ private fun SensorRow(sensor: StandardHrSource.SensorMetrics) {
 }
 
 @Composable
-private fun EffortGauge(liveStrain: Double, effortScale: EffortScale) {
+private fun EffortGauge(liveStrain: Double, effortScale: EffortScale, modifier: Modifier = Modifier) {
     val outOf = if (effortScale == EffortScale.WHOOP) 21.0 else 100.0
-    val value = UnitFormatter.effortValue(liveStrain, effortScale)
-    // A centered free metric to sit alongside TIME and HEART RATE (glanceable parity with the iOS
-    // live-workout redesign). The value counts up; the scale denominator stays visible below — a bare
-    // number on the WHOOP 0–21 scale is ambiguous without "of 21", so unlike the iOS change we keep it.
-    // mergeDescendants: read "Effort building, <value>, of N" as one TalkBack utterance (the CountUpText
-    // otherwise reads on its own), matching the iOS effort VoiceOver label without new strings.
+    val value = animatedValue(UnitFormatter.effortValue(liveStrain, effortScale))
+    val ink = Palette.textPrimary
     Column(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.height(156.dp).heroSurface(Aura.Effort, 40.dp).drawBehind {
+            dotProgress(20 * density, size.width - 20 * density, size.height - 24 * density, 24, (value / outOf).toFloat(), ink)
+        }.padding(20.dp).semantics(mergeDescendants = true) {},
     ) {
-        Overline("Effort building", color = Palette.effortColor)
-        CountUpText(
-            value = value,
-            format = { v ->
-                if (effortScale == EffortScale.WHOOP) String.format(java.util.Locale.US, "%.1f", v)
-                else v.toInt().toString()
-            },
-            style = NoopType.number(56f),
-            color = Palette.textPrimary,
-        )
-        Text(
-            uiString(R.string.l10n_live_workout_screen_of_c5e92da0, outOf.toInt()),
-            style = NoopType.captionNumber, color = Palette.textSecondary,
-        )
+        Text(uiString(R.string.l10n_live_workout_screen_effort_8c974bc6), style = AuraType.cardTitle, color = ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (effortScale == EffortScale.WHOOP) String.format(java.util.Locale.US, "%.1f", value) else value.toInt().toString(),
+                style = AuraType.dot(46f), color = ink, maxLines = 1,
+            )
+            Text(" " + uiString(R.string.l10n_live_workout_screen_of_c5e92da0, outOf.toInt()), style = NoopType.caption, color = heroText)
+        }
     }
 }
 
 @Composable
-private fun HeroHeartRate(bpm: Int?, zone: Int) {
-    val tint = when {
-        bpm == null -> Palette.textSecondary
-        zone >= 1 -> Palette.hrZoneColor(zone)
-        else -> Palette.effortColor
+private fun HeartFigure(label: String, bpm: Int) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = AuraType.cardTitle, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+        Text(if (bpm > 0) "$bpm" else "—", style = AuraType.dot(32f), color = Palette.textPrimary)
     }
-    // Centered free metric — no card chrome, matching the TIME and EFFORT heroes. The zone label moved
-    // to the zone-rail header row below, so the heart rate reads as one clean value.
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Overline("Heart rate", color = Palette.textSecondary)
-        Text(bpm?.toString() ?: "—", style = NoopType.number(72f), color = tint)
-        Text("bpm", style = NoopType.subhead, color = Palette.textSecondary)
+}
+
+/** The heart rate inside a cloud of dots that swells once per beat. The dots are still without a reading. */
+@Composable
+private fun HeroHeartRate(bpm: Int?, zone: Int) {
+    val ink = Palette.textPrimary
+    val base = Palette.surfaceBase
+    Box(Modifier.fillMaxWidth().height(264.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val step = 15 * density
+            val beat = if (bpm == null) 0f else (0.5f + 0.5f * kotlin.math.sin(AuraClock.time * bpm / 60f * 2f * Math.PI.toFloat()))
+            val cols = (size.width / step / 2).toInt()
+            val rows = (size.height / step / 2).toInt()
+            for (r in -rows..rows) for (c in -cols..cols) {
+                val x = c * step
+                val y = r * step
+                val away = kotlin.math.hypot(x / (size.width * 0.46f), y / (size.height * 0.48f))
+                val z = (1f - away).coerceAtLeast(0f) * (0.8f + 0.3f * beat)
+                if (z > 0f) drawCircle(ink, (0.8f + z * 1.9f) * density, center + Offset(x, y), alpha = (z * 1.7f).coerceAtMost(1f))
+            }
+            drawOval(
+                Brush.radialGradient(0.62f to base, 1f to base.copy(alpha = 0f), center = center, radius = size.height * 0.36f),
+                topLeft = Offset(center.x - size.height * 0.48f, center.y - size.height * 0.36f), size = Size(size.height * 0.96f, size.height * 0.72f),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(bpm?.toString() ?: "—", style = if (bpm != null) AuraType.dot(84f) else NoopType.number(64f), color = ink, maxLines = 1)
+            Text(if (zone >= 1) "bpm, " + uiString(R.string.l10n_live_screen_zone_zone_b8e9c0f9, zone).lowercase() else "bpm", style = NoopType.body, color = Palette.textSecondary)
+        }
     }
 }
 
@@ -400,12 +394,12 @@ private fun ZoneRail(zone: Int, zoneSet: com.noop.analytics.HrZoneSet) {
                         .height(if (active) 44.dp else 34.dp)
                         .background(
                             if (active) color else color.copy(alpha = 0.18f),
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(50),
                         )
                         .border(
                             1.dp,
                             if (active) color else Palette.hairline,
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(50),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {

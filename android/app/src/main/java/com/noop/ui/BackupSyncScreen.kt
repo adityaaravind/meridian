@@ -1,7 +1,12 @@
 package com.noop.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Canvas
 import com.noop.R
-import androidx.compose.ui.res.stringResource
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
@@ -10,25 +15,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +45,35 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * Restore the backup at [uri] and, if it landed, restart the process. The only way UI code may restore.
+ *
+ * #57: a restore closes and swaps the database file. The long-lived WhoopRepository + BLE client still
+ * hold a DAO on the OLD (now-closed) connection, so every later write fails, and empty/metadata history
+ * ENDs would still ack and trim the strap PAST records we can't store. Relaunching re-opens Room against
+ * the restored file; asking the user to do it in a toast is how #57 happened.
+ *
+ * NonCancellable from the first byte: the caller's scope dies when the user leaves the screen, and a
+ * restore that lands without its restart is exactly the bug above.
+ */
+internal suspend fun restoreAndRestart(
+    context: Context,
+    uri: Uri,
+    allowOversize: Boolean = false,
+): DataBackup.ImportResult = withContext(NonCancellable) {
+    val result = withContext(Dispatchers.IO) { DataBackup.importFrom(context, uri, allowOversize) }
+    if (result is DataBackup.ImportResult.NeedsRestart) {
+        Toast.makeText(context, "Backup restored — restarting Meridian…", Toast.LENGTH_LONG).show()
+        delay(800)   // let the toast render before the process dies
+        val ctx = context.applicationContext
+        ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            ?.let { ctx.startActivity(it) }
+        Runtime.getRuntime().exit(0)
+    }
+    result
+}
 
 /**
  * Backup & Sync (Phase 1 - folder). Apple mirror of `BackupSyncView`: pick a folder, turn on the
@@ -76,7 +103,11 @@ fun BackupSyncScreen() {
     var backupFailure by remember { mutableStateOf<String?>(null) }
     // How many dated snapshots to keep; pruning deletes the oldest beyond this (BackupSync.snapshotsToPrune).
     var keep by remember { mutableStateOf(BackupSyncPrefs.keepCount(context)) }
-    var keepMenu by remember { mutableStateOf(false) }
+    // Backups that are in the folder now, for the dots on the first card.
+    var saved by remember { mutableStateOf(0) }
+    LaunchedEffect(treeUri, lastMs) {
+        saved = treeUri?.let { tree -> withContext(Dispatchers.IO) { runCatching { BackupSync.listSnapshotDocs(context, tree).size }.getOrDefault(0) } } ?: 0
+    }
     // Time-of-day the daily backup runs (minutes since midnight); default 01:00, user-adjustable.
     var backupMinute by remember { mutableStateOf(BackupSyncPrefs.backupMinute(context)) }
 
@@ -99,29 +130,8 @@ fun BackupSyncScreen() {
             // the wanted behaviour — the screen stays disabled through the restart rather than briefly
             // accepting taps against a database that has already been swapped underneath it.
             try {
-                val r = withContext(Dispatchers.IO) { DataBackup.importFrom(context, uri) }
-                when (r) {
-                    is DataBackup.ImportResult.NeedsRestart -> {
-                        // #57: the restore CLOSED and swapped the database file. The long-lived WhoopRepository +
-                        // BLE client still hold a DAO on the OLD (now-closed) connection, so any strap sync would
-                        // fail with "connection pool has been closed" — and, worse, empty/metadata history ENDs
-                        // would still ack and trim the strap PAST records we can't store, discarding real history.
-                        // Relaunching the process re-opens Room against the restored file. Do it automatically
-                        // rather than trust the user to read a toast (which is exactly how #57 happened).
-                        Toast.makeText(context, "Backup restored — restarting NOOP…", Toast.LENGTH_LONG).show()
-                        // NonCancellable: this coroutine runs in the screen's scope, which is cancelled the
-                        // instant the user navigates away. The restart is a data-safety guarantee (the DB is
-                        // already swapped), so it must complete even if the composition leaves — otherwise the
-                        // user could keep syncing into the closed DB, the very bug we're fixing.
-                        withContext(NonCancellable) {
-                            delay(800)   // let the toast render before the process dies
-                            val ctx = context.applicationContext
-                            ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-                                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                ?.let { ctx.startActivity(it) }
-                            Runtime.getRuntime().exit(0)
-                        }
-                    }
+                when (val r = restoreAndRestart(context, uri)) {
+                    is DataBackup.ImportResult.NeedsRestart -> Unit // the process has already exited
                     is DataBackup.ImportResult.Failed -> backupFailure = r.message
                     // #1807: recoverable, but not from here — this screen restores a folder snapshot
                     // directly and has no confirm step to hang the override on. Settings → Backup & restore
@@ -163,139 +173,86 @@ fun BackupSyncScreen() {
 
     LazyScreenScaffold(
         title = uiString(R.string.l10n_backup_sync_screen_backup_sync_81758ffa),
-        subtitle = "Save a full backup to a folder you choose - point it at Google Drive / Dropbox for off-device sync.",
     ) {
-        // 1 · Destination folder
+        // 1 · When the last backup ran, how many are kept, and the one button that matters now.
         item {
-            NoopCard(padding = 20.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(uiString(R.string.l10n_backup_sync_screen_backup_folder_2a33df93), style = NoopType.headline, color = Palette.textPrimary)
-                    Text(
-                        treeUri?.let { "Saving to: ${folderLabel(it)}" }
-                            ?: "No folder chosen yet. Pick one your cloud app already syncs, or any local folder.",
-                        style = NoopType.footnote, color = Palette.textTertiary,
-                    )
-                    Text(
-                        uiString(R.string.l10n_backup_sync_screen_tip_a_desktop_drive_dropbox_app_2eaff1e3),
-                        style = NoopType.caption, color = Palette.accent,
-                    )
-                    // #644: these .noopbak snapshots are a plain, unencrypted ZIP — pointing this folder
-                    // at a cloud sync app (per the tip above) also uploads that readable file there.
-                    // Say so plainly next to the folder picker, before anyone turns auto-backup on.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = Palette.statusWarning,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            uiString(R.string.l10n_backup_sync_screen_these_backups_are_unencrypted_too_if_53e70fe8),
-                            style = NoopType.caption, color = Palette.statusWarning,
-                        )
+            val tree = treeUri
+            Column(Modifier.fillMaxWidth().heroSurface(Aura.Forest).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(uiString(R.string.backup_last), style = AuraType.cardTitle, color = Palette.textPrimary)
+                Text(
+                    when {
+                        lastMs > 0L -> DateUtils.getRelativeTimeSpanString(lastMs).toString()
+                        else -> uiString(R.string.backup_none)
+                    },
+                    style = AuraType.dot(34f), color = Palette.textPrimary, maxLines = 2,
+                )
+                if (tree != null) {
+                    // One dot per place in the folder; a filled one holds a backup.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val ink = Palette.textPrimary
+                        Canvas(Modifier.weight(1f).height(16.dp)) {
+                            for (i in 0 until keep) drawCircle(
+                                if (i < saved) Aura.Lime else ink, (if (i < saved) 5.5f else 2f) * density,
+                                Offset((6 + i * 17) * density, center.y), alpha = if (i < saved) 1f else 0.5f,
+                            )
+                        }
+                        Text(uiString(R.string.backup_count, saved, keep), style = NoopType.subhead, color = Palette.textPrimary)
                     }
-                    NoopButton(
-                        text = if (treeUri == null) "Choose folder" else "Change folder",
-                        leadingIcon = Icons.Filled.FolderOpen,
-                        kind = NoopButtonKind.Secondary,
-                        enabled = !busy,
-                        onClick = { pickFolder.launch(null) },
-                    )
+                    Text(folderLabel(tree), style = NoopType.footnote, color = heroText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        // Auto is ON but the last SUCCESSFUL backup is stale — the daily catch-up isn't landing
+        // (a lost folder grant, or the app hasn't been opened in a while). backupNow only stamps
+        // lastMs on success, so this surfaces a silently-failing auto-backup instead of it being
+        // discovered only at restore.
+        if (auto && treeUri != null && lastMs > 0L && BackupSync.isBackupStale(lastMs, System.currentTimeMillis())) item {
+            BackupWarning(uiString(R.string.l10n_backup_sync_screen_auto_backup_hasn_t_run_in_e3cd484e))
+        }
+        item {
+            if (treeUri == null) {
+                AuraCta("Choose folder", Modifier.fillMaxWidth(), icon = Icons.Filled.FolderOpen, enabled = !busy) { pickFolder.launch(null) }
+            } else {
+                AuraCta(if (busy) "Working…" else "Back up now", Modifier.fillMaxWidth(), icon = Icons.Filled.CloudUpload, enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        // Clear in a `finally` so it clears on ANY exit — the twin of the Apple `defer` in
+                        // `BackupSyncView.backupNow`. The flag now clears after the toast rather than before it,
+                        // which is the point: the screen stays disabled until the work is genuinely finished.
+                        try {
+                            val ok = withContext(Dispatchers.IO) { BackupSync.backupNow(context) }
+                            lastMs = BackupSyncPrefs.lastBackupMs(context)
+                            Toast.makeText(
+                                context,
+                                if (ok) {
+                                    "Backed up to your folder."
+                                } else {
+                                    "Backup failed - re-pick the folder and try again."
+                                },
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        } finally {
+                            busy = false
+                        }
+                    }
                 }
             }
         }
 
-        // 2 · Auto-backup + back up now
-        item {
-            NoopCard(padding = 20.dp, tint = if (auto && treeUri != null) Palette.accent else null) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(uiString(R.string.l10n_backup_sync_screen_daily_auto_backup_e5627357), style = NoopType.body, color = Palette.textPrimary)
-                            Text(
-                                uiString(R.string.l10n_backup_sync_screen_writes_a_fresh_dated_backup_to_bd964fc5, keep),
-                                style = NoopType.footnote, color = Palette.textTertiary,
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Switch(
-                            checked = auto,
-                            enabled = treeUri != null && !busy,
-                            onCheckedChange = {
-                                auto = it
-                                BackupSyncPrefs.setAutoEnabled(context, it)
-                                runCatching { BackupSync.reschedule(context) }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Palette.surfaceBase,
-                                checkedTrackColor = Palette.accent,
-                                uncheckedThumbColor = Palette.textSecondary,
-                                uncheckedTrackColor = Palette.surfaceInset,
-                                uncheckedBorderColor = Palette.hairline,
-                            ),
-                        )
-                    }
-                    // Retention: how many dated snapshots to keep. Wired to the existing setKeepCount; the
-                    // next backup (auto or "Back up now") prunes the oldest beyond this count.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(uiString(R.string.l10n_backup_sync_screen_keep_last_snapshots_cd5c9ea9), style = NoopType.body, color = Palette.textPrimary)
-                            Text(
-                                uiString(R.string.l10n_backup_sync_screen_older_backups_beyond_this_many_are_00b7daa6),
-                                style = NoopType.footnote, color = Palette.textTertiary,
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Box {
-                            TextButton(
-                                enabled = treeUri != null && !busy,
-                                onClick = { keepMenu = true },
-                            ) {
-                                Text(uiString(R.string.l10n_backup_sync_screen_keep_1addd33c, keep), style = NoopType.body, color = Palette.accent)
-                            }
-                            DropdownMenu(
-                                expanded = keepMenu,
-                                onDismissRequest = { keepMenu = false },
-                            ) {
-                                KEEP_OPTIONS.forEach { n ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                uiString(R.string.l10n_backup_sync_screen_n_9e03569f, n),
-                                                style = NoopType.body,
-                                                color = if (n == keep) Palette.accent else Palette.textPrimary,
-                                            )
-                                        },
-                                        onClick = {
-                                            keep = n
-                                            BackupSyncPrefs.setKeepCount(context, n)
-                                            keepMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+        // 2 · The daily backup. Nothing here can work before a folder is chosen.
+        if (treeUri != null) item {
+            NoopCard(padding = 20.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ControlRow(uiString(R.string.l10n_backup_sync_screen_daily_auto_backup_e5627357)) {
+                        BeadSwitch(auto, uiString(R.string.l10n_backup_sync_screen_daily_auto_backup_e5627357), {
+                            auto = it
+                            BackupSyncPrefs.setAutoEnabled(context, it)
+                            runCatching { BackupSync.reschedule(context) }
+                        }, enabled = !busy)
                     }
                     // Backup time-of-day. Picking a new time re-anchors the schedule immediately
                     // (BackupSync.applyTimeChange); WorkManager isn't exact so it's best-effort.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(uiString(R.string.l10n_backup_sync_screen_backup_time_81557aaa), style = NoopType.body, color = Palette.textPrimary)
-                            Text(
-                                uiString(R.string.l10n_backup_sync_screen_roughly_when_the_daily_backup_runs_71de04e1),
-                                style = NoopType.footnote, color = Palette.textTertiary,
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
+                    ControlRow(uiString(R.string.l10n_backup_sync_screen_backup_time_81557aaa)) {
                         TimeChip(
                             minutes = backupMinute,
                             accessibilityLabel = "Daily backup time",
@@ -306,106 +263,60 @@ fun BackupSyncScreen() {
                             },
                         )
                     }
-                    Text(
-                        if (lastMs > 0L) {
-                            "Last backup: ${DateUtils.getRelativeTimeSpanString(lastMs)}"
-                        } else {
-                            "No backup yet."
-                        },
-                        style = NoopType.caption, color = Palette.textTertiary,
-                    )
-                    // Auto is ON but the last SUCCESSFUL backup is stale — the daily catch-up isn't landing
-                    // (a lost folder grant, or the app hasn't been opened in a while). backupNow only stamps
-                    // lastMs on success, so this surfaces a silently-failing auto-backup instead of it being
-                    // discovered only at restore.
-                    if (auto && treeUri != null && lastMs > 0L &&
-                        BackupSync.isBackupStale(lastMs, System.currentTimeMillis())
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(
-                                Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = Palette.statusWarning,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                uiString(R.string.l10n_backup_sync_screen_auto_backup_hasn_t_run_in_e3cd484e),
-                                style = NoopType.caption, color = Palette.statusWarning,
-                                // weight(1f) so the long warning wraps within the Row instead of overflowing
-                                // the card on a narrow screen (parity with the iOS row's fixedSize wrap).
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    NoopButton(
-                        text = if (busy) "Working…" else "Back up now",
-                        leadingIcon = Icons.Filled.CloudUpload,
-                        fullWidth = true,
-                        enabled = treeUri != null && !busy,
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                // Clear in a `finally` so it clears on ANY exit — the twin of the Apple `defer` in
-                                // `BackupSyncView.backupNow`. The flag now clears after the toast rather than before it,
-                                // which is the point: the screen stays disabled until the work is genuinely finished.
-                                try {
-                                    val ok = withContext(Dispatchers.IO) { BackupSync.backupNow(context) }
-                                    lastMs = BackupSyncPrefs.lastBackupMs(context)
-                                    Toast.makeText(
-                                        context,
-                                        if (ok) {
-                                            "Backed up to your folder."
-                                        } else {
-                                            "Backup failed - re-pick the folder and try again."
-                                        },
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        },
+                    // Retention: how many dated snapshots to keep. The next backup (auto or "Back up now")
+                    // prunes the oldest beyond this count.
+                    Text(uiString(R.string.l10n_backup_sync_screen_keep_last_snapshots_cd5c9ea9), style = NoopType.headline, color = Palette.textPrimary)
+                    SegmentedPillControl(
+                        items = KEEP_OPTIONS, selection = keep, label = { "$it" },
+                        onSelect = { if (!busy) { keep = it; BackupSyncPrefs.setKeepCount(context, it) } },
+                        modifier = Modifier.fillMaxWidth(), adaptsToAvailableWidth = true,
                     )
                 }
             }
         }
 
-        // 3 · Restore (must-fix #1: from the chosen folder, newest-first)
+        // 3 · Restore (must-fix #1: from the chosen folder, newest-first), and another folder.
         item {
-            NoopCard(padding = 20.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(uiString(R.string.l10n_backup_sync_screen_restore_3cbe6d6b), style = NoopType.headline, color = Palette.textPrimary)
-                    Text(
-                        uiString(R.string.l10n_backup_sync_screen_replace_this_device_s_data_with_b8679c51),
-                        style = NoopType.footnote, color = Palette.textTertiary,
-                    )
-                    NoopButton(
-                        text = uiString(R.string.l10n_backup_sync_screen_restore_from_a_backup_c28917c6),
-                        leadingIcon = Icons.Filled.Restore,
-                        kind = NoopButtonKind.Secondary,
-                        enabled = !busy,
-                        onClick = {
-                            val tree = treeUri
-                            if (tree == null) {
-                                // No folder set: fall back to the tightened file picker.
+            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+                ActionTile(uiString(R.string.l10n_backup_sync_screen_restore_from_a_backup_c28917c6), Icons.Filled.Restore, Aura.Moss, Modifier.weight(1f), enabled = !busy) {
+                    val tree = treeUri
+                    if (tree == null) {
+                        // No folder set: fall back to the tightened file picker.
+                        pickRestoreFile.launch(RESTORE_MIME_TYPES)
+                    } else {
+                        scope.launch {
+                            val found = withContext(Dispatchers.IO) {
+                                runCatching { BackupSync.listSnapshotDocs(context, tree) }
+                                    .getOrDefault(emptyList())
+                            }
+                            if (found.isEmpty()) {
+                                // Folder has no snapshots we wrote - point at a file instead.
                                 pickRestoreFile.launch(RESTORE_MIME_TYPES)
                             } else {
-                                scope.launch {
-                                    val found = withContext(Dispatchers.IO) {
-                                        runCatching { BackupSync.listSnapshotDocs(context, tree) }
-                                            .getOrDefault(emptyList())
-                                    }
-                                    if (found.isEmpty()) {
-                                        // Folder has no snapshots we wrote - point at a file instead.
-                                        pickRestoreFile.launch(RESTORE_MIME_TYPES)
-                                    } else {
-                                        snapshots = found
-                                        showSnapshotPicker = true
-                                    }
-                                }
+                                snapshots = found
+                                showSnapshotPicker = true
                             }
-                        },
-                    )
+                        }
+                    }
+                }
+                if (treeUri != null) ActionTile("Change folder", Icons.Filled.FolderOpen, Aura.Dusk, Modifier.weight(1f), enabled = !busy) { pickFolder.launch(null) }
+            }
+        }
+
+        // #644: these .noopbak snapshots are a plain, unencrypted ZIP — pointing this folder at a cloud sync
+        // app also uploads that readable file there. Said plainly on the page, with the details in the fold.
+        item { BackupWarning(uiString(R.string.backup_unencrypted)) }
+        item {
+            FoldCard(uiString(R.string.backup_about)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(
+                        uiString(R.string.l10n_backup_sync_screen_these_backups_are_unencrypted_too_if_53e70fe8),
+                        uiString(R.string.l10n_backup_sync_screen_tip_a_desktop_drive_dropbox_app_2eaff1e3),
+                        uiString(R.string.l10n_backup_sync_screen_writes_a_fresh_dated_backup_to_bd964fc5, keep),
+                        uiString(R.string.l10n_backup_sync_screen_older_backups_beyond_this_many_are_00b7daa6),
+                        uiString(R.string.l10n_backup_sync_screen_roughly_when_the_daily_backup_runs_71de04e1),
+                        uiString(R.string.l10n_backup_sync_screen_replace_this_device_s_data_with_b8679c51),
+                    ).forEach { Text(it, style = NoopType.footnote, color = Palette.textSecondary) }
                 }
             }
         }
@@ -503,6 +414,16 @@ fun BackupSyncScreen() {
  * slips through still meets importFrom's magic-byte + Room/GRDB-origin validation before it can touch
  * the live DB.
  */
+@Composable
+private fun BackupWarning(text: String) {
+    NoopCard(tint = Palette.statusWarning) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(Icons.Filled.Warning, contentDescription = null, tint = Palette.statusWarning, modifier = Modifier.size(22.dp))
+            Text(text, style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
 /** Retention choices for the "Keep last snapshots" menu. Each snapshot is a dated .noopbak; the daily
  *  job keeps this many and prunes the oldest. Kept modest — a few days of rollback without hoarding. */
 private val KEEP_OPTIONS = listOf(1, 3, 5, 7, 10, 14)

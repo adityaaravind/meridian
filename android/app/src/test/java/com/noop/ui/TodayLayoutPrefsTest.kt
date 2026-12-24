@@ -11,6 +11,9 @@ import org.junit.Test
  */
 class TodayLayoutPrefsTest {
 
+    /** The sections of the old single home page. The ones added since are left out where a test spells out an order. */
+    private val firstSections = TodaySection.entries.take(11)
+
     @Test
     fun emptyOrUnset_yieldsDefaultOrder() {
         assertEquals(TodaySection.defaultOrder, TodayLayoutPrefs.decodeOrder(null))
@@ -31,7 +34,9 @@ class TodayLayoutPrefsTest {
             "heartRate,hero,yourCards,liveSession,synthesis,keyMetrics,workouts,recoveryVitals,journal,menstrualCycle,addedCards",
             encoded,
         )
-        assertEquals(reordered, TodayLayoutPrefs.decodeOrder(encoded))
+        assertEquals(reordered, TodayLayoutPrefs.decodeOrder(encoded).filter { it in reordered })
+        val whole = TodaySection.defaultOrder.reversed()
+        assertEquals(whole, TodayLayoutPrefs.decodeOrder(TodayLayoutPrefs.encode(whole)))
     }
 
     /** The v1 upgrade path: an order saved by the FIRST cut (6 sections — no hero/liveSession, which were
@@ -47,7 +52,7 @@ class TodayLayoutPrefsTest {
                 TodaySection.HEART_RATE, TodaySection.RECOVERY_VITALS, TodaySection.YOUR_CARDS,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
             ),
-            TodayLayoutPrefs.decodeOrder(firstCut),
+            TodayLayoutPrefs.decodeOrder(firstCut).filter { it in firstSections },
         )
     }
 
@@ -68,7 +73,7 @@ class TodayLayoutPrefsTest {
                 TodaySection.YOUR_CARDS, TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL,
                 TodaySection.ADDED_CARDS,
             ),
-            decoded,
+            decoded.filter { it in firstSections },
         )
     }
 
@@ -86,7 +91,7 @@ class TodayLayoutPrefsTest {
                 TodaySection.YOUR_CARDS, TodaySection.HEART_RATE,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
             ),
-            decoded,
+            decoded.filter { it in firstSections },
         )
     }
 
@@ -111,7 +116,7 @@ class TodayLayoutPrefsTest {
                 TodaySection.SYNTHESIS, TodaySection.KEY_METRICS, TodaySection.RECOVERY_VITALS,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
             ),
-            TodayLayoutPrefs.visibleOrder(order, "hero,workouts"),
+            TodayLayoutPrefs.visibleOrder(order, "hero,workouts").filter { it in firstSections },
         )
         assertEquals(TodaySection.entries.size, TodayLayoutPrefs.decodeOrder(order).size)
     }
@@ -143,6 +148,8 @@ class TodayLayoutPrefsTest {
                 "hero", "liveSession", "synthesis", "keyMetrics",
                 "workouts", "heartRate", "recoveryVitals", "yourCards", "menstrualCycle", "journal",
                 "addedCards",
+                "week", "movePlan", "trendEffort", "trainingLoad", "trendHrv", "trendRestingHr", "sources", "practice", "zen", "stressToday",
+                "touchTap", "touchPatterns", "touchTimer", "touchCues", "touchWater", "touchHour",
             ),
             raws,
         )

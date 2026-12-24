@@ -32,6 +32,13 @@ object LiquidMotion : SensorEventListener {
     var tilt: Double = 0.0
         private set
 
+    /** Forward and back lean in radians, measured from how the phone is usually held, clamped ±0.5.
+     *  The resting angle follows the hand slowly, so any reading posture settles to zero. */
+    @Volatile
+    var lean: Double = 0.0
+        private set
+    private var restingPitch = Double.NaN
+
     private var sensorManager: SensorManager? = null
     private var sensor: Sensor? = null
     private var started = false
@@ -72,6 +79,8 @@ object LiquidMotion : SensorEventListener {
         sensorManager = null
         sensor = null
         tilt = 0.0
+        lean = 0.0
+        restingPitch = Double.NaN
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -83,6 +92,10 @@ object LiquidMotion : SensorEventListener {
                 SensorManager.getOrientation(rotationMatrix, orientation)
                 // orientation[2] = roll ≈ side-to-side tilt of a phone held upright (the iOS attitude.roll).
                 raw = orientation[2].toDouble()
+                val pitch = orientation[1].toDouble()
+                if (restingPitch.isNaN()) restingPitch = pitch
+                restingPitch += (pitch - restingPitch) * 0.01
+                lean += (max(-0.5, min(0.5, pitch - restingPitch)) - lean) * 0.18
                 // #1004: rotationMatrix maps DEVICE → WORLD coords, so element [7] (world-z row · device-y
                 // column) = dot(world-up, screen-up) — the exact uprightness iOS reads as -gravity.y.
                 uprightness = rotationMatrix[7].toDouble()

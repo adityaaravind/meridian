@@ -282,6 +282,36 @@ Consciously Connected Breathing (CCB): inhale and exhale in one continuous loop 
                 BreathStage(BreathPhase.EXHALE, 6_000),
             ),
         ),
+        // Android only: these two have no Swift twin.
+        BreathProtocol(
+            id = "cyclic_sigh",
+            title = "Cyclic Sigh",
+            subtitle = "2s in · 1s top-up · 6s out",
+            edu = "A normal breath in, a second short sip on top, then a long, easy breath out. The sip opens parts of the lungs that a shallow breath leaves closed, and the long way out slows the heart. Of the techniques here it is the quickest to feel.",
+            sessionHint = "Three rounds already help. Five minutes a day is a good habit.",
+            mode = BreathProtocolMode.PLAYABLE,
+            category = BreathProtocolCategory.ANS,
+            recommendedDurationMs = 5 * 60_000,
+            stages = listOf(
+                BreathStage(BreathPhase.INHALE, 2_000),
+                BreathStage(BreathPhase.INHALE, 1_000, label = "Sip in"),
+                BreathStage(BreathPhase.EXHALE, 6_000),
+            ),
+        ),
+        BreathProtocol(
+            id = "long_exhale_4_8",
+            title = "Long Exhale 4-8",
+            subtitle = "4s in · 8s out · 5 br/min",
+            edu = "The way out is twice as long as the way in, with no holds. It is the gentlest road towards sleep, and you can keep it up lying down.",
+            sessionHint = "Do it in bed, with the lights off.",
+            mode = BreathProtocolMode.PLAYABLE,
+            category = BreathProtocolCategory.ANS,
+            recommendedDurationMs = 10 * 60_000,
+            stages = listOf(
+                BreathStage(BreathPhase.INHALE, 4_000),
+                BreathStage(BreathPhase.EXHALE, 8_000),
+            ),
+        ),
     )
 
     // MARK: - ANS guided (timer + edu only)
@@ -303,7 +333,7 @@ Consciously Connected Breathing (CCB): inhale and exhale in one continuous loop 
             id = "holotropic",
             title = "Holotropic",
             subtitle = "Guided · continuous connected",
-            edu = "Holotropic-style work is continuous, often rapid connected breathing in a supported setting. NOOP only offers a session timer and education — not an auto-pacer — because intensity varies widely and is normally facilitated.",
+            edu = "Holotropic-style work is continuous, often rapid connected breathing in a supported setting. Meridian only offers a session timer and education — not an auto-pacer — because intensity varies widely and is normally facilitated.",
             caution = "Not for DIY high-intensity sessions if you have trauma history, cardiovascular issues, or pregnancy without professional guidance.",
             sessionHint = "Traditional sessions are long; use a short timer here as a check-in only.",
             mode = BreathProtocolMode.GUIDED,
@@ -315,7 +345,7 @@ Consciously Connected Breathing (CCB): inhale and exhale in one continuous loop 
             id = "wim_hof",
             title = "Wim Hof",
             subtitle = "Guided · rounds + holds",
-            edu = "Wim Hof–style rounds typically use ~30 deeper breaths, then an empty hold, then a recovery inhale hold (~15s). Because holds and intensity are personal, this entry is guided: follow a trusted protocol you already know; NOOP times the session and shows reminders — it does not force breath holds.",
+            edu = "Wim Hof–style rounds typically use ~30 deeper breaths, then an empty hold, then a recovery inhale hold (~15s). Because holds and intensity are personal, this entry is guided: follow a trusted protocol you already know; Meridian times the session and shows reminders — it does not force breath holds.",
             caution = "Never practice in water or while driving. Stop if dizzy. Not medical advice.",
             sessionHint = "About 15 minutes for a few rounds.",
             mode = BreathProtocolMode.GUIDED,

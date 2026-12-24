@@ -105,11 +105,11 @@ class AlarmCountdownTest {
         val src = screenSource()
         assertTrue(
             "the window figures must re-resolve on the tick, not stay pinned to the opening instant",
-            src.contains("nowMs, targetMinutes, windowMinutes, phoneAlarmWeekdays, phoneAlarmDayOverrides,"),
+            src.contains("nowMs, skipUntil, targetMinutes, windowMinutes, phoneAlarmWeekdays, phoneAlarmDayOverrides,"),
         )
         assertTrue(
             "and they must resolve FROM that tick, not from a fresh Calendar.getInstance()",
-            src.contains("now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs },"),
+            src.contains("now = java.util.Calendar.getInstance().apply { timeInMillis = maxOf(nowMs, skipUntil) },"),
         )
     }
 

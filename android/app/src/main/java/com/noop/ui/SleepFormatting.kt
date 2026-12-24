@@ -63,7 +63,7 @@ internal fun debtColor(debt: Double?): Color = when {
  */
 internal fun debtHeadline(ledger: SleepDebtLedger): String =
     if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) "On target"
-    else "≈${durationText(ledger.magnitudeMin)}"
+    else durationText(ledger.magnitudeMin)
 
 /** Short tag beside the headline: the recurrence never creates a positive surplus. */
 internal fun debtTag(ledger: SleepDebtLedger): String = when {

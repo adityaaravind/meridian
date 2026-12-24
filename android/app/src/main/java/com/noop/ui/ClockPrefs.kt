@@ -4,6 +4,9 @@ import android.content.Context
 import android.text.format.DateFormat
 import com.noop.analytics.ClockFormat
 import com.noop.analytics.ClockFormatPreference
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * #1821: the app-side reader for the Clock format setting - the Android twin of Apple's `AppClock`.
@@ -29,4 +32,9 @@ object ClockPrefs {
     /** Resolved: the reader's explicit choice, or the device's own 12/24h switch when they said SYSTEM. */
     fun uses24Hour(context: Context): Boolean =
         ClockFormat.uses24Hour(preference(context), DateFormat.is24HourFormat(context))
+
+    /** Minutes since midnight as a time on the reader's clock: "14:30" or "2:30 PM". */
+    fun timeLabel(context: Context, minutesOfDay: Int): String =
+        LocalTime.MIDNIGHT.plusMinutes(minutesOfDay.toLong())
+            .format(DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(uses24Hour(context)), Locale.getDefault()))
 }

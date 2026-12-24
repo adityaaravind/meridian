@@ -702,7 +702,7 @@ private fun TypeStep(onPick: (DeviceType) -> Unit) {
         TypeRow(Icons.Filled.Watch, DeviceType.Whoop5MG.title, "Newer WHOOP band with live data and history sync") {
             onPick(DeviceType.Whoop5MG)
         }
-        TypeRow(Icons.Filled.Watch, DeviceType.Whoop4.title, "NOOP's primary, fully-supported band") {
+        TypeRow(Icons.Filled.Watch, DeviceType.Whoop4.title, "Meridian's primary, fully-supported band") {
             onPick(DeviceType.Whoop4)
         }
         TypeRow(Icons.Filled.FavoriteBorder, DeviceType.HrStrap.title, "Polar, Wahoo, Coospo, Garmin HRM, Amazfit Helio broadcast") {
@@ -740,7 +740,7 @@ private fun ExperimentalTierNote() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Palette.statusWarning.copy(alpha = 0.10f))
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -760,7 +760,7 @@ private fun TypeRow(icon: ImageVector, title: String, subtitle: String, onClick:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .frostedCardSurface(cornerRadius = 14.dp)
             .clickable(onClick = onClick)
             .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_title_subtitle_8d9004e8, title, subtitle) }
@@ -809,7 +809,7 @@ private fun OnePhoneWarningCard() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Palette.statusWarning.copy(alpha = 0.10f))
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -861,7 +861,7 @@ private fun PrepStep(type: DeviceType, onScan: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.statusWarning.copy(alpha = 0.10f))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -888,7 +888,7 @@ private fun PrepStep(type: DeviceType, onScan: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .frostedCardSurface(cornerRadius = 14.dp)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -905,7 +905,7 @@ private fun PrepStep(type: DeviceType, onScan: () -> Unit) {
             onClick = onScan,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Palette.accent)
                 .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_scan_for_type_title_be2c98fb, type.title) },
         ) {
@@ -919,31 +919,31 @@ private fun prepInstructions(type: DeviceType): List<String> = when (type) {
     DeviceType.Whoop4 -> listOf(
         "Put your WHOOP 4.0 on your wrist and make sure it's awake.",
         "Make sure it's NOT connected to the official WHOOP app right now.",
-        "NOOP will look for it nearby.",
+        "Meridian will look for it nearby.",
     )
     DeviceType.Whoop5MG -> listOf(
         "WHOOP 5.0 / MG bonds to one device at a time, so unpair it from the official WHOOP app first.",
         "Put the band into pairing mode, on your wrist and awake.",
-        "NOOP will look for it nearby.",
+        "Meridian will look for it nearby.",
     )
     DeviceType.HrStrap -> listOf(
         "Wake your strap. Put it on, or dampen the contacts.",
         "Make sure it isn't connected to another app (a bike computer, the brand's own app…).",
-        "NOOP will look for it nearby.",
+        "Meridian will look for it nearby.",
     )
     DeviceType.GymEquipment -> listOf(
         "Wake the machine. Start pedalling, walking or rowing so it powers on its Bluetooth.",
         "Make sure it isn't already connected to another app (Zwift, the gym's app, a bike computer…).",
-        "NOOP looks for machines that broadcast the standard Bluetooth Fitness Machine service.",
+        "Meridian looks for machines that broadcast the standard Bluetooth Fitness Machine service.",
     )
     DeviceType.Amazfit -> listOf(
         "Wake your Amazfit / Zepp band and make sure it isn't connected to the Zepp app right now.",
-        "NOOP reads live heart rate when the band exposes it. Some bands need a pairing we can't do yet. If so, we'll say so honestly.",
+        "Meridian reads live heart rate when the band exposes it. Some bands need a pairing we can't do yet. If so, we'll say so honestly.",
         "Experimental: this is best-effort. If live doesn't work, you can export from Zepp and import the file.",
     )
     DeviceType.MiBand -> listOf(
         "Wake your Mi Band and make sure it isn't connected to the Mi Fitness / Zepp Life app right now.",
-        "NOOP reads live heart rate on bands that don't require pairing. Newer bands need an auth handshake we can't do yet.",
+        "Meridian reads live heart rate on bands that don't require pairing. Newer bands need an auth handshake we can't do yet.",
         "Experimental: if your band needs pairing, we'll tell you honestly rather than show a fake reading.",
     )
     DeviceType.Garmin -> com.noop.ble.GarminBroadcast.broadcastHint
@@ -956,7 +956,7 @@ private fun prepInstructions(type: DeviceType): List<String> = when (type) {
  *  em-dashes; matches the iOS copy. */
 private val ouraPrepInstructions: List<String> = listOf(
     "Open the official Oura app and remove this ring (Oura calls it \"factory reset\" or \"unpair and " +
-        "reset\"). This wipes the ring's owner so NOOP can take it over.",
+        "reset\"). This wipes the ring's owner so Meridian can take it over.",
     "Keep the ring on the charger or on your finger so it stays awake.",
     "Make sure the Oura app is fully closed. A ring answers one owner at a time.",
     "When the ring is reset and waking, tap Scan below.",
@@ -1099,7 +1099,7 @@ private fun OuraGateStep(
         OuraAmberPanel(
             "Beta. Read this first.",
             "Local Oura support is new and we cannot test every ring here. It may not connect on your " +
-                "ring, and it can change between updates. NOOP never makes up a number. If something does " +
+                "ring, and it can change between updates. Meridian never makes up a number. If something does " +
                 "not work, it will tell you plainly.",
         )
 
@@ -1107,7 +1107,7 @@ private fun OuraGateStep(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .frostedCardSurface(cornerRadius = 14.dp)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1115,11 +1115,11 @@ private fun OuraGateStep(
             Overline("What you get")
             OuraBulletList(
                 listOf(
-                    "Your ring talks to NOOP only, fully offline, no Oura account.",
+                    "Your ring talks to Meridian only, fully offline, no Oura account.",
                     "Live heart rate, and HRV when the ring can measure it.",
                     "Overnight sleep staging, resting heart rate, skin-temperature trend, motion and " +
                         "battery, read straight off the ring.",
-                    "NOOP's own Charge, Effort and Rest, computed on your device from published methods.",
+                    "Meridian's own Charge, Effort and Rest, computed on your device from published methods.",
                 ),
             )
             Overline("What you lose")
@@ -1127,7 +1127,7 @@ private fun OuraGateStep(
                 listOf(
                     "The Oura app and your Oura account stop working with this ring. This is the point. " +
                         "You are replacing Oura.",
-                    "Oura's own Readiness and Sleep scores. NOOP does not copy them. It computes its own.",
+                    "Oura's own Readiness and Sleep scores. Meridian does not copy them. It computes its own.",
                     "Anything that needs Oura's cloud (web dashboard, Oura's coaching, shared circles).",
                     "Likely your Oura warranty and support, because the ring is no longer paired to Oura. " +
                         "Treat this as permanent.",
@@ -1139,7 +1139,7 @@ private fun OuraGateStep(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Palette.statusCritical.copy(alpha = 0.10f))
                 .clickable { onConsent(!consent) }
                 .semantics {
@@ -1169,7 +1169,7 @@ private fun OuraGateStep(
             enabled = consent,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(if (consent) Palette.accent else Palette.surfaceInset)
                 .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_continue_2e026239) },
         ) {
@@ -1203,8 +1203,8 @@ private fun OuraAdvancedKeyStep(
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         OuraAmberPanel(
             "For power users.",
-            "If you extracted your ring's 16-byte key from a previous Oura setup, NOOP can talk to the " +
-                "ring with that key WITHOUT resetting it, so the Oura app keeps working too. NOOP does not " +
+            "If you extracted your ring's 16-byte key from a previous Oura setup, Meridian can talk to the " +
+                "ring with that key WITHOUT resetting it, so the Oura app keeps working too. Meridian does not " +
                 "extract keys for you and cannot help you find one. If you do not know what this means, go " +
                 "back and use the standard setup or file import.",
         )
@@ -1235,7 +1235,7 @@ private fun OuraAdvancedKeyStep(
             enabled = parsed != null,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(if (parsed != null) Palette.accent else Palette.surfaceInset)
                 .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_scan_for_your_ring_e92b3a3b) },
         ) {
@@ -1256,7 +1256,7 @@ private fun OuraPrepStep(advanced: Boolean, onScan: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .frostedCardSurface(cornerRadius = 14.dp)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1281,7 +1281,7 @@ private fun OuraPrepStep(advanced: Boolean, onScan: () -> Unit) {
             onClick = onScan,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Palette.accent)
                 .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_scan_for_your_ring_e92b3a3b) },
         ) {
@@ -1316,7 +1316,7 @@ private fun OuraPickStep(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .frostedCardSurface(cornerRadius = 14.dp)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1363,7 +1363,7 @@ private fun OuraConfirmStep(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .frostedCardSurface(cornerRadius = 14.dp)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1404,7 +1404,7 @@ private fun OuraConfirmStep(
                 onClick = onAdopt,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.accent)
                     .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_connect_to_this_ring_02b9442b) },
             ) {
@@ -1420,7 +1420,7 @@ private fun OuraConfirmStep(
                 onClick = onAdopt,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.statusCritical.copy(alpha = 0.16f))
                     .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_take_over_this_ring_f199dc22) },
             ) {
@@ -1437,7 +1437,7 @@ private fun OuraAdoptingStep() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .frostedCardSurface(cornerRadius = 14.dp)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1461,7 +1461,7 @@ private fun OuraFailedStep(reason: String?, onTryAgain: () -> Unit, onUseFileImp
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .frostedCardSurface(cornerRadius = 14.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1472,7 +1472,7 @@ private fun OuraFailedStep(reason: String?, onTryAgain: () -> Unit, onUseFileImp
         Text(
             reason ?: "The most common cause is the ring was not fully reset in the Oura app, or the Oura " +
                 "app is still running. Reset the ring again, force-quit Oura, then try once more. If it keeps " +
-                "failing, your ring may be a generation NOOP cannot adopt yet. You can still use file import.",
+                "failing, your ring may be a generation Meridian cannot adopt yet. You can still use file import.",
             style = NoopType.subhead,
             color = Palette.textSecondary,
         )
@@ -1487,7 +1487,7 @@ private fun OuraFailedStep(reason: String?, onTryAgain: () -> Unit, onUseFileImp
                 onClick = onTryAgain,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.accent),
             ) {
                 Text(uiString(R.string.l10n_add_device_wizard_try_again_042c862e), style = NoopType.headline, color = Palette.goldDeepText)
@@ -1496,7 +1496,7 @@ private fun OuraFailedStep(reason: String?, onTryAgain: () -> Unit, onUseFileImp
                 onClick = onUseFileImport,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Palette.surfaceInset),
             ) {
                 Text(uiString(R.string.l10n_add_device_wizard_use_file_import_0e092cb4), style = NoopType.headline, color = Palette.accent)
@@ -1514,7 +1514,7 @@ private fun OuraAmberPanel(title: String, body: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Palette.statusWarning.copy(alpha = 0.10f))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1601,7 +1601,7 @@ private fun PickList(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .frostedCardSurface(cornerRadius = 14.dp)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1625,7 +1625,7 @@ private fun DiscoveredRow(name: String, subtitle: String, rssi: Int, onTap: () -
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .frostedCardSurface(cornerRadius = 12.dp)
             .clickable(onClick = onTap)
             .semantics { contentDescription = uiString(R.string.l10n_add_device_wizard_name_signal_signalbars_level_rssi_of_6aa514f6, name, SignalBars.level(rssi)) }
@@ -1662,7 +1662,7 @@ private fun ConfirmStep(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .frostedCardSurface(cornerRadius = 12.dp)
                 .padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1692,7 +1692,7 @@ private fun ConfirmStep(
             enabled = name.trim().isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(if (name.trim().isNotEmpty()) Palette.accent else Palette.surfaceInset),
         ) {
             Text(

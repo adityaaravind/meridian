@@ -38,11 +38,11 @@ internal fun buildSleepMetricPoints(
     imported: ImportedSleepSeries = ImportedSleepSeries(),
     napSleepMinByDay: Map<String, Double> = emptyMap(),
 ): List<Pair<String, Double>> {
-    val needMin = max(450.0, days.mapNotNull { it.totalSleepMin?.takeIf { m -> m > 0.0 } }.average().let { if (it.isNaN()) 480.0 else it })
+    // The same need the Rest page uses.
+    val needMin = RestScorer.personalizedNeedHours(
+        days.mapNotNull { it.totalSleepMin?.let { minutes -> minutes / 60.0 } }, null,
+    ) * 60.0
     if (key == "sleep_debt") {
-        val debtNeedMin = RestScorer.personalizedNeedHours(
-            days.mapNotNull { it.totalSleepMin?.let { minutes -> minutes / 60.0 } }, null,
-        ) * 60.0
         return SleepDebt.debtSeries(
             series = days.map { day ->
                 day.day to SleepDebt.creditedSleepMin(
@@ -50,7 +50,7 @@ internal fun buildSleepMetricPoints(
                     napSleepMinByDay[day.day] ?: 0.0,
                 )
             },
-            needHours = debtNeedMin / 60.0,
+            needHours = needMin / 60.0,
             importedDebtMin = imported.debtMin,
         )
     }

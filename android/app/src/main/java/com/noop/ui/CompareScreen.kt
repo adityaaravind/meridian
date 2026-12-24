@@ -1,13 +1,16 @@
 package com.noop.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +31,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,13 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,8 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.data.DailyMetric
 import com.noop.data.MoodStore
 import com.noop.ingest.NutritionCsvImporter
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -296,7 +290,7 @@ private val seriesPalette: List<Color> =
 
 /**
  * One selected metric, resolved over the active window: its descriptor, the windowed
- * (day,value) rows, a stable display color, and its real min/max.
+ * (day,value) rows and a stable display color.
  */
 private data class CompareSeries(
     val metric: CompareMetric,
@@ -304,20 +298,7 @@ private data class CompareSeries(
     val rows: List<Pair<String, Double>>,
 ) {
     val id: String get() = metric.id
-    val values: List<Double> get() = rows.map { it.second }
-    val realMin: Double get() = values.minOrNull() ?: 0.0
-    val realMax: Double get() = values.maxOrNull() ?: 0.0
-
-    /** Min–max normalize a value into 0…1 within this series' window. Flat → mid-line. */
-    fun normalized(v: Double): Double {
-        val lo = realMin
-        val hi = realMax
-        if (hi <= lo) return 0.5
-        return ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0)
-    }
 }
-
-// MARK: - Day arithmetic (fixed UTC, deterministic — mirrors compareDayParser/slice)
 
 /** "yyyy-MM-dd" → ordinal day count (days since a fixed epoch), or null if unparseable. */
 private fun dayOrdinal(day: String): Long? {
@@ -488,7 +469,7 @@ fun CompareScreen(vm: AppViewModel) {
         // ── Metric picker section (chips + range control)
         item {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            SectionHeader("Metrics", overline = "Overlay 2-4 signals")
+            SectionHeader("Metrics", overline = "Pick 2 to 4")
             NoopCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                     SegmentedPillControl(
@@ -559,7 +540,7 @@ fun CompareScreen(vm: AppViewModel) {
 
         if (selected.size < minSelection) {
             item {
-                EmptyNote("Pick at least two metrics above to overlay them and read how they move together.")
+                EmptyNote("Pick at least two metrics above to see how they move together.")
             }
         } else {
             val nonEmpty = activeSeries.filter { it.rows.isNotEmpty() }
@@ -790,429 +771,60 @@ private fun MetricChip(
 
 // MARK: - Overlay chart section
 
-@Composable
-private fun OverlaySection(
-    series: List<CompareSeries>,
-    range: CompareRange,
-    anyWidened: Boolean,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Overlay", overline = range.phrase, trailing = "${series.size} series")
-        // Anchor the overlay card to the brand-green chrome world; each line keeps its own categorical
-        // series colour so the overlaid lines stay distinguishable against the wash.
-        NoopCard(tint = Palette.accent) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Overline("Normalized overlay")
-                Text(
-                    if (anyWidened) {
-                        "Each line min-max normalized · sparse series widened past ${range.phrase}"
-                    } else {
-                        "Each line min-max normalized within ${range.phrase}"
-                    },
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
-
-                OverlayChart(
-                    series = series,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(Metrics.chartHeight),
-                )
-
-                // Endpoint axis labels (low / high), mirroring the normalized macOS y-axis.
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("low", style = NoopType.footnote, color = Palette.textTertiary)
-                    Spacer(Modifier.weight(1f))
-                    Text("high", style = NoopType.footnote, color = Palette.textTertiary)
-                }
-
-                HorizontalDivider(color = Palette.hairline)
-
-                // Legend with real per-series min/max.
-                Legend(series)
-            }
-        }
-    }
-}
-
 /**
- * Multi-line normalized overlay drawn on a Compose Canvas. Each series is min–max
- * scaled into 0…1 within its own window, then placed on a shared day x-axis spanning
- * the union of all days present, so different units share one chart.
+ * One row of bars per metric over the same days, so what moved together stands in one column. Every row has its
+ * own scale: bars compare a metric with itself. Tap a column to read all metrics of that time.
  */
 @Composable
-private fun OverlayChart(series: List<CompareSeries>, modifier: Modifier) {
-    // PERF (#scroll-jank — drawing-bound): the old draw lambda re-parsed every day string (dayOrdinal)
-    // and re-normalised every value on EVERY frame, then rebuilt each series' Path. Precompute the
-    // expensive, size-INDEPENDENT part once per `series` change: the parsed (ordinal, normalized) pairs
-    // and the shared x-domain. The math is byte-identical to the old per-point computation; only its
-    // timing moves out of the hot draw loop.
-    val prepared = remember(series) {
-        // Per series: its rows reduced to (ordinal, norm0to1) pairs, dropping unparseable days exactly
-        // as the old `mapNotNull { dayOrdinal(...) }` did — same order, same drop rule, same normalize.
-        val perSeries = series.map { s ->
-            val points = s.rows.mapNotNull { (day, value) ->
-                val ord = dayOrdinal(day) ?: return@mapNotNull null
-                OverlayPreparedPoint(
-                    day = day,
-                    ordinal = ord,
-                    normalized = s.normalized(value).toFloat().coerceIn(0f, 1f),
-                    value = value,
-                )
-            }
-            OverlayPreparedSeries(color = s.color, points = points, source = s)
-        }
-        val dayOrdinals = linkedMapOf<String, Long>()
-        perSeries.forEach { preparedSeries ->
-            preparedSeries.points.forEach { point -> dayOrdinals[point.day] = point.ordinal }
-        }
-        val dayIndex = dayOrdinals.entries
-            .map { it.key to it.value }
-            .sortedBy { it.second }
-        val allOrds = dayIndex.map { it.second }
-        OverlayPrepared(
-            minOrd = allOrds.minOrNull(),
-            maxOrd = allOrds.maxOrNull(),
-            dayIndex = dayIndex,
-            perSeries = perSeries,
-        )
-    }
-    var selectedDay by remember(prepared) { mutableStateOf<String?>(null) }
-
-    fun selectDay(x: Float, width: Float) {
-        selectedDay = nearestCompareDayForX(
-            dayIndex = prepared.dayIndex,
-            minOrd = prepared.minOrd,
-            maxOrd = prepared.maxOrd,
-            width = width,
-            x = x,
-        )
-    }
-
-    val selectionModifier = Modifier
-        .pointerInput(prepared.dayIndex) {
-            detectTapGestures(onTap = { offset -> selectDay(offset.x, size.width.toFloat()) })
-        }
-        .pointerInput(prepared.dayIndex) {
-            detectHorizontalDragGestures(
-                onDragStart = { start -> selectDay(start.x, size.width.toFloat()) },
-                onHorizontalDrag = { change, _ ->
-                    selectDay(change.position.x, size.width.toFloat())
-                    change.consume()
-                },
-                onDragEnd = { selectedDay = null },
-                onDragCancel = { selectedDay = null },
-            )
-        }
-
-    // Build the per-series Paths in drawWithCache — rebuilt only when the prepared pairs or the canvas
-    // size change (NOT on unrelated recompositions), instead of allocating a fresh Path every frame.
-    Box(
-        modifier = modifier.then(selectionModifier),
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithCache {
-                    val w = size.width
-                    val h = size.height
-                    val topPad = 6f
-                    val usableH = (h - topPad * 2f).coerceAtLeast(1f)
-                    val minOrd = prepared.minOrd
-                    val maxOrd = prepared.maxOrd
-
-                    // Pre-place each series' pixel points + Path once (size-dependent, so it lives here, keyed
-                    // on size by drawWithCache). x/y formulas are identical to the old per-frame computation.
-                    data class Built(val color: Color, val path: Path?, val singleDot: Offset?, val last: Offset?)
-                    val built = if (minOrd != null && maxOrd != null) {
-                        val span = (maxOrd - minOrd).coerceAtLeast(1L).toFloat()
-                        prepared.perSeries.map { preparedSeries ->
-                            val pts = preparedSeries.points.map { point ->
-                                val x = if (maxOrd > minOrd) {
-                                    (point.ordinal - minOrd).toFloat() / span * w
-                                } else {
-                                    w / 2f
-                                }
-                                val y = topPad + (1f - point.normalized) * usableH
-                                Offset(x, y)
-                            }
-                            when {
-                                pts.size < 2 -> Built(preparedSeries.color, null, pts.firstOrNull(), null)
-                                else -> {
-                                    val path = Path().apply {
-                                        moveTo(pts.first().x, pts.first().y)
-                                        for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-                                    }
-                                    Built(preparedSeries.color, path, null, pts.last())
-                                }
-                            }
-                        }
-                    } else {
-                        emptyList()
-                    }
-
-                    val gridColor = Palette.hairline.copy(alpha = 0.4f)
-                    val tipCore = Palette.tipCore
-
-                    onDrawBehind {
-                        if (w <= 0f || h <= 0f) return@onDrawBehind
-
-                        // Faint low / mid / high gridlines.
-                        for (f in listOf(0f, 0.5f, 1f)) {
-                            val y = topPad + (1f - f) * usableH
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(0f, y),
-                                end = Offset(w, y),
-                                strokeWidth = 1f,
-                            )
-                        }
-
-                        if (minOrd == null || maxOrd == null) return@onDrawBehind
-
-                        built.forEach { b ->
-                            if (b.singleDot != null) {
-                                // A single point still renders as a dot so the series is visible.
-                                drawCircle(b.color, radius = 3.5f, center = b.singleDot)
-                                return@forEach
-                            }
-                            if (b.path != null) {
-                                drawPath(
-                                    path = b.path,
-                                    color = b.color,
-                                    style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                                )
-                            }
-                            // Bevel "now" end-cap on this series' latest point — soft halo + bright core + white centre.
-                            b.last?.let { last ->
-                                drawCircle(color = b.color.copy(alpha = 0.30f), radius = 8f, center = last)
-                                drawCircle(color = b.color.copy(alpha = 0.65f), radius = 5f, center = last)
-                                drawCircle(color = tipCore, radius = 2.2f, center = last)
-                            }
-                        }
-                    }
-                },
-        )
-
-        val selectedOrdinal = selectedDay?.let { day ->
-            prepared.dayIndex.firstOrNull { it.first == day }?.second
-        }
-        if (selectedDay != null && selectedOrdinal != null && prepared.minOrd != null && prepared.maxOrd != null) {
-            val selected = selectedDay!!
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) return@Canvas
-                val minOrd = prepared.minOrd
-                val maxOrd = prepared.maxOrd
-                val span = (maxOrd - minOrd).coerceAtLeast(1L).toFloat()
-                val x = if (maxOrd > minOrd) {
-                    (selectedOrdinal - minOrd).toFloat() / span * w
-                } else {
-                    w / 2f
-                }
-                val topPad = 6f
-                val usableH = (h - topPad * 2f).coerceAtLeast(1f)
-
-                drawLine(
-                    color = Palette.hairlineStrong,
-                    start = Offset(x, 0f),
-                    end = Offset(x, h),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                prepared.perSeries.forEach { preparedSeries ->
-                    preparedSeries.pointsByDay[selected]?.let { point ->
-                        val y = topPad + (1f - point.normalized) * usableH
-                        drawCircle(
-                            color = Palette.surfaceBase,
-                            radius = 5.dp.toPx(),
-                            center = Offset(x, y),
-                        )
-                        drawCircle(
-                            color = preparedSeries.color,
-                            radius = 3.5.dp.toPx(),
-                            center = Offset(x, y),
-                        )
-                    }
-                }
-            }
-
-            val selectedFraction = if (prepared.maxOrd > prepared.minOrd) {
-                (selectedOrdinal - prepared.minOrd).toFloat() / (prepared.maxOrd - prepared.minOrd).toFloat()
-            } else {
-                0.5f
-            }
-            CompareChartTooltip(
-                day = selected,
-                series = prepared.perSeries,
-                modifier = Modifier
-                    .align(if (selectedFraction < 0.5f) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(4.dp),
-            )
-        }
-    }
-}
-
-/** Pre-parsed overlay inputs (size-independent): the shared x-domain + each series' (ordinal, norm) pairs. */
-private data class OverlayPrepared(
-    val minOrd: Long?,
-    val maxOrd: Long?,
-    val dayIndex: List<Pair<String, Long>>,
-    val perSeries: List<OverlayPreparedSeries>,
-)
-
-private data class OverlayPreparedPoint(
-    val day: String,
-    val ordinal: Long,
-    val normalized: Float,
-    val value: Double,
-)
-
-private data class OverlayPreparedSeries(
-    val color: Color,
-    val points: List<OverlayPreparedPoint>,
-    val source: CompareSeries,
-) {
-    val pointsByDay: Map<String, OverlayPreparedPoint> = points.associateBy { it.day }
-}
-
-/**
- * Maps a chart x-coordinate to the nearest day that has at least one value. The union may be sparse
- * or irregular, so selecting by list index would snap to the wrong date; use the plotted day domain.
- * Ties choose the earlier day, matching the Apple Compare chart.
- */
-internal fun nearestCompareDayForX(
-    dayIndex: List<Pair<String, Long>>,
-    minOrd: Long?,
-    maxOrd: Long?,
-    width: Float,
-    x: Float,
-): String? {
-    if (dayIndex.isEmpty() || minOrd == null || maxOrd == null || width <= 0f) return null
-    if (dayIndex.size == 1 || maxOrd <= minOrd) return dayIndex.first().first
-
-    // Promote before division: Float rounding at an exact midpoint (e.g. 60f / 100f) can land just
-    // above the tie and incorrectly select the later day.
-    val fraction = (x.toDouble() / width.toDouble()).coerceIn(0.0, 1.0)
-    val target = minOrd.toDouble() + fraction * (maxOrd - minOrd).toDouble()
-    var low = 0
-    var high = dayIndex.size
-    while (low < high) {
-        val mid = (low + high) / 2
-        if (dayIndex[mid].second < target) low = mid + 1 else high = mid
-    }
-    if (low == 0) return dayIndex.first().first
-    if (low == dayIndex.size) return dayIndex.last().first
-    val before = dayIndex[low - 1]
-    val after = dayIndex[low]
-    return if (target - before.second <= after.second - target) before.first else after.first
-}
-
-@Composable
-private fun CompareChartTooltip(
-    day: String,
-    series: List<OverlayPreparedSeries>,
-    modifier: Modifier = Modifier,
-) {
+private fun OverlaySection(series: List<CompareSeries>, range: CompareRange, anyWidened: Boolean) {
     val context = LocalContext.current
     val unitSystem = UnitPrefs.system(context)
     val tempUnit = UnitPrefs.temperature(context)
-    val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = modifier
-            .width(220.dp)
-            .clip(shape)
-            .background(Palette.surfaceOverlay)
-            .border(1.dp, Palette.hairline, shape)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(
-            prettyCompareDay(day),
-            style = NoopType.footnote,
-            color = Palette.textTertiary,
-        )
-        series.forEach { preparedSeries ->
-            val source = preparedSeries.source
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(preparedSeries.color),
-                )
-                Text(
-                    source.metric.title,
-                    style = NoopType.caption,
-                    color = Palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    preparedSeries.pointsByDay[day]?.value?.let {
-                        source.metric.format(it, unitSystem, tempUnit)
-                    } ?: "\u2014",
-                    style = NoopType.captionNumber,
-                    color = Palette.textPrimary,
-                    maxLines = 1,
-                )
-            }
-        }
+    val (period, rows) = remember(series) { sharedPeriodBars(series.map { it.rows }) }
+    val count = rows.firstOrNull()?.size ?: return
+    var picked by remember(rows) { mutableIntStateOf(-1) }
+    val quiet = Palette.textSecondary
+    val density = LocalDensity.current
+    val name = remember(quiet, density) { AuraFonts.paint(context, with(density) { 12.sp.toPx() }, quiet).apply { textAlign = android.graphics.Paint.Align.CENTER } }
+    val pick = Modifier.pointerInput(rows) {
+        detectTapGestures { at -> (at.x / size.width * count).toInt().coerceIn(0, count - 1).let { picked = if (it == picked) -1 else it } }
     }
-}
-
-// Device locale so the weekday/month names translate (a non-English user shouldn't see an English
-// tooltip date). Same pattern + device locale as the iOS twin, so both localize consistently.
-private val compareTooltipDateFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())
-
-private fun prettyCompareDay(day: String): String =
-    runCatching { LocalDate.parse(day).format(compareTooltipDateFormatter) }.getOrDefault(day)
-
-@Composable
-private fun Legend(series: List<CompareSeries>) {
-    // Imperial/Metric display preference (D#103). Only weight/lean mass (kg) and skin temp (°C) in the
-    // catalog carry a convertible unit; the min–max labels re-label under the toggle. Display-only.
-    val context = LocalContext.current
-    val unitSystem = UnitPrefs.system(context)
-    val tempUnit = UnitPrefs.temperature(context)
-    Column {
-        series.forEachIndexed { idx, s ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(14.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(s.color),
-                )
-                Text(
-                    s.metric.title,
-                    style = NoopType.subhead,
-                    color = Palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    uiString(R.string.l10n_compare_screen_s_metric_format_s_realmin_unitsystem_0da2a1f2, s.metric.format(s.realMin, unitSystem, tempUnit), s.metric.format(s.realMax, unitSystem, tempUnit)),
-                    style = NoopType.captionNumber,
-                    color = Palette.textSecondary,
-                )
+    NoopCard(tint = Palette.accent) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column {
+                Text(uiString(R.string.compare_side_by_side), style = AuraType.cardTitle, color = Palette.textPrimary)
+                val shown = rows.firstNotNullOfOrNull { it.getOrNull(picked) }
+                Text(if (shown != null) barDates(shown) else uiString(period.note), style = NoopType.footnote, color = quiet)
             }
-            if (idx < series.size - 1) HorizontalDivider(color = Palette.hairline)
+            series.forEachIndexed { k, s ->
+                val bars = rows[k]
+                val values = bars.mapNotNull { it.value }
+                val newest = bars.indexOfLast { it.value != null }
+                val lit = if (picked >= 0) picked else newest
+                val number = bars.getOrNull(lit)?.value?.let { s.metric.format(it, unitSystem, tempUnit) } ?: "--"
+                Column(Modifier.clearAndSetSemantics { contentDescription = listOf(s.metric.title, number).joinToString(" ") }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.metric.title, style = NoopType.subhead, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(number, style = NoopType.title2, color = Palette.textPrimary, maxLines = 1)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(64.dp).then(pick)) {
+                        if (values.isEmpty()) return@Canvas
+                        val slot = size.width / count
+                        val low = values.min()
+                        val spread = values.max() - low
+                        bars.forEachIndexed { i, b ->
+                            val top = b.value?.let { size.height * (0.75f - if (spread > 0) 0.75f * ((it - low) / spread).toFloat() else 0.4f) }
+                            bar((i + 0.5f) * slot, size.height, minOf(slot * 0.62f, 34.dp.toPx()), top, if (i == lit) Aura.Lime else s.color)
+                        }
+                    }
+                }
+            }
+            val names = barNames(period, rows.first())
+            Canvas(Modifier.fillMaxWidth().height(14.dp).then(pick)) {
+                val slot = size.width / count
+                names.forEachIndexed { i, n -> drawContext.canvas.nativeCanvas.drawText(fit(n, name, slot), (i + 0.5f) * slot, size.height - 2.dp.toPx(), name) }
+            }
+            if (anyWidened) Text(uiString(R.string.compare_widened, range.phrase), style = NoopType.footnote, color = quiet)
         }
     }
 }

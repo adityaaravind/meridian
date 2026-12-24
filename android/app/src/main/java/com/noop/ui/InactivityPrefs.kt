@@ -28,7 +28,6 @@ object InactivityPrefs {
     const val ENABLED = "inactivity.enabled"
     const val THRESHOLD_MIN = "inactivity.thresholdMinutes"
     const val RENUDGE_MIN = "inactivity.reNudgeMinutes"
-    const val BUZZ_LOOPS = "inactivity.buzzLoops"
     const val ACTIVE_HOURS_ENABLED = "inactivity.activeHoursEnabled"
     const val ACTIVE_START_MIN = "inactivity.activeStartMinutes"
     const val ACTIVE_END_MIN = "inactivity.activeEndMinutes"
@@ -42,7 +41,6 @@ object InactivityPrefs {
     // Defaults (match SedentaryDetector / the PR #419 numbers).
     const val DEFAULT_THRESHOLD_MIN = SedentaryDetector.DEFAULT_THRESHOLD_MINUTES   // 45
     const val DEFAULT_RENUDGE_MIN = SedentaryDetector.DEFAULT_RENUDGE_MINUTES        // 30
-    const val DEFAULT_BUZZ_LOOPS = SedentaryDetector.DEFAULT_BUZZ_LOOPS              // 2
     const val DEFAULT_ACTIVE_START_MIN = SedentaryDetector.DEFAULT_ACTIVE_START_MIN  // 09:00
     const val DEFAULT_ACTIVE_END_MIN = SedentaryDetector.DEFAULT_ACTIVE_END_MIN      // 17:00
 
@@ -59,7 +57,6 @@ object InactivityPrefs {
     fun enabled(ctx: Context) = getBool(ctx, ENABLED, false)
     fun thresholdMinutes(ctx: Context) = getInt(ctx, THRESHOLD_MIN, DEFAULT_THRESHOLD_MIN)
     fun reNudgeMinutes(ctx: Context) = getInt(ctx, RENUDGE_MIN, DEFAULT_RENUDGE_MIN)
-    fun buzzLoops(ctx: Context) = getInt(ctx, BUZZ_LOOPS, DEFAULT_BUZZ_LOOPS)
     fun activeHoursEnabled(ctx: Context) = getBool(ctx, ACTIVE_HOURS_ENABLED, true)
     fun activeStartMinutes(ctx: Context) = getInt(ctx, ACTIVE_START_MIN, DEFAULT_ACTIVE_START_MIN)
     fun activeEndMinutes(ctx: Context) = getInt(ctx, ACTIVE_END_MIN, DEFAULT_ACTIVE_END_MIN)
@@ -76,7 +73,6 @@ object InactivityPrefs {
         notificationsMasterOn = NotifPrefs.getBool(ctx, NotifPrefs.MASTER, false),
         thresholdMinutes = thresholdMinutes(ctx),
         reNudgeMinutes = reNudgeMinutes(ctx),
-        buzzLoops = buzzLoops(ctx),
         activeHoursEnabled = activeHoursEnabled(ctx),
         activeStartMinutes = activeStartMinutes(ctx),
         activeEndMinutes = activeEndMinutes(ctx),

@@ -107,6 +107,14 @@ class SmartAlarmStore(private val prefs: SharedPreferences) {
         get() = prefs.getLong(KEY_WINDOW_START_MS, 0L)
         set(v) = prefs.edit().putLong(KEY_WINDOW_START_MS, v).apply()
 
+    /** The next alarm the user chose to sleep through (epoch ms). Everything up to it stays silent; 0 when none (#1611). */
+    var skipUntilMs: Long
+        get() = prefs.getLong("alarm.skipUntilMs", 0L)
+        set(v) = prefs.edit().putLong("alarm.skipUntilMs", v).apply()
+
+    /** The moment to look for the next alarm from: now, or the skipped one while it is still ahead. */
+    fun searchFromMs(nowMs: Long = System.currentTimeMillis()): Long = maxOf(nowMs, skipUntilMs)
+
     companion object {
         private const val PREFS = "noop_smart_alarm"
         private const val KEY_ENABLED = "alarm.enabled"

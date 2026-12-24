@@ -76,4 +76,11 @@ class SleepConsistencyParityTest {
         val m = consistencySeries(sessions)
         assertEquals(100.0, m.latest!!, 1e-9)
     }
+
+    /** A nap is not a bedtime: an afternoon nap must not make steady nights look irregular. */
+    @Test fun napsDoNotCountAsBedtimes() {
+        val nights = (1..3).map { session(ts(2026, 5, it, 23, 0)) }
+        val nap = SleepSession(deviceId = "my-whoop", startTs = ts(2026, 5, 3, 14, 0), endTs = ts(2026, 5, 3, 14, 40))
+        assertEquals(100.0, consistencySeries(nights + nap).latest!!, 1e-9)
+    }
 }

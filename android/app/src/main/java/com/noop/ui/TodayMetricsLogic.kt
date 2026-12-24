@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.analytics.WeightReading
+import com.noop.data.MetricSeriesRow
 import androidx.annotation.StringRes
 import com.noop.R
 import com.noop.analytics.ProfileWeightSync
@@ -79,9 +81,12 @@ internal fun latestWeightKg(
     apple: List<AppleDaily>,
     healthConnect: List<AppleDaily>,
     healthConnectOnly: Boolean = false,
+    logged: List<MetricSeriesRow> = emptyList(),
 ): Double? {
     val rows = if (healthConnectOnly) healthConnect else apple + healthConnect
-    return ProfileWeightSync.newest(HealthConnectWeightSync.weightReadings(rows))?.kg
+    // First, so a weight typed in here wins over an imported one of the same day (#2806).
+    val own = if (healthConnectOnly) emptyList() else logged.map { WeightReading(it.day, it.value) }
+    return ProfileWeightSync.newest(own + HealthConnectWeightSync.weightReadings(rows))?.kg
 }
 
 /**

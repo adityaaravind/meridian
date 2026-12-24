@@ -24,11 +24,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.noop.R
 import com.noop.analytics.CircadianEngine
@@ -96,14 +96,14 @@ fun BodyClockDialCard(
             // "N h later than your body clock" and there was no way to check that against the picture
             // (#2350). Paint hoisted and remembered, the idiom `Charts.kt` uses for canvas text.
             val density = LocalDensity.current
-            val labelPaint = remember(density) {
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Palette.textTertiary.toArgb()
+            val context = LocalContext.current
+            val labelColor = Palette.textTertiary
+            val labelPaint = remember(density, labelColor) {
+                AuraFonts.paint(context, with(density) { 10.dp.toPx() }, labelColor).apply {
                     // dp, NOT sp. sp scales with the system font scale, and these numerals sit in a
                     // fixed-radius canvas with 3.5 dp of clearance to the ticks, so a large font setting
                     // would grow them straight into the collision this change removes. Twin of the Swift
                     // fixed point size.
-                    textSize = with(density) { 10.dp.toPx() }
                     textAlign = android.graphics.Paint.Align.CENTER
                 }
             }

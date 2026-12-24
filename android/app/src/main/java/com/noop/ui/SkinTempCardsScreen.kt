@@ -1,10 +1,8 @@
 package com.noop.ui
 
+import androidx.compose.ui.platform.LocalContext
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,7 +24,6 @@ import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -455,14 +450,15 @@ private fun headsUpTitle(level: IllnessSignalEngine.Level): String = when (level
 
 // MARK: - Formatting helpers (locale-free, matching the engine's own helpers)
 
-/** Render a fractional clock hour as "HH:MM". */
+/** A fractional clock hour as a time on the reader's clock. */
+@Composable
 private fun clockString(hour: Double): String {
     var h = hour % 24.0
     if (h < 0) h += 24.0
     var hh = h.toInt()
     var mm = ((h - hh) * 60.0).roundToInt()
     if (mm == 60) { mm = 0; hh = (hh + 1) % 24 }
-    return "%02d:%02d".format(hh, mm)
+    return ClockPrefs.timeLabel(LocalContext.current, hh * 60 + mm)
 }
 
 /** "12 Jun" from a "yyyy-MM-dd" key (display only; the engine math stays UTC). */

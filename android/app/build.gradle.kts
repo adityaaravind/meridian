@@ -26,8 +26,8 @@ android {
         applicationId = "com.noop.whoop"
         minSdk = 26
         targetSdk = 34
-        versionCode = 558
-        versionName = "12.1.0"
+        versionCode = 559
+        versionName = "1.0-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -91,7 +91,6 @@ android {
             // .debug staging build. A real release (no property) keeps the true com.noop.whoop id.
             if (isStagingRelease) {
                 applicationIdSuffix = ".staging"
-                versionNameSuffix = "-staging"
             }
         }
     }

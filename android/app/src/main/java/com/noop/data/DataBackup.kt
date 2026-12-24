@@ -37,10 +37,9 @@ import java.util.zip.ZipOutputStream
  * plain `.sqlite` / `.noopdb` (SQLite magic) and handle both, so old backups keep
  * working. Validates the extracted/direct SQLite header, the backup's origin, AND its
  * structural integrity (`PRAGMA quick_check`, #1014) before touching the live DB.
- * Closes the live Room singleton, snapshots the current db, overwrites it with the
- * chosen one, drops the stale `-wal` / `-shm` sidecars, then re-verifies the landed
- * file and rolls back to the snapshot automatically if the copy tore (#1014). The
- * caller then instructs the user to restart the app so Room re-opens the new file fresh.
+ * Closes the live Room singleton and renames the verified file over the current db, so an
+ * interruption at any point leaves one complete database (see [WhoopDatabase.replaceFile]). The
+ * caller then restarts the app so Room re-opens the new file fresh.
  */
 object DataBackup {
 
@@ -260,7 +259,7 @@ object DataBackup {
         // connection (WAL allows concurrent readers). Twin of the Apple writeVerifiedBackupZip.
         sqliteQuickCheckFailure(dbFile)?.let { complaint ->
             throw IOException(
-                "Couldn't export: the NOOP database failed its integrity check, so a backup of it " +
+                "Couldn't export: the Meridian database failed its integrity check, so a backup of it " +
                     "would not restore. Export the WHOOP-format CSV instead to save what's still " +
                     "readable. (SQLite: ${readableComplaint(complaint)})"
             )
@@ -361,14 +360,18 @@ object DataBackup {
         )
     }
 
+    /** Where a restore stages its database. [com.noop.NoopApplication] clears a leftover at launch. */
+    fun stagedDatabase(context: Context): File =
+        File(context.getDatabasePath(WhoopDatabase.DB_NAME).path + ".import")
+
     /**
      * Replace the live database with the backup at [uri].
      *
      * Accepts both the new `.noopbak` (ZIP) format and legacy plain `.sqlite`/`.noopdb`
      * files so older backups keep working after the format upgrade.
      *
-     * On any error the current database is left exactly as it was. On success the caller
-     * MUST instruct the user to fully restart the app.
+     * On any error the current database is left exactly as it was. On success the process MUST
+     * restart, so UI code calls [com.noop.ui.restoreAndRestart] instead of this.
      */
     fun importFrom(context: Context, uri: Uri, allowOversize: Boolean = false): ImportResult {
         val appContext = context.applicationContext
@@ -379,7 +382,7 @@ object DataBackup {
         try {
             val read = resolver.openInputStream(uri)?.use { readFully(it, header) }
                 ?: return ImportResult.Failed("Could not open the chosen file.")
-            if (read < 4) return ImportResult.Failed("That file is not a NOOP backup.")
+            if (read < 4) return ImportResult.Failed("That file is not a Meridian backup.")
         } catch (e: IOException) {
             return ImportResult.Failed("Could not read the chosen file: ${e.message}")
         }
@@ -390,7 +393,9 @@ object DataBackup {
         //    function) so it can be exercised under real file I/O in unit tests without Room/Context.
         //    A `settings.json` entry (#1000) is staged alongside when present; the stale-delete first
         //    matters, or a leftover from an earlier import could masquerade as THIS backup's settings.
-        val tempSqlite = File(appContext.cacheDir, "import-extract.sqlite")
+        //    Staged beside the live database, because step 4's rename is only atomic within one folder.
+        val tempSqlite = stagedDatabase(appContext)
+        tempSqlite.parentFile?.mkdirs()
         val tempSettings = File(appContext.cacheDir, "import-settings.json")
         tempSettings.delete()
         try {
@@ -415,7 +420,7 @@ object DataBackup {
                     )
                 }
                 StageResult.NOT_A_BACKUP -> return ImportResult.Failed(
-                    "That file is not a NOOP backup - it doesn't look like a .noopbak archive or a SQLite database."
+                    "That file is not a Meridian backup - it doesn't look like a .noopbak archive or a SQLite database."
                 )
             }
         } catch (e: IOException) {
@@ -428,7 +433,7 @@ object DataBackup {
         if (!isValidSqliteHeader(tempSqlite)) {
             tempSqlite.delete()
             tempSettings.delete()
-            return ImportResult.Failed("The backup archive doesn't contain a valid NOOP database.")
+            return ImportResult.Failed("The backup archive doesn't contain a valid Meridian database.")
         }
 
         // 3b. Origin check (parity with the Apple side's GRDB-origin rejection). The SQLite magic
@@ -443,7 +448,7 @@ object DataBackup {
                 return rejectForeign(
                     tempSqlite,
                     tempSettings,
-                    "This isn't a NOOP backup from this app. It looks like a backup from the Mac or " +
+                    "This isn't a Meridian backup from this app. It looks like a backup from the Mac or " +
                         "iOS NOOP app (it carries that platform's migration bookkeeping). Restoring it here " +
                         "would strand your store. To move your history across platforms, export the " +
                         "WHOOP-format CSV on the other device (Settings → Export data) and import that here.",
@@ -453,8 +458,8 @@ object DataBackup {
                     return rejectForeign(
                         tempSqlite,
                         tempSettings,
-                        "This isn't a NOOP backup from this app. It's missing the database bookkeeping a " +
-                            "NOOP backup carries (it looks like another app's database). Restoring it would " +
+                        "This isn't a Meridian backup from this app. It's missing the database bookkeeping a " +
+                            "Meridian backup carries (it looks like another app's database). Restoring it would " +
                             "strand your store.",
                     )
                 }
@@ -479,74 +484,17 @@ object DataBackup {
             )
         }
 
-        val dbFile = appContext.getDatabasePath(WhoopDatabase.DB_NAME)
-        val walFile = File(dbFile.path + "-wal")
-        val shmFile = File(dbFile.path + "-shm")
-        val rollbackFile = File(dbFile.path + ".import-bak")
-
-        // 4. Close the live Room singleton so the file handles are released.
-        WhoopDatabase.close()
-
-        // 5. Snapshot the current db so a failed copy can be rolled back.
+        // 4. Swap the verified file in with one rename, so an interrupted restore leaves either the old
+        //    database or the new one, never a half-written mix.
         try {
-            rollbackFile.delete()
-            if (dbFile.exists()) dbFile.copyTo(rollbackFile, overwrite = true)
+            WhoopDatabase.replaceFile(appContext, tempSqlite)
         } catch (e: IOException) {
-            tempSqlite.delete()
-            tempSettings.delete()
-            return ImportResult.Failed("Could not back up the current data: ${e.message}")
-        }
-
-        // 6. Overwrite the db file with the extracted backup, then drop the stale sidecars.
-        try {
-            dbFile.parentFile?.mkdirs()
-            tempSqlite.copyTo(dbFile, overwrite = true)
-            walFile.delete()
-            shmFile.delete()
-        } catch (e: IOException) {
-            runCatching { if (rollbackFile.exists()) rollbackFile.copyTo(dbFile, overwrite = true) }
-            rollbackFile.delete()
             tempSqlite.delete()
             tempSettings.delete()
             return ImportResult.Failed("Import failed, your data is unchanged: ${e.message}")
         }
 
-        // 6b. #1014 defence-in-depth, post-swap: re-verify the file that actually LANDED at the live
-        //     path with a second read-only quick_check. The staged file was verified in 3c, but the
-        //     copy itself can tear — disk-full mid-copy, a dying flash chip, the process killed at
-        //     the wrong instant — and the next launch would meet a corrupt store (which, before the
-        //     CorruptionPreservingOpenHelperFactory below, the platform would then silently DELETE).
-        //     On failure, roll back to the `.import-bak` snapshot automatically and say so.
-        sqliteQuickCheckFailure(dbFile)?.let { complaint ->
-            tempSqlite.delete()
-            tempSettings.delete()
-            walFile.delete()
-            shmFile.delete()
-            val message: String
-            if (rollbackFile.exists()) {
-                if (runCatching { rollbackFile.copyTo(dbFile, overwrite = true) }.isSuccess) {
-                    rollbackFile.delete()
-                    message = "The backup failed its integrity check after the copy. Your previous " +
-                        "data was rolled back automatically and is unchanged. " +
-                        "(SQLite: ${readableComplaint(complaint)})"
-                } else {
-                    // The roll-back copy itself failed: KEEP the snapshot on disk — it is now the
-                    // only good copy of the user's data — and tell the user exactly where it is.
-                    message = "The backup failed its integrity check after the copy, and rolling " +
-                        "back also failed. Your previous data is preserved at ${rollbackFile.name} " +
-                        "next to the app's database. (SQLite: ${readableComplaint(complaint)})"
-                }
-            } else {
-                // Fresh install: nothing existed before the import, so removing the damaged file
-                // returns to the exact pre-import (empty) state.
-                dbFile.delete()
-                message = "The backup failed its integrity check after the copy. There was no " +
-                    "previous data to roll back. (SQLite: ${readableComplaint(complaint)})"
-            }
-            return ImportResult.Failed(message)
-        }
-
-        // 7. #1000: re-apply the backup's whitelisted profile/display settings (weight, height, age,
+        // 5. #1000: re-apply the backup's whitelisted profile/display settings (weight, height, age,
         //    sex, HR-max override, unit prefs) — but only NOW, after the DB swap landed. Every failure
         //    path above returns without touching settings. Legacy single-entry backups staged no
         //    settings file and restore exactly as before; a malformed settings entry degrades to
@@ -558,8 +506,6 @@ object DataBackup {
             tempSettings.delete()
         }
 
-        rollbackFile.delete()
-        tempSqlite.delete()
         // #57 debug: record when a restore swapped the DB, so the export can correlate a restore with a
         // subsequent write stall (a restore that wasn't followed by a restart is exactly the #57 failure).
         runCatching {
@@ -872,9 +818,8 @@ object DataBackup {
      * to a read-write open: pre-3.22 SQLite (API 26/27, minSdk 26) cannot read-only-open a
      * WAL-header file without an initialized `-shm`, which is exactly what a checkpointed staged
      * backup looks like — refusing those would break valid restores on Android 8.x. Every probed
-     * file is ours to touch (the staged temp copy, the just-swapped live file, or the live store
-     * the export is about to archive), and a read-write open only performs standard SQLite
-     * recovery, never a content change. Both opens carry [PRESERVE_ON_CORRUPTION] so no probe can
+     * file is ours to touch (the staged temp copy, or the live store the export is about to
+     * archive), and a read-write open only performs standard SQLite recovery, never a content change. Both opens carry [PRESERVE_ON_CORRUPTION] so no probe can
      * ever delete what it probes.
      */
     private fun sqliteQuickCheckFailure(file: File): String? {

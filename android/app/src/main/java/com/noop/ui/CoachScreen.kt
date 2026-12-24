@@ -1,5 +1,11 @@
 package com.noop.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -14,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,7 +102,6 @@ fun CoachScreen(vm: CoachViewModel = viewModel(), onOpenSettings: () -> Unit = {
 
     ScreenScaffold(
         title = uiString(R.string.l10n_coach_screen_coach_b32c9ad3),
-        subtitle = "Ask about your recovery, strain, sleep and HRV, grounded in your own numbers.",
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the liquid sky sits behind the
         // header and the cards float over the flat canvas below. Reuses the shared LiquidScreenSky() slot
         // verbatim; when the day-cycle background is off, the scaffold paints the plain surface instead.
@@ -135,29 +139,16 @@ private fun CoachSetup(vm: CoachViewModel) {
 
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Lock, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(18.dp))
-                Text(uiString(R.string.l10n_coach_screen_connect_a_provider_6967f288), style = NoopType.headline, color = Palette.textPrimary)
-            }
-            Text(
-                if (isCustom)
-                    "Point the coach at any OpenAI-compatible server: a local model (Ollama, LM " +
-                        "Studio, llama.cpp) keeps everything on your device; an API key is optional."
-                else
-                    "Bring your own API key. It is stored encrypted on this device and only used to " +
-                        "send your question plus a short summary of your metrics to the provider you pick.",
-                style = NoopType.subhead, color = Palette.textSecondary,
-            )
+            Text(uiString(R.string.l10n_coach_screen_connect_a_provider_6967f288), style = AuraType.cardTitle, color = Palette.textPrimary)
 
-            // Provider choice.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Overline("Provider")
-                SegmentedPillControl(
-                    items = AiProvider.entries,
-                    selection = provider,
-                    label = { it.displayName },
-                    onSelect = { vm.selectProvider(context, it) },
-                )
+            // Provider choice, two by two, so every one is in view.
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AiProvider.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { p -> ProviderTile(p.displayName.substringBefore(" ("), p == provider, Modifier.weight(1f)) { vm.selectProvider(context, p) } }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
 
             // Server URL, Custom (local LLM) only.
@@ -175,7 +166,7 @@ private fun CoachSetup(vm: CoachViewModel) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         colors = coachFieldColors(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(22.dp),
                     )
                 }
 
@@ -186,6 +177,7 @@ private fun CoachSetup(vm: CoachViewModel) {
                         selection = customAuthHeader,
                         label = { it.displayName },
                         onSelect = { vm.setCustomAuthHeader(context, it) },
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     )
                     Text(
                         uiString(R.string.l10n_coach_screen_use_bearer_for_most_local_servers_4429ab64),
@@ -227,8 +219,9 @@ private fun CoachSetup(vm: CoachViewModel) {
 
             // Connect (Custom) / Save key (cloud).
             if (isCustom) {
-                CoachPrimaryButton(
-                    label = uiString(R.string.l10n_coach_screen_connect_b65463cb),
+                AuraCta(
+                    text = uiString(R.string.l10n_coach_screen_connect_b65463cb),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = customBaseUrl.isNotBlank(),
                     onClick = {
                         if (keyInput.isNotBlank()) vm.saveKey(context, keyInput)
@@ -236,8 +229,9 @@ private fun CoachSetup(vm: CoachViewModel) {
                     },
                 )
             } else {
-                CoachPrimaryButton(
-                    label = uiString(R.string.l10n_coach_screen_save_key_f5216b3a),
+                AuraCta(
+                    text = uiString(R.string.l10n_coach_screen_save_key_f5216b3a),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = keyInput.isNotBlank(),
                     onClick = { vm.saveKey(context, keyInput) },
                 )
@@ -257,10 +251,23 @@ private fun CoachSetup(vm: CoachViewModel) {
                 )
             }
 
-            // Privacy note, one line, always visible.
+            // What is sent, always visible.
             PrivacyNote(local = isCustom)
         }
     }
+}
+
+/** One provider to pick. The chosen one lights up. */
+@Composable
+private fun ProviderTile(name: String, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier.height(64.dp).liquidPress(press)
+            .then(if (chosen) Modifier.aura(Aura.Orchid, radius = 40.dp) else Modifier.matteGlass(shape))
+            .selectable(chosen, press, indication = null, role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(name, style = NoopType.headline, color = if (chosen) Color.White else Palette.textSecondary, textAlign = TextAlign.Center, maxLines = 2) }
 }
 
 // MARK: - Chat (key saved)
@@ -539,7 +546,7 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ChatBubble(msg: ChatMsg, vm: CoachViewModel) {
     val isUser = msg.role == "user"
-    val bubbleShape = RoundedCornerShape(16.dp)
+    val bubbleShape = RoundedCornerShape(24.dp)
     val context = LocalContext.current
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     // K8: long-press popup menu for Copy / Share / Save on assistant replies.
@@ -631,7 +638,7 @@ private fun ThinkingBubble() {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .frostedCardSurface(tint = Palette.chargeColor, cornerRadius = 16.dp)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
                 .semantics { contentDescription = uiString(R.string.l10n_coach_screen_coach_is_thinking_aaf91547) },
@@ -694,7 +701,7 @@ internal fun ModelDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(22.dp)
     val triggerInteraction = remember { MutableInteractionSource() }
     Box {
         Row(
@@ -785,7 +792,7 @@ private fun CustomModelDialog(
                     textStyle = NoopType.mono(13f),
                     singleLine = true,
                     colors = coachFieldColors(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(22.dp),
                 )
             }
         },
@@ -871,7 +878,7 @@ private fun CoachKeyField(
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         colors = coachFieldColors(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(22.dp),
     )
 }
 
@@ -879,7 +886,7 @@ private fun CoachKeyField(
 
 @Composable
 internal fun CoachPrimaryButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(22.dp)
     val bg = if (enabled) Palette.accent else Palette.accent.copy(alpha = Palette.disabledOpacity)
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -987,7 +994,7 @@ private fun MicComposerRow(
             maxLines = 4,
             enabled = !sending,
             colors = coachFieldColors(),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(22.dp),
         )
 
         // K4: mic button — on-device voice input. Hidden entirely when on-device recognition
@@ -1047,9 +1054,9 @@ private fun MicButton(
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .border(1.dp, Palette.hairline, RoundedCornerShape(14.dp))
+            .border(1.dp, Palette.hairline, RoundedCornerShape(22.dp))
             .let {
                 if (enabled)
                     it
@@ -1078,9 +1085,9 @@ private fun SendButton(enabled: Boolean, sending: Boolean, onClick: () -> Unit) 
     Box(
         modifier = Modifier
             .size(52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .border(1.dp, if (enabled) Color.Transparent else Palette.hairline, RoundedCornerShape(14.dp))
+            .border(1.dp, if (enabled) Color.Transparent else Palette.hairline, RoundedCornerShape(22.dp))
             .let {
                 if (enabled)
                     it
@@ -1115,12 +1122,7 @@ private fun PrivacyNote(local: Boolean = false) {
     ) {
         Icon(Icons.Filled.Lock, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(13.dp))
         Text(
-            if (local)
-                "The coach talks only to the server URL you set. Point it at a local model to " +
-                    "keep everything on your device. Nothing is sent until you ask."
-            else
-                "Private by default: only your question and a short metrics summary are sent, " +
-                    "and only after you set a key.",
+            uiString(if (local) R.string.coach_private_local else R.string.coach_private),
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )

@@ -2,7 +2,7 @@ package com.noop.update
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -24,7 +24,8 @@ import java.net.URL
  */
 object UpdateCheck {
 
-    private const val ENDPOINT = "https://api.github.com/repos/ryanbr/noop/releases/latest"
+    /** The newest release of Meridian. A list, because GitHub's "latest" address leaves betas out. */
+    private const val ENDPOINT = "https://api.github.com/repos/adityaaravind/meridian/releases?per_page=1"
 
     sealed interface Result {
         data class UpToDate(val version: String) : Result
@@ -44,7 +45,7 @@ object UpdateCheck {
             }
             try {
                 if (conn.responseCode != 200) return@runCatching Result.Failed
-                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val json = JSONArray(conn.inputStream.bufferedReader().use { it.readText() }).getJSONObject(0)
                 val latest = json.getString("tag_name").removePrefix("v")
                 val url = json.getString("html_url")
                 val notes = cleanNotes(json.optString("body", ""))

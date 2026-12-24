@@ -2,9 +2,13 @@ package com.noop.ui
 
 import android.app.Application
 import android.content.Context
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.noop.touch.BuzzEvent
+import com.noop.touch.StrapTouch
 import com.noop.NoopApplication
+import com.noop.R
 import com.noop.alarm.SmartAlarmScheduler
 import com.noop.alarm.SmartAlarmStore
 import com.noop.alarm.WindDownScheduler
@@ -22,8 +26,6 @@ import com.noop.analytics.V5HealthSignals
 import com.noop.analytics.RegistryDayOwnerSource
 import com.noop.analytics.RestScorer
 import com.noop.analytics.RouteMath
-import com.noop.analytics.SleepMark
-import com.noop.analytics.SleepMarkType
 import com.noop.analytics.Sport
 import com.noop.analytics.Calories
 import com.noop.analytics.StrainScorer
@@ -52,7 +54,6 @@ import com.noop.notif.ScheduledReportNotifier
 import com.noop.notif.StrainTargetNotifier
 import com.noop.notif.ScheduledReportPolicy
 import com.noop.notif.scorePctOrNull
-import com.noop.protocol.CommandNumber
 import com.noop.widget.WidgetSnapshot
 import com.noop.widget.WidgetSnapshotStore
 import kotlinx.coroutines.Dispatchers
@@ -536,6 +537,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Live connection + biometric snapshot, surfaced straight from the BLE client. */
     val live: StateFlow<LiveState> = ble.state
+
+    /** Days back from today that the rooms show, 0 being today. Shared, so a day picked in one room is the day in all. */
+    val dayOffset = androidx.compose.runtime.mutableIntStateOf(0)
     /** Low-frequency projection for history consumers that need to refresh after an offload without
      *  collecting the full live state (which republishes every heart-rate packet). */
     val lastHistorySyncAt: StateFlow<Long?> = live
@@ -660,23 +664,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Memoizes the HR-zone set so [coachZone] doesn't rebuild it on every live-HR sample (only on maxHR change). */
     private val zoneSetCache = com.noop.analytics.HrZoneSetCache()
 
-    // Double-tap action (parity since 4.2.8) — persisted in SharedPreferences (NoopPrefs). Default NONE,
-    // manual-first. The Automations screen edits this; the live double-tap dispatch (init collector below)
-    // reads it. Port of macOS BehaviorStore.doubleTapAction + AppModel.runMacAction (the Apple-applicable
-    // subset only — no lockScreen / runShortcut on Android).
-    private val _doubleTapAction =
-        MutableStateFlow(DoubleTapAction.fromRaw(NoopPrefs.of(appContext).getString(DOUBLE_TAP_ACTION_KEY, null)))
-    /** What a strap double-tap triggers. */
-    val doubleTapAction: StateFlow<DoubleTapAction> = _doubleTapAction.asStateFlow()
-
-    /** Last strap [LiveState.lastEvent] the double-tap dispatch acted on, so a single physical tap fires
-     *  exactly once: a DOUBLE_TAP event lingers in lastEvent (it's the most-recent event) and the
-     *  collector re-runs on every LiveState emission, so we only dispatch on a FRESH transition into a
-     *  DOUBLE_TAP event. Mirrors the iOS AppModel debounce (lastDoubleTapAt). Seeded with whatever event
-     *  is already current so a ViewModel recreated right after a double-tap (e.g. a screen rotation, the
-     *  process-owned BLE client keeps the old lastEvent) treats it as already-handled, not a fresh tap. */
-    private var lastDispatchedEvent: String? = ble.state.value.lastEvent
-
     // PHONE smart alarm (#207) — distinct from the strap-firmware buzz alarm above. The state lives in
     // its own [SmartAlarmStore]; the GUARANTEED wake is an exact OS alarm via [SmartAlarmScheduler],
     // independent of Bluetooth, sleep detection, or this process being alive. The overnight watcher
@@ -696,6 +683,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _phoneAlarmWindowMinutes = MutableStateFlow(phoneAlarmStore.windowMinutes)
     /** How long after the target the guaranteed hard deadline sits. */
     val phoneAlarmWindowMinutes: StateFlow<Int> = _phoneAlarmWindowMinutes.asStateFlow()
+    private val _phoneAlarmSkipUntilMs = MutableStateFlow(phoneAlarmStore.skipUntilMs)
+    val phoneAlarmSkipUntilMs: StateFlow<Long> = _phoneAlarmSkipUntilMs.asStateFlow()
+    private val _strapAlarmSkipUntilMs = MutableStateFlow(NoopPrefs.of(appContext).getLong(KEY_STRAP_SKIP, 0L))
+    val strapAlarmSkipUntilMs: StateFlow<Long> = _strapAlarmSkipUntilMs.asStateFlow()
     private val _phoneAlarmWeekdays = MutableStateFlow(phoneAlarmStore.weekdays)
     /** Days the phone alarm fires on (Calendar.DAY_OF_WEEK). EMPTY = every day — see
      *  [SmartAlarmStore.weekdays]; same encoding as the strap alarm's `smartAlarmWeekdays`. */
@@ -900,6 +891,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        StrapTouch.workout = ::tapWorkout
         // Multi-source coordinator (Phase 1B): reconcile the live source against the registry's active
         // device ONCE at launch. DORMANT for a single-WHOOP install (the default) — it no-ops and the
         // existing WHOOP flow below runs unchanged; it only acts when a non-WHOOP strap is the active
@@ -934,7 +926,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // still flowing keeps the median (matches AppModel.ingestHR's disconnect guard).
                 if (state.heartRate == null && state.rr.isEmpty()) resetSmoothing()
                 coachZone(state)
-                dispatchDoubleTap(state)
                 if (state.bonded && !lastBonded) {
                     // #59/#536: re-arm the strap on (re)bond. One reconcile covers BOTH the smart wake-alarm
                     // and the Buzz-WHOOP companion, arming the single slot to the earliest either wants (#5).
@@ -1606,6 +1597,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** What a double tap on the strap does to a workout: starts one, or ends and saves the one that runs. */
+    private fun tapWorkout() = if (_activeWorkout.value == null) startWorkout() else endWorkout()
+
     /** Begin a workout for [sport]; start GPS route tracking when [gpsEnabled]. Single buzz confirms. */
     fun startWorkout(sport: Sport = WorkoutSport.default, gpsEnabled: Boolean = false) {
         if (_activeWorkout.value != null) return
@@ -1744,8 +1738,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // The process-level session is authoritative for the route: it kept accumulating even if this
         // ViewModel was cleared mid-ride (screen off), so [w.track] may be stale. Stop it and take its
         // final track. A non-GPS workout has nothing in the session, so fall back to the local track. (#215)
-        val track = if (w.gpsEnabled) GpsSession.stop() else w.track
-        val distanceM = if (w.gpsEnabled) RouteMath.totalMeters(track) else w.distanceM
+        // Take its distance too, never the track's length: that would include travel during a pause.
+        val gps = if (w.gpsEnabled) GpsSession.stop() else null
+        val track = gps?.track ?: w.track
+        val distanceM = gps?.distanceM ?: w.distanceM
         // If we promoted the foreground service ONLY to keep GPS tracking alive (the user hasn't opted
         // into the background connection), drop it now the route is finished — otherwise a lingering
         // "Connected" notification would outlive the workout. With background-connection on, leave it
@@ -1838,7 +1834,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // The Workouts screen collects this list even while the live capture sheet is open. Refresh
             // after the row and HR are persisted so its sessions, stats and first-workout empty state
             // update without leaving and re-entering the screen.
-            if (saved) loadWorkouts()
+            if (saved) {
+                loadWorkouts()
+            } else {
+                _lastWorkout.value = null
+                Toast.makeText(appContext, appContext.getString(R.string.workout_save_failed), Toast.LENGTH_LONG).show()
+            }
             if (_hcWriteback.value) {
                 runCatching { HealthConnectWriter.writeExercise(appContext, row, w.sport.exerciseType) }
                 // #528: export the just-captured HR series now (workout row already upserted above, so
@@ -2732,12 +2733,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setSmartAlarmEnabled(enabled: Boolean) {
         _smartAlarmEnabled.value = enabled
         NoopPrefs.setSmartAlarmEnabled(appContext, enabled)
+        endStrapSkip()
         reconcileStrapAlarm()
     }
 
     fun setSmartAlarmMinutes(minutes: Int) {
         _smartAlarmMinutes.value = minutes.coerceIn(0, 24 * 60 - 1)
         NoopPrefs.setSmartAlarmMinutes(appContext, _smartAlarmMinutes.value)
+        endStrapSkip()
         reconcileStrapAlarm()
     }
 
@@ -2747,6 +2750,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val clean = days.filter { it in 1..7 }.toSet()
         _smartAlarmWeekdays.value = clean
         NoopPrefs.setSmartAlarmWeekdays(appContext, clean)
+        endStrapSkip()
         reconcileStrapAlarm()
     }
 
@@ -2759,6 +2763,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (minutes == null) next.remove(dow) else next[dow] = minutes.coerceIn(0, 24 * 60 - 1)
         _smartAlarmDayOverrides.value = next
         NoopPrefs.setSmartAlarmDayOverrides(appContext, next)
+        endStrapSkip()
         reconcileStrapAlarm()
     }
 
@@ -2770,23 +2775,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // the permission prompt. ---
 
     /** Enable/disable the phone smart alarm. Enabling arms the guaranteed hard-deadline alarm now;
-     *  disabling cancels it. Returns false if exact alarms aren't permitted (the UI then routes the
-     *  user to grant the permission and re-tries). */
+     *  disabling cancels it. Returns false if exact alarms or notifications aren't permitted (the UI
+     *  then routes the user to grant the permission and re-tries). */
     fun setPhoneAlarmEnabled(enabled: Boolean): Boolean {
-        if (enabled && !SmartAlarmScheduler.canScheduleExact(appContext)) return false
+        if (enabled && !(canScheduleExactAlarms() && canNotifyAlarm())) return false
         phoneAlarmStore.enabled = enabled
         _phoneAlarmEnabled.value = enabled
-        if (enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
-        else SmartAlarmScheduler.cancel(appContext, phoneAlarmStore)
+        rearmPhoneAlarm()
+        if (!enabled) SmartAlarmScheduler.cancel(appContext, phoneAlarmStore)
         return true
     }
+
+    /** After any change to the alarm. It also ends a skip: whoever sets a new time wants to be woken. */
+    private fun rearmPhoneAlarm() {
+        phoneAlarmStore.skipUntilMs = 0L
+        _phoneAlarmSkipUntilMs.value = 0L
+        if (phoneAlarmStore.enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+    }
+
+    /** Sleep through the next phone alarm, and the strap buzz that goes with it. The one after rings again (#1611). */
+    fun skipPhoneAlarm() {
+        phoneAlarmStore.skipUntilMs = phoneAlarmStore.scheduledDeadlineMs
+        _phoneAlarmSkipUntilMs.value = phoneAlarmStore.skipUntilMs
+        SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+        reconcileStrapAlarm()
+    }
+
+    fun unskipPhoneAlarm() {
+        rearmPhoneAlarm()
+        reconcileStrapAlarm()
+    }
+
+    /** The same for the strap's own alarm. */
+    fun skipStrapAlarm() = setStrapSkip(nextStrapWakeSec()?.times(1000) ?: 0L)
+    fun unskipStrapAlarm() = setStrapSkip(0L)
+
+    private fun setStrapSkip(ms: Long) {
+        endStrapSkip(ms)
+        reconcileStrapAlarm()
+    }
+
+    private fun endStrapSkip(ms: Long = 0L) {
+        NoopPrefs.of(appContext).edit().putLong(KEY_STRAP_SKIP, ms).apply()
+        _strapAlarmSkipUntilMs.value = ms
+    }
+
+    private fun nextStrapWakeSec(): Long? = nextSmartAlarmEpochSec(
+        _smartAlarmMinutes.value, _smartAlarmWeekdays.value, nowMs = strapAlarmSearchFromMs(appContext), dayOverrides = _smartAlarmDayOverrides.value,
+    )
 
     /** Change the earliest wake time (minutes since midnight). Re-arms while enabled so the new
      *  window takes effect immediately. */
     fun setPhoneAlarmTargetMinutes(minutes: Int) {
         phoneAlarmStore.targetMinutes = minutes
         _phoneAlarmTargetMinutes.value = phoneAlarmStore.targetMinutes
-        if (phoneAlarmStore.enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+        rearmPhoneAlarm()
         // The wind-down nudge is derived from the wake time, so keep it in step.
         if (windDownStore.enabled) WindDownScheduler.schedule(
             appContext, windDownStore, phoneAlarmStore.targetMinutes, phoneAlarmStore.targetOverrides,
@@ -2809,7 +2852,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (minutes == null) next.remove(dayOfWeek) else next[dayOfWeek] = minutes
         phoneAlarmStore.targetOverrides = next
         _phoneAlarmDayOverrides.value = phoneAlarmStore.targetOverrides
-        if (phoneAlarmStore.enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+        rearmPhoneAlarm()
         // The strap-buzz companion derives its buzz time FROM the phone alarm, so an override that moves a
         // wake time has to move the buzz with it. `setPhoneAlarmWeekdays` already reconciles for exactly
         // this reason; omitting it here would leave the strap armed for the old time until some unrelated
@@ -2833,7 +2876,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPhoneAlarmWeekdays(days: Set<Int>) {
         phoneAlarmStore.weekdays = days
         _phoneAlarmWeekdays.value = phoneAlarmStore.weekdays
-        if (phoneAlarmStore.enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+        rearmPhoneAlarm()
         reconcileStrapAlarm()
     }
 
@@ -2852,11 +2895,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPhoneAlarmWindowMinutes(minutes: Int) {
         phoneAlarmStore.windowMinutes = minutes
         _phoneAlarmWindowMinutes.value = phoneAlarmStore.windowMinutes
-        if (phoneAlarmStore.enabled) SmartAlarmScheduler.arm(appContext, phoneAlarmStore)
+        rearmPhoneAlarm()
     }
 
     /** Whether the OS will honour an exact alarm right now (API 31+ gates it behind a permission). */
     fun canScheduleExactAlarms(): Boolean = SmartAlarmScheduler.canScheduleExact(appContext)
+
+    /** Whether the wake alarm's notification is allowed, without which it is silent. */
+    fun canNotifyAlarm(): Boolean = SmartAlarmScheduler.canNotify(appContext)
 
     /** Enable/disable the evening wind-down nudge. Schedules the daily inexact reminder from the
      *  current earliest wake time, or cancels it. */
@@ -3038,13 +3084,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun reconcileStrapAlarm() {
         // Smart wake-alarm's requested time (honours weekdays + per-day overrides), or null when off /
         // no valid firing day.
-        val smartEpoch = if (_smartAlarmEnabled.value) {
-            nextSmartAlarmEpochSec(
-                _smartAlarmMinutes.value,
-                _smartAlarmWeekdays.value,
-                dayOverrides = _smartAlarmDayOverrides.value,
-            )
-        } else null
+        val smartEpoch = if (_smartAlarmEnabled.value) nextStrapWakeSec() else null
         // Buzz-WHOOP-4 companion's requested time: the phone alarm's EARLIEST wake time, next occurrence
         // ON A DAY THAT ALARM ACTUALLY FIRES. This routes through the same weekday-aware resolver the
         // smart alarm uses rather than an unconditionally daily schedule: leaving it daily
@@ -3059,6 +3099,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             nextSmartAlarmEpochSec(
                 phoneAlarmStore.targetMinutes,
                 phoneAlarmStore.weekdays,
+                nowMs = phoneAlarmStore.searchFromMs(),
                 dayOverrides = phoneAlarmStore.targetOverrides,
             )
         } else null
@@ -3095,85 +3136,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  or on a 5/MG (cmd 122 isn't confirmed on its 0x13 path). Used by the Breathe session teardown. */
     fun stopHaptics() = ble.stopHaptics()
 
-    // --- Double-tap action (parity since 4.2.8). Persisted via NoopPrefs; dispatched from the init
-    // LiveState collector on a fresh DOUBLE_TAP event. Port of macOS BehaviorStore.doubleTapAction +
-    // AppModel.handleDoubleTap / runMacAction (Apple-applicable subset only). ---
-
-    /** Set the double-tap action (driven by the Automations screen) and persist it. */
-    fun setDoubleTapAction(action: DoubleTapAction) {
-        _doubleTapAction.value = action
-        NoopPrefs.of(appContext).edit().putString(DOUBLE_TAP_ACTION_KEY, action.name).apply()
-    }
-
-    /** Run the configured double-tap action NOW (the Automations "Test action" button). Mirrors the iOS
-     *  AutomationsView "Test action" calling model.runMacAction directly. */
-    fun testDoubleTapAction() = runDoubleTapAction(_doubleTapAction.value)
-
-    /**
-     * Dispatch the double-tap action when the strap reports a FRESH double-tap. The BLE client already
-     * surfaces the gesture as [LiveState.lastEvent] = "DOUBLE_TAP(14)" (WhoopBleClient onInbound) — it
-     * does NOT change the decode; this just consumes the event it already publishes. Debounced on the
-     * event identity: [lastEvent] keeps its last value across many LiveState emissions, so without the
-     * [lastDispatchedEvent] guard a single tap would fire on every subsequent emission. Mirrors the iOS
-     * AppModel.handleDoubleTap (which debounces on a 1.2s window over the same onDoubleTap closure).
-     */
-    private fun dispatchDoubleTap(state: LiveState) {
-        val ev = state.lastEvent
-        if (ev == lastDispatchedEvent) return       // not a fresh event since we last looked
-        lastDispatchedEvent = ev
-        if (ev == null || !ev.startsWith("DOUBLE_TAP")) return
-        val action = _doubleTapAction.value
-        if (action == DoubleTapAction.NONE) return
-        ble.externalLog("Double-tap -> ${action.label}")
-        runDoubleTapAction(action)
-    }
-
-    /** Execute one double-tap action using the primitives that already exist on Android. In-app side
-     *  effects (buzz / log / sleep mark) stay on-device; there is no lockScreen / Shortcuts action on
-     *  Android (those Apple-only cases were dropped from [DoubleTapAction]). */
-    private fun runDoubleTapAction(action: DoubleTapAction) {
-        when (action) {
-            DoubleTapAction.NONE -> {}
-            DoubleTapAction.BUZZ_BACK -> ble.buzz(1)
-            DoubleTapAction.MARK_MOMENT -> markMoment()
-            DoubleTapAction.SLEEP_MARK -> markSleep()
-            DoubleTapAction.HAPTIC_CLOCK -> ble.buzzTimeNow(is24h = localeUses24HourClock())
-        }
-    }
-
-    /** Record a "moment" (a double-tap marker) with a confirming buzz. Android has no separate moments
-     *  store yet, so — matching the iOS markMoment's user-visible effect (a buzz + a greppable log line)
-     *  — this writes a timestamped line into the shareable strap log and buzzes once. Additive: no new
-     *  persistence, no change to any existing path. */
-    private fun markMoment() {
-        val clock = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
-        ble.externalLog("Moment marked @ $clock")
-        ble.buzz(1)
-    }
-
-    /** Record a "sleep mark" via the existing [SleepMark] analytics + the shareable strap log, with a
-     *  confirming buzz — the same logging-only path the Sleep screen's mark card uses (#461). A double-tap
-     *  can't pick bedtime vs wake, so it defaults to bedtime ([SleepMark.nowDefault]). */
-    private fun markSleep() {
-        val mark = SleepMark.nowDefault()
-        ble.externalLog(mark.logLine())
-        ble.buzz(1)
-        viewModelScope.launch {
-            // Use the SAME "my-whoop" series source the Sleep screen's mark card writes (SleepScreen.kt)
-            // and reads back from, so a double-tap mark lands in the same place a tapped one does.
-            runCatching { repository.upsertMetricSeries(listOf(mark.metricPoint("my-whoop"))) }
-        }
-    }
-
-    /** Whether the device's locale formats time on a 24-hour clock — drives the Haptic Clock's hour
-     *  encoding so a double-tap buzzes the time the way the user reads it. Mirrors macOS
-     *  AppModel.localeUses24HourClock. */
-    private fun localeUses24HourClock(): Boolean {
-        val pattern = (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) as? java.text.SimpleDateFormat)
-            ?.toPattern() ?: "h:mm a"
-        return !pattern.contains('a', ignoreCase = true)
-    }
-
     // --- HR-zone haptic coaching setters + behaviour. State (_zoneCoaching/_zoneCoachRecovery/lastZone)
     // is declared ABOVE the init block (see the note there) so the synchronous first emission is safe. ---
 
@@ -3205,11 +3167,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val previous = lastZone
         lastZone = zone
         val loops = zoneCoachBuzzLoops(previous, zone, _zoneCoachRecovery.value)
-        if (loops > 0) ble.buzz(loops)
+        if (loops == 3) StrapTouch.play(BuzzEvent.TopZone) else if (loops > 0) ble.buzz(loops)
     }
 
     override fun onCleared() {
         super.onCleared()
+        StrapTouch.workout = null
         // #78 hole-4: drop the app-foreground salvage-probe hook with this ViewModel (the next Activity's
         // ViewModel re-registers its own), so a cleared VM can never leak resume callbacks.
         noopApp.unregisterActivityLifecycleCallbacks(salvageProbeLifecycleCallbacks)
@@ -3245,39 +3208,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val ANALYZE_INTERVAL_MS = 30 * 60 * 1_000L
         /** Daily re-arm cadence for the single-instant strap firmware alarm (secondary buzz cue). */
         const val STRAP_ALARM_REARM_INTERVAL_MS = 24 * 60 * 60 * 1_000L
-        /** SharedPreferences key for the persisted double-tap action (stored as the enum NAME). */
-        const val DOUBLE_TAP_ACTION_KEY = "noop.doubleTapAction"
-    }
-}
-
-/**
- * What a strap double-tap does on Android (parity promised since 4.2.8). Mirrors the Apple-applicable
- * subset of iOS `MacActionKind` (Strand/System/MacActions.swift): the macOS-only `lockScreen` and the
- * Shortcuts-only `runShortcut` cases are deliberately DROPPED — Android has neither. Persisted by raw
- * value (the enum NAME) in NoopPrefs; default [NONE] keeps it manual-first. The dispatch lives in
- * [AppViewModel] (the Android analogue of iOS AppModel.runMacAction).
- */
-enum class DoubleTapAction {
-    NONE,         // do nothing (default — manual-first)
-    BUZZ_BACK,    // a single confirming buzz
-    MARK_MOMENT,  // log a timestamped "moment" to the strap log
-    SLEEP_MARK,   // log a sleep mark (#461)
-    HAPTIC_CLOCK; // buzz the current time out on the strap (#460)
-
-    /** The picker label, mirroring the iOS `MacActionKind.label` wording for the same cases. */
-    val label: String
-        get() = when (this) {
-            NONE -> "Nothing"
-            BUZZ_BACK -> "Buzz back (confirm)"
-            MARK_MOMENT -> "Mark a moment"
-            SLEEP_MARK -> "Log a sleep mark"
-            HAPTIC_CLOCK -> "Buzz the time"
-        }
-
-    companion object {
-        /** Decode a persisted name back to an action; tolerant of an unknown/blank value (→ [NONE]). */
-        fun fromRaw(raw: String?): DoubleTapAction =
-            entries.firstOrNull { it.name == raw } ?: NONE
     }
 }
 
@@ -3297,6 +3227,12 @@ internal fun zoneCoachBuzzLoops(previousZone: Int, zone: Int, recoveryEnabled: B
         else -> 0
     }
 }
+
+private const val KEY_STRAP_SKIP = "noop.strapAlarmSkipUntilMs"
+
+/** The moment to look for the strap's next alarm from: now, or the skipped one while it is still ahead. */
+internal fun strapAlarmSearchFromMs(context: android.content.Context): Long =
+    maxOf(System.currentTimeMillis(), NoopPrefs.of(context).getLong(KEY_STRAP_SKIP, 0L))
 
 /**
  * Next strap-alarm fire time as absolute UTC seconds, honouring the weekday selection (#539). Pure +

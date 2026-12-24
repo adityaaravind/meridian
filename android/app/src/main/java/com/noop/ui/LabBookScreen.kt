@@ -1,11 +1,9 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,12 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -495,7 +488,7 @@ private fun CorrelationResult(
                     "(and keep wearing your strap)."
             } else {
                 "$n reading${if (n == 1) "" else "s"} line up so far, not enough to read a trend yet " +
-                    "(NOOP waits for $LAB_FLOOR)."
+                    "(Meridian waits for $LAB_FLOOR)."
             },
             style = NoopType.subhead,
             color = Palette.textTertiary,
@@ -595,10 +588,10 @@ private fun LabBookDisclaimerSheet(onDismiss: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(uiString(R.string.l10n_lab_book_screen_about_lab_book_37bf2691), style = NoopType.title2, color = Palette.textPrimary)
             Text(uiString(R.string.l10n_lab_book_screen_a_private_notebook_not_a_medical_f63242cb), style = NoopType.subhead, color = Palette.textSecondary)
-            DisclaimerBullet("NOOP stores and lines up the numbers you enter yourself. It does not test you, read your results, give medical advice, or diagnose anything.")
+            DisclaimerBullet("Meridian stores and lines up the numbers you enter yourself. It does not test you, read your results, give medical advice, or diagnose anything.")
             DisclaimerBullet("Anything you see here (including any side-by-side trend) is your own information shown back to you. It's an association, never a cause, and never a medical finding.")
-            DisclaimerBullet("NOOP never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.")
-            DisclaimerBullet("Your records never leave this phone. There's no account, no cloud, no NOOP server. Because NOOP is an independent app you run yourself (not a healthcare provider), it isn't \"HIPAA-covered,\" and that protection doesn't apply here; the safety comes from the data being local-only and yours.")
+            DisclaimerBullet("Meridian never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.")
+            DisclaimerBullet("Your records never leave this phone. There's no account, no cloud, no Meridian server. Because Meridian is an independent app you run yourself (not a healthcare provider), it isn't \"HIPAA-covered,\" and that protection doesn't apply here; the safety comes from the data being local-only and yours.")
             DisclaimerBullet("Always rely on your doctor, pharmacist, or a qualified professional to interpret results and make decisions. If a number worries you, talk to them, not to an app.")
             PrimaryActionButton("Got it", Icons.Filled.Check, onClick = onDismiss)
         }
@@ -841,26 +834,17 @@ internal fun PrimaryActionButton(
     }
 }
 
-/** A tiny inline sparkline for a short numeric series, sized by the modifier (width × height). */
+/** The last readings as small bars, the newest in lime. */
 @Composable
 internal fun MiniSpark(values: List<Double>, color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         if (values.size < 2) return@Canvas
-        val lo = values.min()
-        val hi = values.max()
-        val span = (hi - lo).takeIf { it > 0.0 } ?: 1.0
-        val pad = 3f
-        val w = size.width - pad * 2
-        val h = size.height - pad * 2
-        val pts = values.mapIndexed { i, v ->
-            val x = pad + (i.toFloat() / (values.size - 1)) * w
-            val y = pad + (1f - ((v - lo) / span).toFloat()) * h
-            Offset(x, y)
+        val shown = values.takeLast(10)
+        val slot = size.width / shown.size
+        val low = shown.min()
+        val spread = (shown.max() - low).takeIf { it > 0.0 } ?: 1.0
+        shown.forEachIndexed { i, v ->
+            bar((i + 0.5f) * slot, size.height, slot * 0.62f, size.height * (0.75f - 0.75f * ((v - low) / spread).toFloat()), if (i == shown.lastIndex) Aura.Lime else color)
         }
-        val path = Path().apply {
-            moveTo(pts.first().x, pts.first().y)
-            for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-        }
-        drawPath(path, color = color, style = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

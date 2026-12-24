@@ -110,7 +110,7 @@ class BodyClockDialLayoutTest {
         val src = cardSource()
         assertTrue(
             "dial numerals must be sized in dp; sp scales with the system font setting",
-            src.contains("textSize = with(density) { 10.dp.toPx() }"),
+            src.contains("AuraFonts.paint(context, with(density) { 10.dp.toPx() }"),
         )
         // CODE only, for the reason the Swift twin records: a comment naming the thing it warns against
         // will trip an assertion that the thing is absent.

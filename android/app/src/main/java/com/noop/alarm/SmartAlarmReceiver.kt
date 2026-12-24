@@ -31,6 +31,10 @@ import com.noop.ui.appLaunchIntent
 class SmartAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == ACTION_STOP) {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
+            return
+        }
         if (intent?.action != SmartAlarmScheduler.ACTION_FIRE) return
         val smart = intent.getBooleanExtra(SmartAlarmScheduler.EXTRA_SMART, false)
 
@@ -47,7 +51,7 @@ class SmartAlarmReceiver : BroadcastReceiver() {
 
         ensureChannel(context)
         // Defensive: a notify() throw (OEM quirk / revoked POST_NOTIFICATIONS) must not crash the
-        // broadcast. The system alarm sound below is the fallback-of-the-fallback audible cue.
+        // broadcast. There is no other sound, so the UI refuses to enable the alarm without notifications.
         runCatching {
             val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             mgr.notify(NOTIF_ID, buildNotification(context, smart))
@@ -57,6 +61,10 @@ class SmartAlarmReceiver : BroadcastReceiver() {
     private fun buildNotification(context: Context, smart: Boolean): Notification {
         val fullScreen = PendingIntent.getActivity(
             context, 0, appLaunchIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stop = PendingIntent.getBroadcast(
+            context, NOTIF_ID, Intent(context, SmartAlarmReceiver::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val title = "Good morning"
@@ -71,12 +79,16 @@ class SmartAlarmReceiver : BroadcastReceiver() {
             .setContentText(body)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)   // promote to a full-screen alarm on a locked phone
+            .addAction(0, context.getString(R.string.smart_alarm_stop), stop)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setOngoing(true)
+            .setTimeoutAfter(RING_TIMEOUT_MS)
             .build()
+            // Repeat the sound until the user responds; without this it plays once.
+            .apply { flags = flags or Notification.FLAG_INSISTENT }
     }
 
     private fun ensureChannel(context: Context) {
@@ -91,7 +103,7 @@ class SmartAlarmReceiver : BroadcastReceiver() {
                 "Smart alarm",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "The phone wake alarm NOOP fires inside your chosen wake window."
+                description = "The phone wake alarm Meridian fires inside your chosen wake window."
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
                 setBypassDnd(true)   // a wake alarm should sound through Do Not Disturb
@@ -112,5 +124,8 @@ class SmartAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val CHANNEL_ID = "noop_smart_alarm"
         private const val NOTIF_ID = 4307
+        private const val ACTION_STOP = "com.noop.alarm.action.STOP_SMART_ALARM"
+        /** Stop ringing after 10 minutes, so an unattended phone doesn't ring all day. */
+        private const val RING_TIMEOUT_MS = 10 * 60_000L
     }
 }

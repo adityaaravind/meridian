@@ -550,6 +550,6 @@ internal fun asOfLabel(day: String?): String? {
     return when (date) {
         today -> "as of today"
         today.minusDays(1) -> "as of yesterday"
-        else -> "as of ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))}"
+        else -> "as of ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))}"
     }
 }

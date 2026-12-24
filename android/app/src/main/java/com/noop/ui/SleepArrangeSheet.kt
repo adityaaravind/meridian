@@ -47,7 +47,7 @@ fun SleepArrangeSheet(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(16.dp)) {
+        Surface(color = Palette.surfaceOverlay, shape = RoundedCornerShape(24.dp)) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -75,8 +75,9 @@ fun SleepArrangeSheet(
                     TextButton(
                         onClick = {
                             shown.clear()
-                            shown.addAll(SleepSection.defaultOrder)
+                            shown.addAll(SleepSection.defaultOrder - SleepSection.defaultHidden.toSet())
                             hidden.clear()
+                            hidden.addAll(SleepSection.defaultHidden)
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = Palette.textSecondary),
                     ) { Text(uiString(R.string.l10n_today_screen_reset_44c57abd), style = NoopType.body) }

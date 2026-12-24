@@ -1,7 +1,6 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -275,7 +274,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
         AlertSection(
             icon = Icons.Filled.NotificationsActive,
             title = uiString(R.string.l10n_notifications_settings_screen_wrist_alerts_75581d51),
-            blurb = "When on, NOOP taps your wrist for the apps you pick below, so you can leave " +
+            blurb = "When on, Meridian taps your wrist for the apps you pick below, so you can leave " +
                 "your phone and still feel what matters.",
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -302,14 +301,13 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
                     tone = if (enabledCount > 0) StrandTone.Positive else StrandTone.Neutral,
                     showsDot = false,
                 )
-                Spacer(Modifier.weight(1f))
-                PillButton(
-                    label = uiString(R.string.l10n_notifications_settings_screen_test_buzz_deeab5ae),
-                    icon = Icons.Filled.GraphicEq,
-                    enabled = live.bonded,
-                    onClick = { vm.buzz(loops = 2) },
-                )
             }
+            PillButton(
+                label = uiString(R.string.l10n_notifications_settings_screen_test_buzz_deeab5ae),
+                icon = Icons.Filled.GraphicEq,
+                enabled = live.bonded,
+                onClick = { vm.buzz(loops = 2) },
+            )
 
             DeliveryNote()
         }
@@ -427,7 +425,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_all_other_apps_51a8af2c),
                 help = "Also buzz for apps that aren't in the lists above (e.g. BeReal). Android " +
-                    "doesn't let NOOP see every installed app, so this is how you cover the rest. " +
+                    "doesn't let Meridian see every installed app, so this is how you cover the rest. " +
                     "Can be chatty; quiet hours and \"only when worn\" still apply.",
                 checked = allOtherApps,
                 onChange = {
@@ -480,7 +478,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             icon = Icons.Filled.NotificationsActive,
             title = uiString(R.string.l10n_notifications_settings_screen_daily_reports_c1a22a74),
             blurb = "Optional phone notifications, off by default. These arrive after your strap syncs " +
-                "and NOOP scores the data, so they land soon after, not the exact second you wake or " +
+                "and Meridian scores the data, so they land soon after, not the exact second you wake or " +
                 "finish a workout. Everything is worked out on this phone.",
         ) {
             FormToggleRow(
@@ -497,7 +495,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_post_workout_summary_13e488f5),
                 help = "When a new workout syncs in, a notification with its Effort, duration and average " +
-                    "heart rate. Shows up after the session reaches NOOP on the next sync.",
+                    "heart rate. Shows up after the session reaches Meridian on the next sync.",
                 checked = postWorkoutReport,
                 onChange = {
                     postWorkoutReport = it
@@ -512,7 +510,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_optimal_strain_reached_2862ec2b),
                 help = "Once a day, a notification when your Effort reaches the low end of today's optimal " +
-                    "strain range (from your recovery). Posts after your strap syncs and NOOP scores the day.",
+                    "strain range (from your recovery). Posts after your strap syncs and Meridian scores the day.",
                 checked = strainTargetReport,
                 onChange = {
                     strainTargetReport = it
@@ -589,7 +587,7 @@ private fun CallsCard(
                 RowDivider()
                 FormToggleRow(
                     label = uiString(R.string.l10n_notifications_settings_screen_phone_calls_b79420d9),
-                    help = "Needs Phone permission; NOOP never reads numbers or call logs.",
+                    help = "Needs Phone permission; Meridian never reads numbers or call logs.",
                     checked = phoneCallsEnabled,
                     enabled = masterEnabled,
                     onChange = onPhoneCallsEnabled,
@@ -620,7 +618,7 @@ private fun CallsCard(
 @Composable
 private fun DeliveryNote() {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -720,7 +718,7 @@ private fun AppRow(
             .fillMaxWidth()
             .height(48.dp)
             // An enabled app reads as a selected row: a soft accentMuted wash behind it.
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .then(if (enabled) Modifier.background(Palette.accentMuted) else Modifier)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -859,7 +857,7 @@ private fun PillButton(label: String, icon: ImageVector, enabled: Boolean, onCli
     }
 }
 
-// MARK: - Time chip (TimePickerDialog → HH:mm). Reused by the Automations smart-alarm time too.
+// MARK: - Time chip (tap for a time picker). Reused by the Automations smart-alarm time too.
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -868,12 +866,13 @@ internal fun TimeChip(
     accessibilityLabel: String,
     onPicked: (Int) -> Unit,
 ) {
+    val context = LocalContext.current
     var showPicker by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     val hour = minutes / 60
     val minute = minutes % 60
     Text(
-        text = uiString(R.string.l10n_notifications_settings_screen_02d_02d_ce23a78c, hour, minute),
+        text = ClockPrefs.timeLabel(context, minutes),
         style = NoopType.number(15f),
         color = Palette.accent,
         modifier = Modifier
@@ -891,7 +890,7 @@ internal fun TimeChip(
         val state = rememberTimePickerState(
             initialHour = hour,
             initialMinute = minute,
-            is24Hour = true,
+            is24Hour = ClockPrefs.uses24Hour(context),
         )
         Dialog(onDismissRequest = { showPicker = false }) {
             Column(

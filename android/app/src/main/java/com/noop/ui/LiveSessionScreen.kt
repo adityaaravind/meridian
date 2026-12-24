@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import androidx.compose.ui.graphics.Brush
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
@@ -241,14 +242,7 @@ private fun LiveSessionBody(
 
         Spacer(Modifier.weight(1f))
 
-        Button(
-            onClick = onEnd,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Palette.statusCritical, contentColor = Palette.surfaceBase,
-            ),
-        ) { Text(uiString(R.string.l10n_live_session_screen_end_session_8c0f4c33), style = NoopType.headline) }
+        NoopButton(uiString(R.string.l10n_live_session_screen_end_session_8c0f4c33), fullWidth = true, onClick = onEnd)
     }
 }
 
@@ -332,42 +326,21 @@ private fun RingCanvas(
     inBandFraction: Float,
     arcColor: Color,
 ) {
+    val ink = Palette.textPrimary
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        val outerR = min(size.width, size.height) / 2f - 3.dp.toPx()
-
-        // Thin outer arc — the in-band hour filling up. Track first, then the honest progress.
-        val arcStroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(
-            color = Palette.hairline,
-            radius = outerR,
-            center = centre,
-            style = Stroke(width = 3.dp.toPx()),
-        )
-        if (inBandFraction > 0f) {
-            drawArc(
-                color = arcColor,
-                startAngle = -90f,
-                sweepAngle = 360f * inBandFraction,
-                useCenter = false,
-                topLeft = Offset(centre.x - outerR, centre.y - outerR),
-                size = Size(outerR * 2f, outerR * 2f),
-                style = arcStroke,
-            )
+        val r = min(size.width, size.height) / 2f
+        val lit = (inBandFraction * 72).roundToInt()
+        tickRing(center, r * 0.87f, r * 0.97f, 72) { i ->
+            if (i < lit) Tick(1f, arcColor, 2.2f) else Tick(0.26f, ink, 1.7f)
         }
-
-        // The main state ring, breathing scale ±4%, with a faint inner wash that swells with the breath.
-        val ringR = (outerR - 26.dp.toPx()) * (1f + 0.04f * breath)
+        // The state colour glows from the rim of the disc inwards, and the disc swells with the breath.
+        val disc = r * (0.70f + 0.04f * breath)
         drawCircle(
-            color = ringColor.copy(alpha = ringColor.alpha * (0.05f + 0.06f * breath)),
-            radius = ringR - 10.dp.toPx(),
-            center = centre,
-        )
-        drawCircle(
-            color = ringColor,
-            radius = ringR,
-            center = centre,
-            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round),
+            Brush.radialGradient(
+                0.35f to ringColor.copy(alpha = ringColor.alpha * 0.05f), 0.92f to ringColor.copy(alpha = ringColor.alpha * (0.6f + 0.3f * breath)), 1f to ringColor,
+                center = center, radius = disc,
+            ),
+            disc, center,
         )
     }
 }
@@ -473,14 +446,7 @@ private fun LiveSessionSummary(
 
         Spacer(Modifier.height(12.dp))
 
-        Button(
-            onClick = onDone,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Palette.accent, contentColor = Palette.surfaceBase,
-            ),
-        ) { Text(uiString(R.string.l10n_live_session_screen_done_e9b450d1), style = NoopType.headline) }
+        NoopButton(uiString(R.string.l10n_live_session_screen_done_e9b450d1), fullWidth = true, onClick = onDone)
     }
 }
 

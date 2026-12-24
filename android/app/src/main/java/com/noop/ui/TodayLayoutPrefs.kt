@@ -22,22 +22,40 @@ import com.noop.R
  * One reorderable Today section. The [raw] is the stable persisted identifier — keep it byte-identical to
  * the macOS `TodaySection` enum so a backup/restore reads the same layout on either OS.
  */
-enum class TodaySection(val raw: String, @StringRes val titleRes: Int) {
-    HERO("hero", R.string.today_section_hero),
-    LIVE_SESSION("liveSession", R.string.today_section_live_session),
-    SYNTHESIS("synthesis", R.string.today_section_synthesis),
+enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal val room: Room = Room.Body) {
+    HERO("hero", R.string.today_section_hero, Room.Now),
+    LIVE_SESSION("liveSession", R.string.today_section_live_session, Room.Move),
+    SYNTHESIS("synthesis", R.string.today_section_synthesis, Room.Now),
     KEY_METRICS("keyMetrics", R.string.today_section_key_metrics),
-    WORKOUTS("workouts", R.string.today_section_workouts),
+    WORKOUTS("workouts", R.string.today_section_workouts, Room.Move),
     HEART_RATE("heartRate", R.string.today_section_heart_rate),
     RECOVERY_VITALS("recoveryVitals", R.string.today_section_recovery_vitals),
     YOUR_CARDS("yourCards", R.string.today_section_your_cards),
     MENSTRUAL_CYCLE("menstrualCycle", R.string.today_section_menstrual_cycle),
-    JOURNAL("journal", R.string.today_section_journal),
+    JOURNAL("journal", R.string.today_section_journal, Room.Mind),
 
     /** Cards hosted from the Trends / Sleep tabs (#today-hosted-cards). Renders the [HostedCardPrefs]
      *  selection in order; empty (and effectively invisible) until the user adds a card in Customise.
      *  Appended LAST so [decodeOrder]'s back-fill lands it predictably for existing saved orders. */
-    ADDED_CARDS("addedCards", R.string.today_section_added_cards);
+    ADDED_CARDS("addedCards", R.string.today_section_added_cards),
+
+    // Cards every room had in a fixed place before each room could be arranged.
+    WEEK("week", R.string.story_title, Room.Now),
+    MOVE_PLAN("movePlan", R.string.section_move_plan, Room.Move),
+    TREND_EFFORT("trendEffort", R.string.trends_effort, Room.Move),
+    TRAINING_LOAD("trainingLoad", R.string.section_training_load, Room.Move),
+    TREND_HRV("trendHrv", R.string.trends_hrv_full),
+    TREND_RESTING_HR("trendRestingHr", R.string.trends_resting_hr_full),
+    SOURCES("sources", R.string.section_sources),
+    PRACTICE("practice", R.string.section_practice, Room.Mind),
+    ZEN("zen", R.string.zen_title, Room.Mind),
+    STRESS_TODAY("stressToday", R.string.section_stress_today, Room.Mind),
+    TOUCH_TAP("touchTap", R.string.touch_tap, Room.Touch),
+    TOUCH_PATTERNS("touchPatterns", R.string.touch_patterns, Room.Touch),
+    TOUCH_TIMER("touchTimer", R.string.touch_timer, Room.Touch),
+    TOUCH_CUES("touchCues", R.string.touch_cues, Room.Touch),
+    TOUCH_WATER("touchWater", R.string.touch_water, Room.Touch),
+    TOUCH_HOUR("touchHour", R.string.touch_hour, Room.Touch);
 
     companion object {
         fun fromRaw(raw: String?): TodaySection? = entries.firstOrNull { it.raw == raw }
@@ -45,9 +63,13 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int) {
         /** The original, hard-coded section order — the default when the layout isn't customised. The
          *  journal widget (#656) is last by default, where it was first added, above the data-sources card. */
         val defaultOrder: List<TodaySection> = listOf(
-            HERO, LIVE_SESSION, SYNTHESIS, KEY_METRICS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
-            MENSTRUAL_CYCLE, JOURNAL, ADDED_CARDS,
+            WEEK, HERO, MOVE_PLAN, LIVE_SESSION, SYNTHESIS, KEY_METRICS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
+            MENSTRUAL_CYCLE, PRACTICE, ZEN, STRESS_TODAY, JOURNAL, ADDED_CARDS, TREND_HRV, TREND_RESTING_HR, SOURCES, TREND_EFFORT, TRAINING_LOAD,
+            TOUCH_TAP, TOUCH_PATTERNS, TOUCH_TIMER, TOUCH_CUES, TOUCH_WATER, TOUCH_HOUR,
         )
+
+        /** Off until asked for, so every room opens with its few main cards. */
+        val defaultHidden: List<TodaySection> = listOf(RECOVERY_VITALS, YOUR_CARDS, TREND_RESTING_HR, SOURCES, TRAINING_LOAD, TOUCH_HOUR)
     }
 }
 
@@ -70,9 +92,9 @@ object TodayLayoutPrefs {
         NoopPrefs.of(context).edit().putString(KEY_ORDER, encode(sections)).apply()
     }
 
-    /** The explicitly hidden sections in their editor order. Empty/unset means every section is visible. */
+    /** The hidden sections: the user's own choice once made, the short default pages until then. */
     fun hidden(context: Context): List<TodaySection> =
-        decodeHidden(NoopPrefs.of(context).getString(KEY_HIDDEN, null))
+        NoopPrefs.of(context).getString(KEY_HIDDEN, null)?.let(::decodeHidden) ?: TodaySection.defaultHidden
 
     /** Persist the explicit reversible hidden list. */
     fun setHidden(context: Context, sections: List<TodaySection>) {

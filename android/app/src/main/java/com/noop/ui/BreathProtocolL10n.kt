@@ -126,6 +126,20 @@ fun breathProtocolCopyIds(id: String): BreathProtocolCopyIds? = when (id) {
             sessionHint = R.string.breath_proto_coherent_6_6_session_hint,
             caution = null,
         )
+        "cyclic_sigh" -> BreathProtocolCopyIds(
+            title = R.string.breath_proto_cyclic_sigh_title,
+            subtitle = R.string.breath_proto_cyclic_sigh_subtitle,
+            edu = R.string.breath_proto_cyclic_sigh_edu,
+            sessionHint = R.string.breath_proto_cyclic_sigh_session_hint,
+            caution = null,
+        )
+        "long_exhale_4_8" -> BreathProtocolCopyIds(
+            title = R.string.breath_proto_long_exhale_4_8_title,
+            subtitle = R.string.breath_proto_long_exhale_4_8_subtitle,
+            edu = R.string.breath_proto_long_exhale_4_8_edu,
+            sessionHint = R.string.breath_proto_long_exhale_4_8_session_hint,
+            caution = null,
+        )
         "kapalabhati" -> BreathProtocolCopyIds(
             title = R.string.breath_proto_kapalabhati_title,
             subtitle = R.string.breath_proto_kapalabhati_subtitle,
@@ -193,6 +207,7 @@ fun localizedBreathSubtitle(id: String): String =
 @StringRes
 fun breathStageLabelRes(label: String): Int? = when (label) {
         "Belly in" -> R.string.breath_stage_belly_in
+        "Sip in" -> R.string.breath_stage_sip_in
         "Belly out" -> R.string.breath_stage_belly_out
         "Exhale left" -> R.string.breath_stage_exhale_left
         "Exhale right" -> R.string.breath_stage_exhale_right

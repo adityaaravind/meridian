@@ -48,12 +48,14 @@ class SleepImportedFiguresTest {
         assertEquals(60.0, m.sleepDebt.latest!!, 1e-9)
     }
 
+    /** The page shows one sleep need: Hours vs Needed, its trend and the debt ledger all measure against it. */
     @Test
-    fun hoursVsNeededUsesImportedNeedPerDay() {
-        val days = listOf(day("2026-06-01", 400.0))
-        val imported = ImportedSleepSeries(needMin = mapOf("2026-06-01" to 480.0))
-        val m = buildSleepModel(days, session = null, imported = imported, todayKey = pinnedToday)!!
-        assertEquals(400.0 / 480.0 * 100.0, m.hoursVsNeeded.latest!!, 1e-9)
+    fun everyCardUsesTheSameNeed() {
+        val m = buildSleepModel((1..9).map { day("2026-06-0$it", 380.0 + it) }, session = null, todayKey = pinnedToday)!!
+        val need = m.sleepDebtLedger.needMin
+        assertEquals(480.0, need, 1e-9)
+        assertEquals(389.0 / need * 100.0, m.hoursVsNeeded.latest!!, 1e-9)
+        assertEquals(need / 60.0, m.trendNeedHours.last(), 1e-9)
     }
 
     @Test
@@ -134,9 +136,8 @@ class SleepImportedFiguresTest {
             deviceId = "my-whoop", startTs = 1780351200L, endTs = 1780387200L, efficiency = 90.0,
         )
         val m = buildSleepModel(days, session = session, todayKey = pinnedToday)!!
-        // hours-vs-needed (DESCRIPTIVE) still uses the mean need = max(450, mean[420,410]=415) = 450,
-        // and reads ASLEEP 410, not the 600-min in-bed window.
-        assertEquals(410.0 / 450.0 * 100.0, m.hoursVsNeeded.latest!!, 1e-9)
+        // hours-vs-needed reads ASLEEP 410 against the 8 h need, not the 600-min in-bed window.
+        assertEquals(410.0 / 480.0 * 100.0, m.hoursVsNeeded.latest!!, 1e-9)
         // Debt tile reads ASLEEP too, but against the NORMATIVE need now (#242): only 2 nights < the
         // 7-night minimum, so personalizedNeedHours cold-starts to the 8 h population target = 480, and
         // The carried target is 0.55 × (480 + 33 − 410) = 56.65, surfaced at the shared

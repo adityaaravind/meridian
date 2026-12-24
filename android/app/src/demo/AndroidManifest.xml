@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The strap frees its history once an app has saved it. A demo app that syncs would take that data
+         away from the real app installed next to it, so the demo never gets Bluetooth.
+         shortcut: Android 8 to 11 use install-time Bluetooth permissions and are not covered, extend this
+         when the demo is used next to a strap there. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" tools:node="remove" />
+</manifest>

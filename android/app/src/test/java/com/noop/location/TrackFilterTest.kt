@@ -2,6 +2,7 @@ package com.noop.location
 
 import com.noop.analytics.RouteMath.LatLng
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -30,6 +31,19 @@ class TrackFilterTest {
         f.accept(fix(51.50, -0.12, 8f, 0))
         // 2 km in 1 s -> ~2000 m/s, impossible -> rejected.
         assertNull(f.accept(fix(51.52, -0.12, 8f, 1000)))
+    }
+
+    /** ~20 m/s (72 km/h) is a fast descent on a bike, but a GPS jump on a run. */
+    @Test fun speedLimit_dependsOnTheSport() {
+        fun secondFix(sport: String): LatLng? {
+            val f = TrackFilter(maxSpeedMps = TrackFilter.maxSpeedFor(sport))
+            f.accept(fix(51.5000, -0.1200, 8f, 0))
+            return f.accept(fix(51.50036, -0.1200, 8f, 2000))
+        }
+        for (sport in listOf("Cycling", "Mountain biking", "Skiing", "Snowboarding")) {
+            assertNotNull(sport, secondFix(sport))
+        }
+        for (sport in listOf("Running", "Walking", "Hiking")) assertNull(sport, secondFix(sport))
     }
 
     @Test fun normalWalk_accepted() {

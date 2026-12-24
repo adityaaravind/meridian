@@ -76,41 +76,24 @@ private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, col
                     uiString(R.string.l10n_sleep_screen_stage_durationtext_minutes_percent_percent_of_477dbf14, stage, durationText(minutes), percent)
             },
     ) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(color),
-        )
         Text(
-            stage.uppercase(Locale.getDefault()),
-            style = NoopType.overline,
+            stage,
+            style = NoopType.subhead,
             color = Palette.textPrimary,
             maxLines = 1,
             modifier = Modifier.width(56.dp),
         )
         Text(
             uiString(R.string.l10n_sleep_screen_percent_2281d326, percent),
-            style = NoopType.captionNumber,
+            style = NoopType.subhead,
             color = color,
             maxLines = 1,
             modifier = Modifier.width(38.dp),
         )
-        // The stage's share-of-night as a liquid TUBE tinted in the stage colour — a genuine single-value
-        // progress bar (minutes / total), so it liquid-ifies cleanly. Posed static (animated = false): a
-        // hero card carries many stage rows, so a per-frame slosh per row isn't worth the cost — the tube
-        // reads as a filled liquid level, matching the pilot's non-hero tubes. Same fraction the % + the
-        // duration carry, so all three agree.
-        LiquidTube(
-            frac = fraction,
-            tint = color,
-            animated = false,
-            height = 8.dp,
-            modifier = Modifier.weight(1f),
-        )
+        androidx.compose.foundation.Canvas(Modifier.weight(1f).height(12.dp)) { typicalDots(fraction.toFloat(), null, color) }
         Text(
             durationText(minutes),
-            style = NoopType.captionNumber,
+            style = NoopType.subhead,
             color = Palette.textPrimary,
             textAlign = TextAlign.End,
             maxLines = 1,

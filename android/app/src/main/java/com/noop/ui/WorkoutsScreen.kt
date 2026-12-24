@@ -1,12 +1,11 @@
 package com.noop.ui
 
+import androidx.compose.ui.draw.drawBehind
 import com.noop.R
 import com.noop.data.HrBucket
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Accessible
@@ -103,10 +103,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -119,13 +115,11 @@ import com.noop.analytics.ActivityHeatmap
 import com.noop.analytics.RouteMath
 import com.noop.ingest.RouteExport
 import kotlinx.coroutines.launch
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.noop.analytics.WorkoutSport
 import com.noop.analytics.HeartRateRecovery
@@ -302,18 +296,18 @@ fun WorkoutsScreen(vm: AppViewModel) {
             )
             }
             item {
-            FilterBar(
+            FoldCard(uiString(R.string.workouts_filter), listOfNotNull(filter.sport, filter.sourceClass?.let { sourceFilterLabel(it) }, filter.search.takeIf { it.isNotBlank() }).joinToString(", ").ifEmpty { null }) { FilterBar(
                 filter = filter,
                 availableSports = availableSports,
                 onSport = { sportFilter = it },
                 onSource = { sourceFilter = it },
                 onSearch = { searchText = it },
                 onClear = { sportFilter = null; sourceFilter = null; searchText = "" },
-            )
+            ) }
             }
             postLogNote?.let { item { PostLogNoteBanner(it) } }
             item { EffortHero(rows = windowRows, effectiveRange = resolved, groups = groups) }
-            item { SummarySection(rows = windowRows, effectiveRange = resolved, groups = groups) }
+            item { SummarySection(rows = windowRows, groups = groups) }
             item { CalorieHeatmapSection(recentDays) }
             item { BreakdownSection(groups = groups, rows = windowRows) }
             item { ZonesSection(windowRows) }
@@ -416,7 +410,7 @@ private fun EmptyWorkouts() {
  */
 @Composable
 private fun PostLogNoteBanner(text: String) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -685,13 +679,6 @@ private fun MergeSportDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 /** #64: the selection key for a row (its natural key), stable across a reload so checkmarks persist. */
 private fun sessionSelectionKey(row: WorkoutRow): String = "${row.startTs}|${row.sport}"
 
-// MARK: - Liquid hero tokens (the liquid Workouts restyle)
-//
-// The frosted card the Effort vessel floats on, mirroring the iOS/Today LiquidTodayView heroCard. `fill`
-// is a translucent near-black (mock rgba(13,14,20,.80)) so it floats over the day-of-sky; the vessel + the
-// white count-up read crisp on it. Radius 26 + a white@0.11 hairline give the frosted-glass edge. (These
-// are file-scoped to Workouts — the Today equivalents are private to that file.)
-private val LIQUID_HERO_RADIUS: Dp = 26.dp
 
 // MARK: - Effort hero (typical-effort liquid vessel over the day-of-sky)
 //
@@ -718,70 +705,28 @@ private fun EffortHero(
     val fraction = (avgStrain / 100.0).coerceIn(0.0, 1.0)
     val shownEffort = UnitFormatter.effortValue(avgStrain, effortScale)
     val totalTimeH = rows.mapNotNull { it.durationS }.sum() / 3600.0
-    val modal = groups.firstOrNull()
 
     // The liquid hero CARD: a translucent near-black that floats over the day-of-sky so the vessel + white
     // count-up read crisp. Radius 26 + a faint white hairline give the frosted-glass edge of the iOS liquid
     // heroCard (heroFill = rgba(13,14,20,.80), stroke white@0.11). Matches the Today pilot.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LIQUID_HERO_RADIUS))
-            .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-            .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIQUID_HERO_RADIUS))
-            .padding(20.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth().heroSurface(Aura.Effort).drawBehind {
+            dotProgress(24 * density, size.width - 24 * density, size.height - 34 * density, 44, if (hasEffort) fraction.toFloat() else 0f, marker = if (hasEffort) Aura.Lime else null)
+        }.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 58.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Overline("Typical effort", color = Palette.effortColor)
-                Box(modifier = Modifier.size(140.dp), contentAlignment = Alignment.Center) {
-                    LiquidVessel(
-                        value = fraction,
-                        tint = Palette.effortColor,
-                        // Only slosh once a real Effort value is loaded; an empty window poses static + empty.
-                        animated = hasEffort,
-                        modifier = Modifier.size(140.dp),
-                    )
-                    if (hasEffort) {
-                        // Count-up number over the vessel — white, tabular, a soft shadow for legibility,
-                        // hit-transparent so the tap reaches the vessel (splash). Honours the Effort scale.
-                        CountUpText(
-                            // `shownEffort` is already the display-scaled value, so the interpolated `it` is
-                            // in the user's scale — roll it up with the same one-decimal format as before.
-                            value = shownEffort,
-                            format = { oneDecimal(it) },
-                            style = NoopType.number(30f, weight = FontWeight.Bold)
-                                .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
-                            color = Color.White,
-                            modifier = Modifier.clearAndSetSemantics {},
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(20.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    uiString(R.string.l10n_workouts_screen_effort_this_effectiverange_heroword_0bd5e794, effectiveRange.heroWord),
-                    style = NoopType.headline,
-                    color = Palette.textPrimary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-                    HeroStat("Sessions", "${rows.size}", Palette.effortColor, Modifier.weight(1f))
-                    HeroStat("Active", oneDecimal(totalTimeH) + "h", Palette.textPrimary, Modifier.weight(1f))
-                }
-                Text(
-                    if (modal != null) "Mostly ${WorkoutEditing.displaySport(modal.sport)} (${effectiveRange.caption})."
-                    else "Logged sessions across ${effectiveRange.caption}.",
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
-            }
+        Text(
+            uiString(R.string.l10n_workouts_screen_effort_this_effectiverange_heroword_0bd5e794, effectiveRange.heroWord),
+            style = AuraType.cardTitle, color = Color.White.takeIf { !Palette.isLight } ?: Palette.textPrimary,
+        )
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                if (hasEffort) oneDecimal(animatedValue(shownEffort)) else "—",
+                style = AuraType.dot(68f), color = Palette.textPrimary, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f),
+            )
+            HeroStat("Sessions", "${rows.size}", Palette.textPrimary)
+            Spacer(Modifier.width(22.dp))
+            HeroStat("Active", oneDecimal(totalTimeH) + "h", Palette.textPrimary)
         }
     }
 }
@@ -789,8 +734,8 @@ private fun EffortHero(
 @Composable
 private fun HeroStat(title: String, value: String, tint: Color, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Overline(title)
-        Text(value, style = NoopType.number(20f), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = NoopType.caption, color = heroText)
+        Text(value, style = NoopType.number(22f), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -823,7 +768,8 @@ private fun CalorieHeatmapSection(recentDays: List<com.noop.data.DailyMetric>) {
 
     val months = remember { java.text.DateFormatSymbols().shortMonths }        // localized, index 0 = Jan
     val weekdays = remember { java.text.DateFormatSymbols().shortWeekdays }     // localized, index 1 = Sun
-    val labelArgb = Palette.textTertiary.toArgb()
+    val labelColor = Palette.textTertiary
+    val context = LocalContext.current
     NoopCard(tint = Palette.effortColor) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Active calories", style = NoopType.title2, color = Palette.textPrimary)
@@ -846,7 +792,7 @@ private fun CalorieHeatmapSection(recentDays: List<com.noop.data.DailyMetric>) {
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val gap = 3.dp
-                val leftInset = 20.dp   // weekday gutter
+                val leftInset = 26.dp   // weekday gutter
                 val topInset = 14.dp    // month row
                 val cols = grid.weeks
                 val cell = ((maxWidth - leftInset - gap * (cols - 1)) / cols).coerceAtLeast(2.dp)
@@ -861,11 +807,7 @@ private fun CalorieHeatmapSection(recentDays: List<com.noop.data.DailyMetric>) {
                     val leftPx = leftInset.toPx()
                     val topPx = topInset.toPx()
                     val radius = CornerRadius(cellPx * 0.24f, cellPx * 0.24f)
-                    val labelPaint = android.graphics.Paint().apply {
-                        isAntiAlias = true
-                        color = labelArgb
-                        textSize = 10.sp.toPx()
-                    }
+                    val labelPaint = AuraFonts.paint(context, 10.sp.toPx(), labelColor)
                     val nc = drawContext.canvas.nativeCanvas
                     // Weekday gutter (Mon/Wed/Fri/Sun). shortWeekdays index 1 = Sun … 7 = Sat; row r is
                     // Monday-first, so row r → weekday ((1 + r) % 7) + 1. Baseline ≈ row centre.
@@ -935,79 +877,24 @@ private fun CalorieHeatmapSection(recentDays: List<com.noop.data.DailyMetric>) {
 @Composable
 private fun SummarySection(
     rows: List<WorkoutRow>,
-    effectiveRange: WorkoutRange,
     groups: List<SportGroup>,
 ) {
     // Imperial/Metric display preference (D#103). Distances are stored in metres; the toggle re-labels
     // them. Read here so a change recomposes the tiles. Display-only — nothing stored changes.
     val unitSystem = UnitPrefs.distanceSystem(LocalContext.current)
-    val totalCount = rows.size
-    val totalTimeH = rows.mapNotNull { it.durationS }.sum() / 3600.0
     val totalKcal = rows.mapNotNull { it.energyKcal }.sum()
     // Only POSITIVE distances count as "has distance" (a strap-detected sport with no GPS/manual
     // distance is null; an explicit 0 is not a real distance) — matches the per-row distance label. When
     // nothing in the window has distance, the tile shows "–" instead of a misleading "0.0 km covered".
     val distancesM = rows.mapNotNull { it.distanceM }.filter { it > 0.0 }
     val totalKm = distancesM.sum() / 1000.0
-    val modal = groups.firstOrNull()
-
-    val tiles = listOf<@Composable (Modifier) -> Unit>(
-        { m ->
-            StatTile(
-                modifier = m,
-                label = uiString(R.string.l10n_workouts_screen_total_workouts_7abd421f),
-                value = "$totalCount",
-                caption = effectiveRange.caption,
-                accent = Palette.effortColor,
-            )
-        },
-        { m ->
-            StatTile(
-                modifier = m,
-                label = uiString(R.string.l10n_workouts_screen_total_time_8ce2e6c3),
-                value = oneDecimal(totalTimeH) + "h",
-                caption = "active",
-                accent = Palette.textPrimary,
-            )
-        },
-        { m ->
-            StatTile(
-                modifier = m,
-                label = uiString(R.string.l10n_workouts_screen_total_calories_0a49da20),
-                value = grouped(totalKcal),
-                caption = "kcal",
-                accent = Palette.metricAmber,
-            )
-        },
-        { m ->
-            StatTile(
-                modifier = m,
-                label = uiString(R.string.l10n_workouts_screen_total_distance_e8260e11),
-                value = if (distancesM.isEmpty()) "–" else UnitFormatter.distanceFromKilometers(totalKm, unitSystem),
-                caption = "covered",
-                accent = Palette.metricCyan,
-            )
-        },
-        { m ->
-            StatTile(
-                modifier = m,
-                label = uiString(R.string.l10n_workouts_screen_most_active_cf01766b),
-                value = modal?.sport ?: "–",
-                caption = modal?.let { "${it.count} session${if (it.count == 1) "" else "s"}" },
-                accent = Palette.textPrimary,
-            )
-        },
+    val far = distancesM.takeIf { it.isNotEmpty() }?.let { UnitFormatter.distanceFromKilometers(totalKm, unitSystem) }
+    NumberRow(
+        listOf(
+            Triple(uiString(R.string.l10n_workouts_screen_total_calories_0a49da20), grouped(totalKcal), "kcal"),
+            Triple(uiString(R.string.l10n_workouts_screen_total_distance_e8260e11), far?.substringBefore(' ') ?: "--", far?.substringAfter(' ', "")),
+        ),
     )
-
-    // Two-column grid so tile heights stay uniform on phone widths.
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        tiles.chunked(2).forEach { rowTiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                rowTiles.forEach { tile -> tile(Modifier.weight(1f)) }
-                if (rowTiles.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
 }
 
 // MARK: - Activity breakdown (per-sport NoopCards, identical layout)
@@ -1017,8 +904,6 @@ private fun BreakdownSection(groups: List<SportGroup>, rows: List<WorkoutRow>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(
             title = uiString(R.string.l10n_workouts_screen_activity_breakdown_214431d6),
-            overline = "By sport",
-            trailing = "${groups.size} sport${if (groups.size == 1) "" else "s"}",
         )
         // This sport's own sessions, so each card can carry an HR-zone mini-bar.
         groups.forEach { g -> SportCard(g, zones = zoneSummary(rows.filter { it.sport == g.sport })) }
@@ -1056,13 +941,10 @@ private fun SportCard(g: SportGroup, zones: ZoneSummary?) {
                         Palette.hrZoneColor(i + 1) to (m / zones.totalMinutes).toFloat()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    height = 8.dp,
+                    height = 14.dp,
                 )
             }
-            CardDivider()
-            // Identical 4-up stat strip for every card.
             Row(modifier = Modifier.fillMaxWidth()) {
-                MiniStat("Sessions", "${g.count}", Modifier.weight(1f))
                 MiniStat("Time", oneDecimal(g.totalTimeH) + "h", Modifier.weight(1f))
                 MiniStat("Kcal", grouped(g.totalKcal), Modifier.weight(1f), tint = Palette.metricAmber)
                 MiniStat("Avg/sess", "${g.avgTimePerSessionMin.roundToInt()}m", Modifier.weight(1f))
@@ -1093,31 +975,10 @@ private fun ZonesSection(rows: List<WorkoutRow>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(
             title = uiString(R.string.l10n_workouts_screen_hr_zones_293d7175),
-            overline = "Whoop import",
-            trailing = "${z.sessionsWithZones} of ${rows.size} session${if (rows.size == 1) "" else "s"}",
         )
         NoopCard(tint = Palette.effortColor) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Proportional stacked bar — the Hypnogram geometry with zone colors.
-                SegmentBar(
-                    segments = z.minutes.mapIndexed { i, m ->
-                        Palette.hrZoneColor(i + 1) to (m / z.totalMinutes).toFloat()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 24.dp,
-                )
-                CardDivider()
-                // 5-up stat strip, identical rhythm to the sport cards' MiniStat row.
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    z.minutes.forEachIndexed { i, m ->
-                        ZoneStat(i + 1, m, z.totalMinutes, Modifier.weight(1f))
-                    }
-                }
-                Text(
-                    uiString(R.string.l10n_workouts_screen_share_of_imported_zone_time_duration_b0985680),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
+                z.minutes.forEachIndexed { i, m -> ZoneStat(i + 1, m, z.totalMinutes) }
             }
         }
     }
@@ -1125,23 +986,14 @@ private fun ZonesSection(rows: List<WorkoutRow>) {
 
 @Composable
 private fun ZoneStat(zone: Int, minutes: Double, total: Double, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(9.dp)
-                    .background(Palette.hrZoneColor(zone), RoundedCornerShape(2.dp)),
-            )
-            Spacer(Modifier.width(5.dp))
-            Overline("Z$zone")
+    val share = minutes / total
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(uiString(R.string.l10n_live_workout_screen_z_z_d3991a28, zone), style = NoopType.headline, color = Palette.hrZoneColor(zone), modifier = Modifier.width(28.dp))
+        LiquidTube(share, Palette.hrZoneColor(zone), modifier = Modifier.weight(1f))
+        Column(Modifier.width(56.dp), horizontalAlignment = Alignment.End) {
+            Text(uiString(R.string.l10n_workouts_screen_minutes_total_100_roundtoint_5bb7c6d8, (share * 100).roundToInt()), style = NoopType.title2, color = Palette.textPrimary, maxLines = 1)
+            Text(durationLabel(minutes * 60), style = NoopType.footnote, color = Palette.textSecondary, maxLines = 1)
         }
-        Text(
-            uiString(R.string.l10n_workouts_screen_minutes_total_100_roundtoint_5bb7c6d8, (minutes / total * 100).roundToInt()),
-            style = NoopType.number(15f),
-            color = Palette.textPrimary,
-            maxLines = 1,
-        )
-        Text(durationLabel(minutes * 60), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
     }
 }
 
@@ -1187,14 +1039,10 @@ private fun SessionsSection(
             if (anySelectable) SelectPill(selectionMode, onToggleSelectMode)
         }
         if (selectionMode) SelectionToolbar(chosen, onMerge, onBulkDelete, onCancelSelect)
-        NoopCard(padding = 0.dp) {
-            Column {
-                SessionHeaderRow(selectionMode)
-                FullDivider()
-                visible.forEachIndexed { idx, row ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                visible.forEach { row ->
                     SessionRow(
                         row = row,
-                        background = if (idx % 2 == 1) Palette.surfaceInset.copy(alpha = 0.4f) else Color.Transparent,
                         selectionMode = selectionMode,
                         selected = sessionSelectionKey(row) in selectedKeys,
                         onToggleRow = onToggleRow,
@@ -1204,11 +1052,9 @@ private fun SessionsSection(
                         onDelete = onDelete,
                         onClick = { selectedRow = it },
                     )
-                    if (idx != visible.lastIndex) FullDivider(alpha = 0.5f)
                 }
                 // "Show more" pages in the next [SESSIONS_PAGE_SIZE] bouts. Hidden once everything is shown.
                 if (remaining > 0) {
-                    FullDivider(alpha = 0.5f)
                     val more = minOf(remaining, SESSIONS_PAGE_SIZE)
                     Box(
                         modifier = Modifier
@@ -1225,7 +1071,6 @@ private fun SessionsSection(
                         )
                     }
                 }
-            }
         }
     }
 
@@ -1316,46 +1161,8 @@ private fun ToolbarAction(label: String, icon: ImageVector, tint: Color, enabled
 private const val SESSIONS_PAGE_SIZE = 50
 
 @Composable
-private fun SessionHeaderRow(selectionMode: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .padding(horizontal = Metrics.cardPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // #64: a leading spacer over the per-row selection glyph, so the columns stay aligned in select mode.
-        if (selectionMode) Spacer(Modifier.width(30.dp))
-        // Weights mirror SessionRow (#157: Date widened for the time range, taken from Sport).
-        ColHeader("Date", Modifier.weight(1.7f), TextAlign.Start)
-        ColHeader("Sport", Modifier.weight(1.3f), TextAlign.Start)
-        ColHeader("Dur", Modifier.weight(1f), TextAlign.End)
-        ColHeader("HR", Modifier.weight(1.1f), TextAlign.End)
-        ColHeader("Kcal", Modifier.weight(1f), TextAlign.End)
-        ColHeader("Src", Modifier.weight(1f), TextAlign.End)
-        // Trailing spacer column over the per-row overflow menu, so headers line up with the cells.
-        Spacer(Modifier.width(32.dp))
-    }
-}
-
-@Composable
-private fun ColHeader(text: String, modifier: Modifier, align: TextAlign) {
-    // Built from the overline style directly (not the Overline composable) so the
-    // numeric columns can right-align their headers over the right-aligned cells.
-    Text(
-        text = text.uppercase(),
-        style = NoopType.overline,
-        color = Palette.textSecondary,
-        textAlign = align,
-        maxLines = 1,
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun SessionRow(
     row: WorkoutRow,
-    background: Color,
     selectionMode: Boolean,
     selected: Boolean,
     onToggleRow: (WorkoutRow) -> Unit,
@@ -1383,15 +1190,15 @@ private fun SessionRow(
         modifier = Modifier
             .fillMaxWidth()
             .liquidPress(interaction)
-            .background(background)
+            .matteGlass(RoundedCornerShape(28.dp))
             .clickable(
                 interactionSource = interaction,
                 indication = null,
             ) {
                 if (selectionMode) { if (selectable) onToggleRow(row) } else onClick(row)
             }
-            .height(56.dp)
-            .padding(start = Metrics.cardPadding)
+            .heightIn(min = 82.dp)
+            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp)
             .semantics { contentDescription = rowLabel },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1414,47 +1221,24 @@ private fun SessionRow(
             }
             Spacer(Modifier.width(8.dp))
         }
-        // Date + time range (#157). The 0.3f comes out of Sport: "HH:mm–HH:mm" clips at footnote
-        // size in the old 1.4f, while sport names already ellipsize gracefully.
-        Column(modifier = Modifier.weight(1.7f)) {
-            Text(dateLabel(row.startTs), style = NoopType.subhead, color = Palette.textPrimary, maxLines = 1)
-            Text(timeRangeLabel(row.startTs, row.endTs), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
+        Box(Modifier.size(46.dp).background(Palette.effortColor.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(sportIcon(row.sport), contentDescription = null, tint = Palette.effortColor, modifier = Modifier.size(22.dp))
         }
-        // Sport ("detected" reads as "Activity").
-        Row(modifier = Modifier.weight(1.3f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                sportIcon(row.sport),
-                contentDescription = null,
-                tint = Palette.textSecondary,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(7.dp))
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(WorkoutEditing.displaySport(row.sport), style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(dateLabel(row.startTs), style = NoopType.footnote, color = Palette.textSecondary, maxLines = 1)
+            Text(timeLabel(row.startTs) + "  " + row.sourceBadge.first, style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(durationLabel(row.durationS), style = AuraType.dot(26f), color = Palette.textPrimary, maxLines = 1)
             Text(
-                WorkoutEditing.displaySport(row.sport),
-                style = NoopType.subhead,
-                color = Palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                listOfNotNull(row.avgHr?.let { uiString(R.string.today_driver_value_bpm, it) }, row.energyKcal?.let { grouped(it) + " kcal" }).joinToString("  "),
+                style = NoopType.footnote, color = Palette.textSecondary, maxLines = 1,
             )
-        }
-        Cell(durationLabel(row.durationS), Modifier.weight(1f))
-        Cell(
-            row.avgHr?.toString() ?: "–",
-            Modifier.weight(1.1f),
-            color = if (row.avgHr != null) Palette.metricRose else null,
-        )
-        Cell(
-            row.energyKcal?.let { grouped(it) } ?: "–",
-            Modifier.weight(1f),
-            color = if (row.energyKcal != null) Palette.metricAmber else null,
-        )
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            val (srcLabel, srcTint) = row.sourceBadge
-            SourceBadge(srcLabel, tint = srcTint)
         }
         // #64: hide the per-row ••• menu in selection mode (the toolbar owns the actions there); keep a
         // 32dp spacer so the Src column stays aligned with the header.
-        if (selectionMode) Spacer(Modifier.width(32.dp)) else RowActionsMenu(row, onEdit, onRelabel, onDismiss, onDelete)
+        if (selectionMode) Spacer(Modifier.width(16.dp)) else RowActionsMenu(row, onEdit, onRelabel, onDismiss, onDelete)
     }
 }
 
@@ -1606,7 +1390,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                         overflow = TextOverflow.Ellipsis)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.space12)) {
-                    MiniStat("Avg", row.avgHr?.let { "$it bpm" } ?: "–", Modifier.weight(1f))
+                    MiniStat("Avg", row.avgHr?.let { uiString(R.string.today_driver_value_bpm, it) } ?: "–", Modifier.weight(1f))
                     MiniStat("Peak", (row.maxHr ?: hi).let { "$it bpm" }, Modifier.weight(1f))
                     MiniStat("Low", "$lo bpm", Modifier.weight(1f))
                 }
@@ -1840,49 +1624,18 @@ private fun RecoveryTrendChart(
         listOfNotNull(it.result.after1Minute, it.result.after2Minutes, it.result.after5Minutes)
     }
     if (allValues.isEmpty()) return
-    val low = allValues.minOrNull() ?: 0
-    val high = allValues.maxOrNull() ?: low
-    val padding = maxOf(4.0, (high - low) * 0.12)
-    val yMin = low - padding
-    val yMax = high + padding
-    val xMin = points.first().startTs
-    val xMax = points.last().startTs
+    val most = allValues.max().coerceAtLeast(1)
     val chartDescription = uiString(R.string.l10n_workouts_screen_hrr_chart_accessibility_516)
-
+    // The newest sessions, oldest on the left: three bars each, for one, two and five minutes.
+    val shown = points.takeLast(7)
     Canvas(modifier = modifier.semantics { contentDescription = chartDescription }) {
-        val gridColor = Palette.hairline
-        repeat(4) { index ->
-            val y = size.height * index / 3f
-            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-        }
-
-        fun x(ts: Long): Float = if (xMax == xMin) size.width / 2f
-            else ((ts - xMin).toDouble() / (xMax - xMin).toDouble() * size.width).toFloat()
-        fun y(value: Int): Float =
-            (size.height - ((value - yMin) / (yMax - yMin) * size.height)).toFloat()
-
-        fun drawSeries(color: Color, pick: (HeartRateRecovery.Result) -> Int?) {
-            val series = points.mapNotNull { point -> pick(point.result)?.let { point.startTs to it } }
-            if (series.isEmpty()) return
-            val path = Path()
-            series.forEachIndexed { index, (ts, value) ->
-                val px = x(ts)
-                val py = y(value)
-                if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        val slot = size.width / shown.size
+        val width = minOf(slot * 0.24f, 16.dp.toPx())
+        shown.forEachIndexed { i, p ->
+            listOf(p.result.after1Minute to oneColor, p.result.after2Minutes to twoColor, p.result.after5Minutes to fiveColor).forEachIndexed { k, (v, color) ->
+                bar((i + 0.5f) * slot + (k - 1) * width * 1.2f, size.height, width, v?.let { size.height * (1f - it.coerceAtLeast(0) / most.toFloat()) }, color)
             }
-            if (series.size > 1) {
-                drawPath(
-                    path = path,
-                    color = color,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
-            }
-            series.forEach { (ts, value) -> drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(x(ts), y(value))) }
         }
-
-        drawSeries(oneColor) { it.after1Minute }
-        drawSeries(twoColor) { it.after2Minutes }
-        drawSeries(fiveColor) { it.after5Minutes }
     }
 }
 
@@ -2266,9 +2019,9 @@ private fun SpanTimeField(caption: String, millis: Long, onPick: (Long) -> Unit)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Palette.surfaceInset)
-                .border(1.dp, Palette.hairline, RoundedCornerShape(10.dp))
+                .border(1.dp, Palette.hairline, RoundedCornerShape(16.dp))
                 .clickable {
                     val cal = Calendar.getInstance().apply { timeInMillis = millis }
                     DatePickerDialog(

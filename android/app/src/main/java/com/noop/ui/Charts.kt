@@ -1,10 +1,9 @@
 package com.noop.ui
 
+import com.noop.analytics.ClockFormat
 import com.noop.analytics.StagePercentages
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -32,7 +30,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import java.time.Instant
 import java.time.ZoneId
@@ -56,7 +54,6 @@ import kotlin.math.roundToInt
 //
 //   Sparkline  — tiny inline trend line, no axes
 //   LineChart  — line with optional soft gradient fill, height driven by Modifier
-//   BarChart   — vertical bars from a zero baseline
 //   Hypnogram  — proportional sleep-stage strip (deep / rem / light / awake)
 
 // MARK: - Accessibility summaries
@@ -277,20 +274,12 @@ fun Sparkline(
             .height(Metrics.sparklineHeight)
             .clearAndSetSemantics { contentDescription = axSummary }
             .drawWithCache {
-                val strokePx = 2f
-                val pad = strokePx
-                val pts = pointsFor(values, size.width, size.height, pad, pad)
-                if (pts.isEmpty()) {
-                    onDrawBehind { drawBaseline() }
-                } else {
-                    val path = Path().apply {
-                        moveTo(pts.first().x, pts.first().y)
-                        for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-                    }
-                    val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    onDrawBehind {
-                        drawPath(path = path, color = color, style = stroke)
-                    }
+                val pitch = 5.5.dp.toPx()
+                val pts = pointsFor(values, size.width, size.height, 0f, 0f)
+                val columns = dotColumns(xFractions(pts.size, null), pts.map { 1f - it.y / size.height }, size.width, pitch) { color }
+                onDrawBehind {
+                    if (columns.isEmpty()) drawBaseline()
+                    else drawDotColumns(columns, pitch, 0f, size.height, selectedX = columns.last().x)
                 }
             },
     )
@@ -498,167 +487,40 @@ fun LineChart(
         // The pre-laid Paint for the value label is remembered, not allocated per draw. Pixel-identical:
         // same pointsFor geometry, same strokePx/pads, same gradient stops, same marker + label drawing.
         val density = LocalDensity.current
-        val selectionTextPx = selectionLabelTextSize?.let { with(density) { it.toPx() } } ?: 30f
-        // Workout zone fills keep their color near the baseline. Light cards need a little more
-        // opacity than dark cards for the blue and gray zones to remain distinct on white.
-        val zoneFillTopAlpha = if (Palette.isLight) 0.62f else 0.52f
-        val zoneFillMiddleAlpha = if (Palette.isLight) 0.40f else 0.32f
-        val zoneFillBottomAlpha = if (Palette.isLight) 0.20f else 0.15f
-        val markerPaint = remember(color, selectionTextPx) {
-            android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = selectionTextPx
-                this.color = color.copy(alpha = StrandAlpha.chartLabel).toArgb()
-                typeface = android.graphics.Typeface.create(
-                    android.graphics.Typeface.DEFAULT,
-                    android.graphics.Typeface.BOLD,
-                )
-            }
-        }
+        val selectionTextPx = with(density) { (selectionLabelTextSize ?: 17.sp).toPx() }
+        val context = LocalContext.current
+        val ink = Palette.textPrimary
+        val markerPaint = remember(ink, selectionTextPx) { AuraFonts.paint(context, selectionTextPx, ink) }
+        // An interactive chart always names one reading: the one under the finger, or the newest.
+        val readout = if (selectionEnabled && cleanValues.isNotEmpty()) selectionTextPx * 1.7f else 0f
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
-                    val strokePx = 2.5f
-                    val topPad = strokePx + 4f
-                    val bottomPad = strokePx + 4f
-                    val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps)
-                    // Same bounds as the series, through the same helper, so the rule cannot end up at a
-                    // plausible-looking wrong height if either scale ever changes.
-                    val baselineY = baselineValue?.let {
-                        yForValue(it, cleanValues, size.height, topPad, bottomPad, yDomain)
-                    }
-                    if (pts.isEmpty()) {
-                        onDrawBehind { drawBaseline() }
-                    } else {
-                        val segments = lineChartSegmentRanges(pts.size, cleanSegmentIds)
-                        val fillPaths = if (fill && cleanPointColors == null) segments.map { range ->
-                            Path().apply {
-                                val first = pts[range.first]
-                                val last = pts[range.last]
-                                moveTo(first.x, size.height)
-                                lineTo(first.x, first.y)
-                                for (i in (range.first + 1)..range.last) lineTo(pts[i].x, pts[i].y)
-                                lineTo(last.x, size.height)
-                                close()
-                            }
-                        } else emptyList()
-                        val zoneFillPaths = if (fill && cleanPointColors != null) {
-                            segments.flatMap { range ->
-                                ((range.first + 1)..range.last).map { i ->
-                                    val path = Path().apply {
-                                        moveTo(pts[i - 1].x, size.height)
-                                        lineTo(pts[i - 1].x, pts[i - 1].y)
-                                        lineTo(pts[i].x, pts[i].y)
-                                        lineTo(pts[i].x, size.height)
-                                        close()
-                                    }
-                                    val tint = cleanPointColors[i - 1]
-                                    path to Brush.verticalGradient(
-                                        colors = listOf(
-                                            tint.copy(alpha = zoneFillTopAlpha),
-                                            tint.copy(alpha = zoneFillMiddleAlpha),
-                                            tint.copy(alpha = zoneFillBottomAlpha),
-                                        ),
-                                        startY = 0f,
-                                        endY = size.height,
-                                    )
-                                }
-                            }
-                        } else emptyList()
-                        val fillBrush = if (fill && cleanPointColors == null) {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    color.copy(alpha = StrandAlpha.chartFillStrong),
-                                    color.copy(alpha = StrandAlpha.chartFillSoft),
-                                    Color.Transparent,
-                                ),
-                                startY = 0f,
-                                endY = size.height,
-                            )
-                        } else {
-                            null
+                    val pitch = 8.dp.toPx()
+                    val plot = (size.height - readout).coerceAtLeast(1f)
+                    val levels = if (cleanValues.size < 2) emptyList() else yBounds(cleanValues, yDomain)
+                        ?.let { (lo, hi) -> cleanValues.map { if (hi > lo) ((it - lo) / (hi - lo)).toFloat() else 0.5f } }.orEmpty()
+                    val columns = dotColumns(xFracs, levels, size.width, pitch) { cleanPointColors?.getOrNull(it) ?: color }
+                    val baselineY = baselineValue?.let { yForValue(it, cleanValues, plot, 0f, 0f, yDomain) }
+                    onDrawBehind {
+                        if (columns.isEmpty()) return@onDrawBehind drawBaseline()
+                        if (baselineY != null) drawReferenceRule(readout + baselineY, Palette.textTertiary)
+                        val shown = if (selectionEnabled) selectedIndex.takeIf { it in levels.indices } ?: levels.lastIndex else -1
+                        val picked = if (shown < 0) null else {
+                            val x = pitch / 2 + xFracs[shown] * (size.width - pitch)
+                            columns.minBy { kotlin.math.abs(it.x - x) }.x
                         }
-                        val linePaths = if (cleanPointColors == null) segments.map { range ->
-                            Path().apply {
-                                moveTo(pts[range.first].x, pts[range.first].y)
-                                for (i in (range.first + 1)..range.last) lineTo(pts[i].x, pts[i].y)
-                            }
-                        } else emptyList()
-                        val lineStroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        onDrawBehind {
-                            // Under the fill and the line: the rule annotates the series rather than
-                            // competing with it.
-                            if (baselineY != null) drawReferenceRule(baselineY, Palette.hairlineStrong)
-                            // Soft gradient fill under the curve.
-                            if (fillBrush != null) {
-                                for (path in fillPaths) drawPath(path = path, brush = fillBrush)
-                            }
-                            for ((path, brush) in zoneFillPaths) drawPath(path = path, brush = brush)
-                            // The line itself. A zone-colored chart assigns each sampled interval the
-                            // zone at its starting bucket; gaps still follow the same segment ranges.
-                            if (cleanPointColors == null) {
-                                for (path in linePaths) drawPath(path = path, color = color, style = lineStroke)
-                            } else {
-                                for (range in segments) {
-                                    for (i in (range.first + 1)..range.last) {
-                                        drawLine(
-                                            color = cleanPointColors[i - 1],
-                                            start = pts[i - 1],
-                                            end = pts[i],
-                                            strokeWidth = strokePx,
-                                            cap = StrokeCap.Round,
-                                        )
-                                    }
-                                }
-                            }
-                            // Markers only while they can still be told apart. On the ALL range a daily
-                            // series is hundreds of points, and a dot every few pixels merges into a
-                            // thick smear that hides the line it was meant to annotate.
-                            val markerRadius = strokePx * 1.2f
-                            val spacing = if (pts.size > 1) size.width / (pts.size - 1) else size.width
-                            if (showsPoints && spacing >= markerRadius * 3f) {
-                                for (p in pts) drawCircle(color = color, radius = markerRadius, center = p)
-                            }
-                            // A one-reading segment has no visible stroke. Method-segmented trends retain
-                            // a small point so neither side of a method transition disappears.
-                            if (cleanSegmentIds != null) {
-                                for (point in pts) drawCircle(color = color, radius = 2.5f, center = point)
-                            }
-                        }
-                    }
-                }
-                // Tap-to-pinpoint marker — a thin per-frame overlay so a drag rebuilds only this, not
-                // the chart. Recomputes the single selected point from the same pointsFor geometry.
-                .drawWithContent {
-                    drawContent()
-                    if (selectionEnabled && selectedIndex >= 0) {
-                        val strokePx = 2.5f
-                        val topPad = strokePx + 4f
-                        val bottomPad = strokePx + 4f
-                        val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps)
-                        if (selectedIndex in pts.indices) {
-                            val p = pts[selectedIndex]
-                            val selectedColor = cleanPointColors?.getOrNull(selectedIndex) ?: color
-                            drawLine(
-                                color = selectedColor.copy(alpha = StrandAlpha.chartMarker),
-                                start = Offset(p.x, 0f),
-                                end = Offset(p.x, size.height),
-                                strokeWidth = 1.5f,
-                                cap = StrokeCap.Round,
+                        drawDotColumns(columns, pitch, readout, size.height, selectedX = picked)
+                        if (shown >= 0) {
+                            val label = lineChartSelectionLabel(
+                                value = cleanValues[shown],
+                                formatValue = formatValue,
+                                epochSec = cleanTimestamps?.getOrNull(shown),
+                                pointLabel = cleanSelectionLabels?.getOrNull(shown),
+                                uses24Hour = ClockPrefs.uses24Hour(context),
                             )
-                            drawCircle(color = selectedColor, radius = 5f, center = p)
-                            drawCircle(color = Palette.surfaceBase.copy(alpha = StrandAlpha.chartShadow), radius = 9f, center = p)
-                            drawCircle(color = selectedColor, radius = 4.5f, center = p)
-                            drawContext.canvas.nativeCanvas.apply {
-                                val label = lineChartSelectionLabel(
-                                    value = cleanValues[selectedIndex],
-                                    formatValue = formatValue,
-                                    epochSec = cleanTimestamps?.getOrNull(selectedIndex),
-                                    pointLabel = cleanSelectionLabels?.getOrNull(selectedIndex),
-                                )
-                                drawText(label, 8f, markerPaint.textSize + 2f, markerPaint)
-                            }
+                            drawContext.canvas.nativeCanvas.drawText(label, 0f, selectionTextPx, markerPaint)
                         }
                     }
                 },
@@ -698,24 +560,16 @@ fun MultiLineChart(
         val allValues = cleanSeries.flatMap { it.values }
         val minV = allValues.minOrNull() ?: return@Canvas
         val maxV = allValues.maxOrNull() ?: return@Canvas
-        val strokePx = 2.5f
-        val topPad = strokePx + 4f
-        val bottomPad = strokePx + 4f
+        val topPad = 4 * density
+        val bottomPad = 4 * density
 
         cleanSeries.forEach { line ->
             // MultiLineChart keeps index spacing: its series are index-aligned to each other, not to a
             // shared clock, so positioning by time would need a per-series timeline it does not have.
             val pts = pointsFor(line.values, size.width, size.height, topPad, bottomPad, null, minV, maxV)
             if (pts.isEmpty()) return@forEach
-            val path = Path().apply {
-                moveTo(pts.first().x, pts.first().y)
-                for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-            }
-            drawPath(
-                path = path,
-                color = line.color,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
+            val gap = size.width / pts.size
+            for (p in pts) drawCircle(line.color, (gap * 0.38f).coerceIn(1.2f * density, 3.2f * density), p)
         }
     }
 }
@@ -768,11 +622,12 @@ internal fun lineChartSelectionLabel(
     epochSec: Long? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     pointLabel: String? = null,
+    uses24Hour: Boolean = true,
 ): String {
     val base = formatValue?.invoke(value) ?: formatLineValue(value)
     pointLabel?.takeIf { it.isNotBlank() }?.let { return "$it · $base" }
     if (epochSec == null) return base
-    val time = Instant.ofEpochSecond(epochSec).atZone(zone).format(chartTickTimeFormat)
+    val time = Instant.ofEpochSecond(epochSec).atZone(zone).format(chartTimeFormat(uses24Hour))
     return "$time · $base"
 }
 
@@ -784,255 +639,6 @@ private fun formatLineValue(value: Double): String {
     } else {
         String.format(Locale.US, "%.1f", value)
     }
-}
-
-private fun nearestBarIndexForX(count: Int, width: Float, x: Float): Int {
-    if (count <= 1 || width <= 0f) return 0
-    val slot = width / count
-    val clampedX = x.coerceIn(0f, width)
-    return (clampedX / slot).toInt().coerceIn(0, count - 1)
-}
-
-// MARK: - BarChart
-
-/**
- * Vertical bars from a zero baseline. Bars are scaled to the maximum value so the
- * tallest fills the plot height. Negative/non-finite values are treated as zero.
- * Empty data renders a faint baseline.
- */
-@Composable
-fun BarChart(
-    values: List<Double>,
-    modifier: Modifier,
-    color: Color = Palette.accent,
-    selectionEnabled: Boolean = false,
-    // Optional per-point display labels index-aligned with [values]; when supplied, a tap shows
-    // "<label> · <value>" (e.g. "16 Jul · 87") instead of the bare value — parity with LineChart (#691).
-    selectionLabels: List<String>? = null,
-    // The caller's own value formatter, so the scrub read-out prints what the surrounding screen prints
-    // (#1662). Without one the label falls back to [formatLineValue], which shows a decimal for any
-    // non-integer — so a metric whose headline is rounded answered "72.4" on tap against a "72" beside
-    // it. Same parameter, same default, same fallback as LineChart's.
-    formatValue: ((Double) -> String)? = null,
-    // Optional personal-baseline reference, drawn as a dashed rule under the bars. Mapped on the BAR
-    // scale, which is zero-based (`v / maxV`) rather than the line chart's min..max: a rule placed by the
-    // line chart's arithmetic would sit at a confidently wrong height here. Null draws nothing, and so
-    // does a value outside 0..maxV, for the same reason `yForValue` refuses to clamp one to an edge.
-    baselineValue: Double? = null,
-    // Optional metric-owned zero-based axis, e.g. 5,000 steps. Other charts retain their natural max.
-    axisStep: Double? = null,
-    showValueLabels: Boolean = false,
-    largeSelectionReadout: Boolean = false,
-) {
-    val cleanValues = remember(values) { values.map { if (it.isFinite() && it > 0.0) it else 0.0 } }
-    // The cleaned list flattens a non-finite value to 0.0 so it draws nothing, which is right for the
-    // GEOMETRY and wrong for the read-out: a caller passing NaN for "no reading that day" would have its
-    // empty slots answer "0.0" on tap, asserting a measurement that does not exist.
-    //
-    // The raw list decides only WHETHER a slot can be labelled, never what the label says. Cleaning also
-    // flattens NEGATIVES to zero, and at least one caller (sleep debt) may pass them, so reading the raw
-    // value for the number itself would quietly change what those charts report on tap.
-
-    // cleanValues ZEROES (never drops) non-finite bars, so indices stay aligned with [values] and the
-    // labels only need a size match — null when absent/mismatched so selection falls back to value-only.
-    val cleanSelectionLabels = remember(values, selectionLabels) {
-        if (selectionLabels == null || selectionLabels.size != values.size) null else selectionLabels
-    }
-    // Selection survives release, but belongs to this dataset (including its dates), not a slot.
-    var selectedIndex by remember(values, cleanSelectionLabels) { mutableIntStateOf(-1) }
-    var holding by remember(values, cleanSelectionLabels) { mutableStateOf(false) }
-    val density = LocalDensity.current
-    val axisWidth = if (axisStep != null && axisStep > 0) with(density) { 54.dp.toPx() } else 0f
-    // Pre-laid value-label Paint, remembered rather than allocated inside the draw block (the old code
-    // built a fresh android.graphics.Paint every draw). Keyed on color so it tracks a tint change.
-    val barLabelPaint = remember(color, density, largeSelectionReadout) {
-        android.graphics.Paint().apply {
-            isAntiAlias = true
-            textSize = if (largeSelectionReadout) with(density) { 22.sp.toPx() } else 30f
-            this.color = color.copy(alpha = StrandAlpha.chartLabel).toArgb()
-            typeface = android.graphics.Typeface.create(
-                android.graphics.Typeface.DEFAULT,
-                android.graphics.Typeface.BOLD,
-            )
-        }
-    }
-    val unselectedColor = remember(color) { color.copy(alpha = StrandAlpha.unselectedBar) }
-    val axisPaint = remember(density) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = Palette.textSecondary.toArgb()
-        textSize = with(density) { 10.sp.toPx() }
-    } }
-    val numberFormat = remember { java.text.NumberFormat.getIntegerInstance() }
-
-    // ONE collapsed semantics node so the a11y delegate reads a single bar-series summary instead of
-    // walking every bar. Summarises the (zeroed-non-finite) source values the bars are scaled from.
-    val axSummary = seriesSummary(cleanValues, "Bars")
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = axSummary }
-            .then(
-                if (selectionEnabled) {
-                    Modifier.pointerInput(values, cleanSelectionLabels, axisWidth) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            fun select(x: Float) {
-                                if (cleanValues.isNotEmpty() && size.width > axisWidth) selectedIndex = nearestBarIndexForX(
-                                    cleanValues.size, size.width.toFloat() - axisWidth, x - axisWidth,
-                                )
-                            }
-                            select(down.position.x)
-                            holding = true
-                            try {
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    select(pointer.position.x)
-                                    pointer.consume()
-                                } while (pointer.pressed)
-                            } finally { holding = false }
-                        }
-                    }
-                } else {
-                    Modifier
-                },
-            )
-            // PERF (#scroll-jank): the per-bar geometry (max, slot, bar width/height, x positions) was
-            // recomputed inside the Canvas draw lambda every frame. Hoist the geometry into
-            // drawWithCache (keyed on cleanValues + the implicit size) into a list of bar segments; the
-            // onDrawBehind just replays them — and reads selectedIndex per-frame so a tap re-tints one
-            // bar without rebuilding geometry. When values can exceed the pixel width the source is
-            // mean-bucket-downsampled to ~one bar per horizontal pixel first (visually identical: a 0.64×
-            // bar at sub-pixel slots was an unreadable smear; the bucket mean preserves the silhouette).
-            .drawWithCache {
-                val w = (size.width - axisWidth).coerceAtLeast(1f)
-                val h = size.height - if (axisWidth > 0) 12.dp.toPx() else 0f
-                // Mean-bucket-downsample so there is at most ~one bar per horizontal pixel. Above that the
-                // 0.64×-slot bars overlap into a solid block anyway, so the bucket mean is pixel-identical
-                // while cutting the bar count (and the per-frame work) to the visible resolution.
-                // Only downsample when selection is OFF: an interactive BarChart maps the user's tapped
-                // selectedIndex against the FULL-resolution cleanValues, so collapsing the drawn bars
-                // would desync the highlight + label. Interactive charts carry small bounded counts
-                // (days), so they never hit this path anyway; the downsample targets dense static bars.
-                val maxBars = w.toInt().coerceAtLeast(1)
-                val clean = if (!selectionEnabled && cleanValues.size > maxBars && maxBars >= 1) {
-                    meanBucketDownsample(cleanValues, maxBars)
-                } else {
-                    cleanValues
-                }
-                val rawMax = clean.maxOrNull() ?: 0.0
-                val maxV = axisStep?.takeIf { it.isFinite() && it > 0 }?.let {
-                    (kotlin.math.ceil(rawMax / it) * it).coerceAtLeast(it)
-                } ?: rawMax
-                if (clean.isEmpty() || maxV <= 0.0 || w <= 0f || h <= 0f) {
-                    onDrawBehind { drawBaseline() }
-                } else {
-                    val topPad = when {
-                        largeSelectionReadout -> 82.dp.toPx()
-                        showValueLabels -> 22.dp.toPx()
-                        else -> 4f
-                    }
-                    val usableH = (h - topPad).coerceAtLeast(1f)
-                    val baselineY = baselineValue
-                        ?.takeIf { it.isFinite() && it >= 0.0 && it <= maxV }
-                        ?.let { h - ((it / maxV).toFloat().coerceIn(0f, 1f) * usableH) }
-                    val slot = w / clean.size
-                    val barWidth = (slot * 0.64f).coerceAtLeast(1f)
-                    val barCornerRadius = minOf(2.dp.toPx(), barWidth / 4f)
-                    val gridDash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                    // Precompute each bar's x centre + top y once.
-                    data class BarSeg(val index: Int, val cx: Float, val top: Float)
-                    val bars = ArrayList<BarSeg>(clean.size)
-                    clean.forEachIndexed { i, v ->
-                        val norm = (v / maxV).toFloat().coerceIn(0f, 1f)
-                        val barHeight = (norm * usableH).coerceAtLeast(if (v > 0.0) 1f else 0f)
-                        val cx = axisWidth + slot * i + slot / 2f
-                        val top = h - barHeight
-                        bars.add(BarSeg(i, cx, top))
-                    }
-                    onDrawBehind {
-                        // Under the bars, for the same reason as the line chart's: a reference, not data.
-                        if (baselineY != null) drawReferenceRule(baselineY, Palette.hairlineStrong)
-                        if (axisWidth > 0 && axisStep != null) {
-                            for (tick in 0..(maxV / axisStep).toInt()) {
-                                val v = tick * axisStep
-                                val y = h - (v / maxV).toFloat() * usableH
-                                if (v > 0 && v < maxV) drawLine(
-                                    Palette.textSecondary.copy(alpha = 0.45f), Offset(axisWidth, y), Offset(size.width, y),
-                                    strokeWidth = 1.5.dp.toPx(), pathEffect = gridDash,
-                                )
-                                drawContext.canvas.nativeCanvas.drawText(numberFormat.format(v), 0f, y + 3.dp.toPx(), axisPaint)
-                            }
-                        }
-                        bars.forEach { seg ->
-                            val i = seg.index
-                            if (clean[i] > 0) drawRoundRect(
-                                color = when {
-                                    holding && i != selectedIndex -> color.copy(alpha = 0.22f)
-                                    selectionEnabled && (i == selectedIndex || largeSelectionReadout) -> color
-                                    else -> unselectedColor
-                                },
-                                topLeft = Offset(seg.cx - barWidth / 2f, seg.top),
-                                size = androidx.compose.ui.geometry.Size(barWidth, h - seg.top),
-                                cornerRadius = minOf(barCornerRadius, (h - seg.top) / 4f).let {
-                                    androidx.compose.ui.geometry.CornerRadius(it, it)
-                                },
-                            )
-                            if (selectionEnabled && i == selectedIndex && values.getOrNull(i)?.isFinite() == true) drawLine(
-                                color, Offset(seg.cx, seg.top), Offset(seg.cx, if (largeSelectionReadout) 62.dp.toPx() else 0f),
-                                strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
-                            )
-                            if (showValueLabels && values.getOrNull(i)?.isFinite() == true) {
-                                val label = numberFormat.format(clean[i])
-                                val oldSize = axisPaint.textSize
-                                val measured = axisPaint.measureText(label)
-                                if (measured > slot - 2.dp.toPx()) axisPaint.textSize *= ((slot - 2.dp.toPx()) / measured).coerceAtLeast(0.5f)
-                                drawContext.canvas.nativeCanvas.drawText(label, seg.cx - axisPaint.measureText(label) / 2, seg.top - 4.dp.toPx(), axisPaint)
-                                axisPaint.textSize = oldSize
-                            }
-                        }
-                        val readoutIndex = if (selectedIndex < 0 && largeSelectionReadout) clean.lastIndex else selectedIndex
-                        val selectedRaw = values.getOrNull(readoutIndex)
-                        if (selectionEnabled && readoutIndex in clean.indices &&
-                            selectedRaw != null && selectedRaw.isFinite()
-                        ) {
-                            drawContext.canvas.nativeCanvas.apply {
-                                if (largeSelectionReadout) {
-                                    drawText(cleanSelectionLabels?.getOrNull(readoutIndex).orEmpty(), 0f, 22.dp.toPx(), barLabelPaint)
-                                    drawText(formatValue?.invoke(clean[readoutIndex]) ?: numberFormat.format(clean[readoutIndex]), 0f, 50.dp.toPx(), barLabelPaint)
-                                } else drawText(
-                                    lineChartSelectionLabel(
-                                        // The CLEANED value, exactly as before, so no existing caller's
-                                        // label changes. The raw value only decides WHETHER to label.
-                                        value = clean[readoutIndex],
-                                        formatValue = formatValue,
-                                        pointLabel = cleanSelectionLabels?.getOrNull(readoutIndex),
-                                    ),
-                                    8f, 32f, barLabelPaint,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-    )
-}
-
-/** Mean-bucket-downsample [values] to about [target] buckets, averaging each contiguous run. Used so a
- *  BarChart with more values than horizontal pixels collapses to ~one bar per pixel without changing the
- *  visible silhouette. Returns the input unchanged when it already fits. */
-private fun meanBucketDownsample(values: List<Double>, target: Int): List<Double> {
-    val n = values.size
-    if (target < 1 || n <= target) return values
-    val out = ArrayList<Double>(target)
-    for (b in 0 until target) {
-        val lo = (b.toLong() * n / target).toInt()
-        val hi = (((b + 1).toLong() * n / target).toInt()).coerceAtMost(n)
-        if (hi <= lo) { out.add(values[lo.coerceIn(0, n - 1)]); continue }
-        var sum = 0.0
-        for (i in lo until hi) sum += values[i]
-        out.add(sum / (hi - lo))
-    }
-    return out
 }
 
 // MARK: - Hypnogram
@@ -1120,29 +726,17 @@ fun SegmentBar(
     // caller-supplied colour breakdown with no inherent label, so the summary is just the segment count.
     val axSummary = if (segments.isEmpty()) "Breakdown, no data" else "Breakdown, ${segments.size} segments"
     Box(modifier = modifier.fillMaxWidth().height(height).clearAndSetSemantics { contentDescription = axSummary }.drawWithCache {
-        val w = size.width
-        val h = size.height
-        val weights = segments.map { it.second }.map { if (it.isFinite() && it > 0f) it else 0f }
+        val weights = segments.map { if (it.second.isFinite() && it.second > 0f) it.second else 0f }
         val total = weights.sum()
-        if (w <= 0f || h <= 0f || segments.isEmpty() || total <= 0f) {
-            onDrawBehind {
-                if (w > 0f && h > 0f) drawRoundedTrack(Palette.surfaceInset)
-            }
-        } else {
-            val segs = ArrayList<Triple<Color, Float, Float>>(segments.size)
-            var x = 0f
-            val gap = if (segments.size > 1) 1.5f else 0f
-            segments.forEachIndexed { i, (color, _) ->
-                val frac = weights[i] / total
-                val segW = w * frac
-                if (segW <= 0f) return@forEachIndexed
-                val drawW = (segW - if (i < segments.size - 1) gap else 0f).coerceAtLeast(0f)
-                if (drawW > 0f) segs.add(Triple(color, x, drawW))
-                x += segW
-            }
-            onDrawBehind {
-                drawRoundedTrack(Palette.surfaceInset)
-                segs.forEach { (c, left, width) -> drawSegment(color = c, left = left, width = width, height = h) }
+        val rows = (size.height / 7.dp.toPx()).toInt().coerceIn(1, 5)
+        val pitch = size.height / rows.coerceAtLeast(2)
+        val columns = (size.width / pitch).toInt().coerceAtLeast(1)
+        val ends = weights.runningFold(0f) { a, b -> a + b }.drop(1)
+        val hues = List(columns) { c -> if (total <= 0f) null else ends.indexOfFirst { (c + 0.5f) / columns * total <= it }.let { segments.getOrNull(it)?.first } }
+        onDrawBehind {
+            for (c in 0 until columns) for (r in 0 until rows) {
+                val at = Offset((c + 0.5f) * size.width / columns, (r + 0.5f) * size.height / rows)
+                drawCircle(hues[c] ?: Color.White, pitch * if (hues[c] == null) 0.16f else 0.36f, at, alpha = if (hues[c] == null) 0.3f else 1f)
             }
         }
     })
@@ -1231,8 +825,9 @@ fun zoomedWindow(
 
 // MARK: - Round-time x-axis ticks (prototype hr-chart-time-axis)
 
-/** Shared "HH:mm" tick/readout clock format — one instance, DateTimeFormatter is thread-safe. */
-private val chartTickTimeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+/** The tick and readout time in the reader's own clock (#1821). */
+private fun chartTimeFormat(uses24Hour: Boolean): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(uses24Hour), Locale.US)
 
 /**
  * Round wall-clock x-axis ticks for a `[startEpochSec, endEpochSec]` window: (epochSec, "HH:mm")
@@ -1252,7 +847,11 @@ fun chartTimeTicks(
     endEpochSec: Long,
     zone: ZoneId,
     deepZoom: Boolean = false,
+    uses24Hour: Boolean = true,
 ): List<Pair<Long, String>> {
+    val format = chartTimeFormat(uses24Hour)
+    // "12 PM" for a full hour: with its minutes the labels run into each other.
+    val hour = if (uses24Hour) format else DateTimeFormatter.ofPattern("h a", Locale.US)
     if (endEpochSec <= startEpochSec) return emptyList()
     val spanMinutes = (endEpochSec - startEpochSec) / 60.0
     // Thresholds sit below the nominal Today-card windows (24h/12h/6h/3h/1h) so a window whose
@@ -1282,7 +881,7 @@ fun chartTimeTicks(
         val epoch = zoned.toEpochSecond()
         if (epoch > endEpochSec) break
         if (epoch in startEpochSec..endEpochSec && epoch > lastEpoch) {
-            out.add(epoch to zoned.format(chartTickTimeFormat))
+            out.add(epoch to zoned.format(if (zoned.minute == 0) hour else format))
             lastEpoch = epoch
         }
         tick = tick.plusMinutes(stepMinutes)

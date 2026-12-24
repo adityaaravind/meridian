@@ -1,34 +1,17 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,19 +24,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.HrvAnalyzer
 import com.noop.analytics.HrvAnalyzerTrace
@@ -128,7 +103,7 @@ fun HrvSnapshotScreen(
                 if (!captureWindowOpen(start.elapsedNow().inWholeMilliseconds)) return@collect
                 val merged = captureBuffer.value + rr
                 captureBuffer.value = merged
-                runningRmssd = HrvAnalyzer.rmssdRaw(merged.map { it.toDouble() })
+                runningRmssd = HrvAnalyzer.liveRmssd(merged)
             }
     }
 
@@ -182,162 +157,80 @@ fun HrvSnapshotScreen(
         title = uiString(R.string.l10n_hrv_snapshot_screen_hrv_reading_a2cf71f3),
         subtitle = "A still, seated snapshot of your heart-rate variability",
     ) {
-        // Status row.
         item {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            when (phase) {
-                HrvPhase.Idle -> StatePill("Ready", tone = StrandTone.Neutral)
-                HrvPhase.Capturing -> StatePill("Capturing", tone = StrandTone.Accent, pulsing = true)
-                HrvPhase.Done -> StatePill("Reading complete", tone = StrandTone.Positive)
-            }
-            Spacer(Modifier.width(8.dp))
-            if (bonded) {
-                StatePill("Strap live", tone = StrandTone.Positive)
-            } else {
-                StatePill("Not connected", tone = StrandTone.Warning)
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = uiString(R.string.l10n_hrv_snapshot_screen_close_hrv_reading_a29a99a1),
-                    tint = Palette.textTertiary,
-                )
-            }
-        }
-        }
-
-        // Capture card — the progress dial over a calm Rest-world starfield.
-        item {
-        NoopCard(padding = 24.dp, tint = Palette.restColor) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                Modifier.fillMaxWidth().heroSurface(Aura.Hrv).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(Metrics.cardRadius)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ScenicHeroBackground(
-                        modifier = Modifier.matchParentSize(),
-                        domain = DomainTheme.Rest,
-                        starCount = 48,
-                    )
-                    CaptureDial(
-                        fraction = captureFraction(phase, secondsRemaining),
-                        value = dialValue(phase, runningRmssd, result),
-                        unit = if (phase == HrvPhase.Idle) "RMSSD" else "MS RMSSD",
-                        sub = if (phase == HrvPhase.Capturing) {
-                            "${secondsRemaining}s left · ${captureBuffer.value.size} beats"
-                        } else null,
-                    )
-                }
-
-                Text(
-                    text = instruction(phase, bonded, result),
-                    style = NoopType.subhead,
-                    color = if (phase == HrvPhase.Capturing) Palette.restBright else Palette.textSecondary,
-                    textAlign = TextAlign.Center,
+                CaptureDial(
+                    fraction = if (phase == HrvPhase.Idle) null else captureFraction(phase, secondsRemaining).toDouble(),
+                    value = dialValue(phase, runningRmssd, result),
+                    sub = if (phase == HrvPhase.Capturing) "${secondsRemaining}s left · ${captureBuffer.value.size} beats" else null,
                 )
-            }
-        }
-        }
-
-        // Controls.
-        item {
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = {
-                    if (phase == HrvPhase.Capturing) {
-                        // Cancel.
-                        phase = HrvPhase.Idle
-                        captureStart = null
-                        secondsRemaining = HRV_CAPTURE_SECONDS
-                        runningRmssd = null
-                    } else {
-                        if (!bonded) return@Button
-                        captureBuffer.value = emptyList()
-                        secondsRemaining = HRV_CAPTURE_SECONDS
-                        runningRmssd = null
-                        result = null
-                        saved = false
-                        captureStart = TimeSource.Monotonic.markNow()
-                        phase = HrvPhase.Capturing
+                result?.takeIf { phase == HrvPhase.Done && it.rmssd != null }?.let { r ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Reading(uiString(R.string.l10n_hrv_snapshot_screen_sdnn_9ab9ee2a), formatHrv(r.sdnn, "%.0f") + " ms")
+                        Reading(uiString(R.string.l10n_hrv_snapshot_screen_mean_hr_6c9272dd), formatHrv(meanHr(r.meanNN), "%.0f") + " bpm")
+                        Reading(uiString(R.string.l10n_hrv_snapshot_screen_beats_12aafda0), "${r.nClean}")
                     }
-                },
-                modifier = Modifier.weight(1f),
-                enabled = bonded || phase == HrvPhase.Capturing,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (phase == HrvPhase.Capturing) Palette.statusCritical else Palette.accent,
-                    contentColor = Palette.surfaceBase,
-                ),
-            ) {
-                if (phase == HrvPhase.Capturing) {
-                    Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                } else {
-                    Icon(Icons.Filled.MonitorHeart, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
                 }
-                Text(primaryLabel(phase), style = NoopType.headline)
+                Text(instruction(phase, bonded, result), style = NoopType.subhead, color = heroText, textAlign = TextAlign.Center)
             }
+        }
 
-            val r = result
-            if (phase == HrvPhase.Done && r != null && r.rmssd != null) {
-                OutlinedButton(
-                    onClick = {
-                        val rmssd = r.rmssd
-                        val day = hrvDayKey(Date())
-                        val row = MetricSeriesRow(
-                            deviceId = HRV_SNAPSHOT_SOURCE_ID,
-                            day = day,
-                            key = HRV_SNAPSHOT_METRIC_KEY,
-                            value = rmssd,
-                        )
-                        saved = true // optimistic — the write is local + idempotent
-                        scope.launch {
-                            runCatching {
-                                viewModel.repo.upsertMetricSeries(listOf(row))
-                            }.onFailure { saved = false }
-                        }
-                    },
-                    enabled = !saved,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-                ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(if (saved) "Saved" else "Save", style = NoopType.body)
+        val r = result
+        if (phase == HrvPhase.Done && r?.rmssd != null) item {
+            AuraCta(if (saved) "Saved" else "Save", Modifier.fillMaxWidth(), Icons.Filled.Download, enabled = !saved) {
+                val row = MetricSeriesRow(
+                    deviceId = HRV_SNAPSHOT_SOURCE_ID,
+                    day = hrvDayKey(Date()),
+                    key = HRV_SNAPSHOT_METRIC_KEY,
+                    value = r.rmssd,
+                )
+                saved = true // optimistic — the write is local + idempotent
+                scope.launch {
+                    runCatching {
+                        viewModel.repo.upsertMetricSeries(listOf(row))
+                    }.onFailure { saved = false }
                 }
             }
         }
-        }
 
-        // Result.
-        val done = result
-        if (phase == HrvPhase.Done && done != null) {
-            item { ResultCard(done) }
-        }
-
-        // Methodology — source-aware caveat (a 5/MG's R-R is optical PPG, noisier than a chest strap).
-        // The same RMSSD math the nightly HRV uses (Task Force 1996, cleaned), so the spot number is
-        // comparable to your overnight figure.
         item {
-        NoopCard(tint = Palette.restColor) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Overline("How this is measured")
-                Text(
-                    uiString(R.string.l10n_hrv_snapshot_screen_a_60_second_snapshot_of_your_35f03f7c),
-                    style = NoopType.footnote, color = Palette.textTertiary,
-                )
-                Text(
-                    SpotHrvReading.caveatFor(source),
-                    style = NoopType.footnote, color = Palette.textTertiary,
-                )
+            val capturing = phase == HrvPhase.Capturing
+            AuraCta(
+                primaryLabel(phase), Modifier.fillMaxWidth(),
+                if (capturing) Icons.Filled.Stop else Icons.Filled.MonitorHeart, enabled = bonded || capturing,
+            ) {
+                secondsRemaining = HRV_CAPTURE_SECONDS
+                runningRmssd = null
+                if (capturing) {
+                    phase = HrvPhase.Idle
+                    captureStart = null
+                } else {
+                    captureBuffer.value = emptyList()
+                    result = null
+                    saved = false
+                    captureStart = TimeSource.Monotonic.markNow()
+                    phase = HrvPhase.Capturing
+                }
             }
         }
-        }
 
-        if (!bonded) { item { NotBondedHint() } }
+        // Source-aware caveat (a 5/MG's R-R is optical PPG, noisier than a chest strap).
+        item {
+            NoopCard {
+                Fold("How this is measured") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            uiString(R.string.l10n_hrv_snapshot_screen_a_60_second_snapshot_of_your_35f03f7c),
+                            style = NoopType.footnote, color = Palette.textTertiary,
+                        )
+                        Text(SpotHrvReading.caveatFor(source), style = NoopType.footnote, color = Palette.textTertiary)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -347,141 +240,25 @@ private enum class HrvPhase { Idle, Capturing, Done }
 
 // MARK: - Capture dial
 
-/** The centre dial: a progress ring around the live RMSSD / countdown. */
+/** A ring that fills over the minute, around the RMSSD so far. A null [fraction] is a reading not started. */
 @Composable
-private fun CaptureDial(fraction: Float, value: String, unit: String, sub: String?) {
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(400, easing = Motion.easeInOut),
-        label = uiString(R.string.l10n_hrv_snapshot_screen_hrvdial_4c244c45),
-    )
-    val a11y = when {
-        sub != null -> "Capturing. $value milliseconds RMSSD so far. $sub."
-        else -> "$value $unit"
-    }
-    Box(
-        modifier = Modifier
-            .size(190.dp)
-            .clearAndSetSemantics { contentDescription = a11y },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val stroke = 10.dp.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            // Track.
-            drawArc(
-                color = Palette.restColor.copy(alpha = 0.20f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            // Progress — Rest-world sweep, 12 o'clock origin.
-            drawArc(
-                brush = Brush.sweepGradient(listOf(Palette.restDeep, Palette.restBright)),
-                startAngle = -90f,
-                sweepAngle = 360f * animatedFraction,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
+private fun CaptureDial(fraction: Double?, value: String, sub: String?) {
+    val a11y = if (sub != null) "Capturing. $value milliseconds RMSSD so far. $sub." else value
+    Box(Modifier.size(250.dp).clearAndSetSemantics { contentDescription = a11y }, contentAlignment = Alignment.Center) {
+        AuraDial(fraction, Modifier.matchParentSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = NoopType.number(48f), color = Palette.metricPurple)
-            Text(
-                unit,
-                style = NoopType.footnote.copy(letterSpacing = 0.8.sp),
-                color = Palette.textTertiary,
-            )
-            if (sub != null) {
-                Text(
-                    sub,
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            Text(value, style = AuraType.dot(72f), color = Palette.textPrimary, maxLines = 1, softWrap = false)
+            Text("ms", style = NoopType.body, color = heroText)
+            if (sub != null) Text(sub, style = NoopType.footnote, color = heroText, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
-// MARK: - Result
-
 @Composable
-private fun ResultCard(result: HrvAnalyzer.HrvResult) {
-    NoopCard(padding = 18.dp, tint = Palette.restColor) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Overline("Your reading")
-
-            if (result.rmssd == null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = Palette.statusWarning)
-                    Text(
-                        uiString(R.string.l10n_hrv_snapshot_screen_not_enough_clean_beats_sit_still_0893e6c2, result.nClean, result.nInput, HrvAnalyzer.MIN_BEATS),
-                        style = NoopType.footnote, color = Palette.textSecondary,
-                    )
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                    StatTile(
-                        modifier = Modifier.weight(1f),
-                        label = uiString(R.string.l10n_hrv_snapshot_screen_rmssd_e240fd3c),
-                        value = formatHrv(result.rmssd, "%.0f"),
-                        caption = "ms",
-                        accent = Palette.metricPurple,
-                    )
-                    StatTile(
-                        modifier = Modifier.weight(1f),
-                        label = uiString(R.string.l10n_hrv_snapshot_screen_sdnn_9ab9ee2a),
-                        value = formatHrv(result.sdnn, "%.0f"),
-                        caption = "ms",
-                        accent = Palette.restBright,
-                    )
-                    StatTile(
-                        modifier = Modifier.weight(1f),
-                        label = uiString(R.string.l10n_hrv_snapshot_screen_mean_hr_6c9272dd),
-                        value = formatHrv(meanHr(result.meanNN), "%.0f"),
-                        caption = "bpm",
-                        accent = Palette.metricRose,
-                    )
-                    StatTile(
-                        modifier = Modifier.weight(1f),
-                        label = uiString(R.string.l10n_hrv_snapshot_screen_beats_12aafda0),
-                        value = "${result.nClean}",
-                        caption = "used",
-                        accent = Palette.metricCyan,
-                    )
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Not-bonded hint
-
-@Composable
-private fun NotBondedHint() {
-    val shape = RoundedCornerShape(Metrics.cardRadius)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Palette.statusWarning.copy(alpha = 0.08f), shape)
-            .border(1.dp, Palette.statusWarning.copy(alpha = 0.25f), shape)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Filled.MonitorHeart, contentDescription = null, tint = Palette.statusWarning)
-        Text(
-            uiString(R.string.l10n_hrv_snapshot_screen_an_hrv_reading_needs_the_live_11b70bff),
-            style = NoopType.footnote, color = Palette.textSecondary,
-        )
+private fun Reading(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = NoopType.footnote, color = heroText)
+        Text(value, style = NoopType.title2, color = Palette.textPrimary, maxLines = 1)
     }
 }
 
@@ -531,6 +308,7 @@ private fun primaryLabel(phase: HrvPhase): String = when (phase) {
     HrvPhase.Done -> "Take another reading"
 }
 
+@Composable
 private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?): String =
     when (phase) {
         HrvPhase.Idle -> if (bonded) {
@@ -540,7 +318,10 @@ private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.Hr
         }
         HrvPhase.Capturing -> "Sit still, breathe normally. Keep your wrist relaxed and steady."
         HrvPhase.Done -> if (result != null && result.rmssd == null) {
-            "Not enough clean beats - sit still and try again."
+            uiString(
+                R.string.l10n_hrv_snapshot_screen_not_enough_clean_beats_sit_still_0893e6c2,
+                result.nClean, result.nInput, HrvAnalyzer.MIN_BEATS,
+            )
         } else {
             "Done. Save this reading to keep it in your trends."
         }

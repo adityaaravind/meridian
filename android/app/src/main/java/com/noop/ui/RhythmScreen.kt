@@ -68,7 +68,7 @@ import kotlin.math.min
  *
  * SELF-CONTAINED: the screen takes the engine results (NightRhythmSummary + per-window
  * WindowResults) as params. It does NOT touch AppViewModel. The consent record is a local
- * SharedPreferences flag (mirroring TermsGate), so the feature is OFF by default and only
+ * SharedPreferences flag, so the feature is OFF by default and only
  * shows after the user reads the experimental, non-diagnostic disclaimer and ticks the
  * un-pre-checked box. Central wiring (Wave 3) mounts it as an experimental item under
  * Settings / Health behind this gate.
@@ -120,13 +120,13 @@ object RhythmConsent {
         "Variation is normal and often benign" to
             "Beat-to-beat timing varies for many ordinary reasons: breathing, movement, an imperfect optical reading, or the occasional extra or skipped beat that most healthy people have.",
         "It is not a substitute for a professional" to
-            "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on NOOP.",
+            "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on Meridian.",
         "Everything stays on your device" to
             "All of this is computed on your own device from data you already have. No heartbeat data leaves it.",
     )
 }
 
-// ── Consent gate (clickwrap — mirrors TermsGateScreen) ───────────────────────────────────
+// ── Consent gate (clickwrap) ───────────────────────────────────
 
 /**
  * Feature-specific consent gate, shown the FIRST time the user enables the Rhythm
@@ -141,7 +141,7 @@ fun RhythmConsentGate(
 ) {
     var checked by remember { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize(), color = Palette.surfaceBase) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(bottom = BottomBarStyleStore.barHeightForContent())) {
             Spacer(Modifier.height(40.dp))
             Text(uiString(R.string.l10n_rhythm_screen_before_you_turn_on_rhythm_e85a832c), style = NoopType.title1, color = Palette.textPrimary)
             Spacer(Modifier.height(4.dp))
@@ -182,17 +182,7 @@ fun RhythmConsentGate(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onAccept,
-                enabled = checked,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Palette.gold,
-                    contentColor = Palette.goldDeepText,
-                ),
-            ) {
-                Text(uiString(R.string.l10n_rhythm_screen_turn_on_rhythm_2275168c), style = NoopType.body)
-            }
+            NoopButton(uiString(R.string.l10n_rhythm_screen_turn_on_rhythm_2275168c), fullWidth = true, enabled = checked, onClick = onAccept)
             if (onCancel != null) {
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
                     Text(uiString(R.string.l10n_rhythm_screen_not_now_e4571490), style = NoopType.body, color = Palette.gold)

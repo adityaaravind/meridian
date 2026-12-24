@@ -1,7 +1,6 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,13 +38,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.Baselines
-import com.noop.analytics.ChargeBaselines
 import com.noop.analytics.ReadinessEngine
 import com.noop.analytics.RestScorer
 import com.noop.data.DailyMetric
@@ -77,12 +74,6 @@ private const val COUPLED_STRAIN_OUT_OF = 21.0
  *  file-private, so the coupled screen carries its own copy of the same string). */
 private const val COUPLED_NO_DATA = "No Data"
 
-// The liquid hero-card wrapper values, byte-identical to the liquid Today pilot (TodayScreen's
-// LIQUID_HERO_FILL / LIQUID_HERO_RADIUS are file-private, so the coupled screen carries its own copy):
-// a translucent near-black that floats over the day-of-sky so the vessel + white count-up numbers stay
-// crisp — the card does the contrast work, not a muted sky. heroFill = rgba(13,14,20,.80), stroke
-// white@0.11, radius 26. Mirrors the iOS LiquidTodayView heroCard.
-private val LIQUID_HERO_RADIUS: Dp = 26.dp
 
 @Composable
 fun CoupledScreen(
@@ -122,13 +113,11 @@ fun CoupledScreen(
     // Imported export-verbatim sleep figures (sleep_performance / need), preferred over the on-device
     // approximation, mirroring SleepScreen. Keyed on `days` (metricSeries has no Flow).
     var importedPerf by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
-    var importedNeed by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
     LaunchedEffect(days) {
         suspend fun load(key: String) = runCatching {
             vm.repo.metricSeries("my-whoop", key, "0000-00-00", "9999-99-99")
         }.getOrDefault(emptyList()).associate { it.day to it.value }
         importedPerf = load("sleep_performance")
-        importedNeed = load("sleep_need_min")
     }
 
     // The day the coupled read describes: today's resolved row, else the carried last-scored prior day, so a
@@ -237,7 +226,7 @@ fun CoupledScreen(
         SleepCard(
             sleepPerformance = sleepPerformance,
             asleepMin = todayRow?.totalSleepMin,
-            needMin = sleepNeedForDay(todayRow, days, importedNeed),
+            needMin = RestScorer.personalizedNeedHours(days.mapNotNull { it.totalSleepMin?.div(60.0) }, null) * 60.0,
             bedWakeSpan = bedWakeSpan(sleeps, habitualMidsleepSec, ClockPrefs.uses24Hour(LocalContext.current)),
             onOpenSleep = onOpenSleep,
         )
@@ -245,7 +234,7 @@ fun CoupledScreen(
             // The brief quotes the footer with the brand word, but the hard legal / anonymity rule wins over
             // the illustrative copy: this keeps the exact intent without the branding word. Byte-identical to
             // the Swift footer caption.
-            "A classic one-glance read of NOOP's own scores. Same data, different lens.",
+            "A classic one-glance read of Meridian's own scores. Same data, different lens.",
             style = NoopType.footnote,
             color = Palette.textTertiary,
             modifier = Modifier.padding(top = 4.dp),
@@ -323,9 +312,7 @@ private fun HeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .liquidPress(interaction)
-            .clip(RoundedCornerShape(LIQUID_HERO_RADIUS))
-            .background(Palette.heroFill.copy(alpha = Palette.heroFill.alpha * CardAppearance.opacity))
-            .border(1.dp, Palette.heroBorder.copy(alpha = Palette.heroBorder.alpha * CardAppearance.opacity), RoundedCornerShape(LIQUID_HERO_RADIUS))
+            .heroSurface(Aura.Charge)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -345,10 +332,8 @@ private fun HeroCard(
                     // recovery colour, with the number counting up over it (the Today HeroScoreVessel idiom).
                     // A carried (not-yet-rescored) morning reads dimmed, the Today #802 idiom. Empty (no score)
                     // draws an empty vessel and the centre stack shows the "No Data" token instead of a number.
-                    LiquidVessel(
+                    AuraDial(
                         value = ((recovery ?: 0.0) / 100.0).coerceIn(0.0, 1.0),
-                        tint = if (recovery != null) Palette.recoveryColor(recovery) else Palette.chargeColor,
-                        animated = animated,
                         modifier = Modifier
                             .size(232.dp)
                             .alpha(if (isCarrying) 0.8f else 1f),
@@ -396,8 +381,7 @@ private fun HeroCentre(recovery: Double?, readinessLevel: ReadinessEngine.Level)
             CountUpText(
                 value = recovery,
                 format = { "${it.roundToInt()}%" },
-                style = NoopType.number(56f, weight = FontWeight.Bold)
-                    .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
+                style = AuraType.dot(58f),
                 color = Color.White,
                 modifier = Modifier.clearAndSetSemantics {},
             )
@@ -459,17 +443,14 @@ private fun StrainCard(dayStrain21: Double?, recovery: Double?, calories: Double
                     Text(strainBandWord(dayStrain21 / COUPLED_STRAIN_OUT_OF), style = NoopType.overline, color = Palette.effortColor)
                     Spacer(Modifier.size(4.dp))
                     Box(modifier = Modifier.size(148.dp), contentAlignment = Alignment.Center) {
-                        LiquidVessel(
+                        AuraDial(
                             value = strainFrac,
-                            tint = Palette.effortTint(strainFrac),
-                            animated = true,
                             modifier = Modifier.size(148.dp),
                         )
                         CountUpText(
                             value = dayStrain21,
                             format = { String.format(Locale.US, "%.1f", it) },
-                            style = NoopType.number(30f, weight = FontWeight.Bold)
-                                .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
+                            style = AuraType.dot(40f),
                             color = Color.White,
                             modifier = Modifier.clearAndSetSemantics {},
                         )
@@ -477,10 +458,8 @@ private fun StrainCard(dayStrain21: Double?, recovery: Double?, calories: Double
                 } else {
                     // No scored effort yet: an empty (posed) vessel so the card never reads as broken, with
                     // the honest caption below it, mirroring the empty-hero treatment on Today.
-                    LiquidVessel(
+                    AuraDial(
                         value = 0.0,
-                        tint = Palette.effortColor,
-                        animated = false,
                         modifier = Modifier.size(148.dp),
                     )
                     Text(uiString(R.string.l10n_coupled_screen_no_effort_yet_f622f99d), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.padding(top = 6.dp))
@@ -587,10 +566,8 @@ private fun SleepCard(
                 // The sleep-performance ring becomes a liquid VESSEL filled to the performance fraction in the
                 // rest tint, with the number counting up over it (the Today HeroScoreVessel idiom). Empty draws
                 // a posed empty vessel, no number.
-                LiquidVessel(
+                AuraDial(
                     value = ((sleepPerformance ?: 0.0) / 100.0).coerceIn(0.0, 1.0),
-                    tint = Palette.restColor,
-                    animated = sleepPerformance != null,
                     modifier = Modifier.size(96.dp),
                     onTap = onOpenSleep,
                 )
@@ -655,17 +632,6 @@ internal fun strainBandWord(fraction: Double): String = when {
     fraction < 14.0 / 21 -> "STRENUOUS"
     fraction < 18.0 / 21 -> "HIGH"
     else -> "ALL-OUT"
-}
-
-/**
- * The night's need (minutes): the imported per-day figure when the export carried one, else the shared
- * >= 7.5h personal-mean floor (matches SleepScreen needMin / SleepView.sleepNeedMin).
- */
-private fun sleepNeedForDay(day: DailyMetric?, days: List<DailyMetric>, importedNeed: Map<String, Double>): Double {
-    day?.day?.let { key -> importedNeed[key]?.takeIf { it > 0 }?.let { return it } }
-    val banked = days.mapNotNull { it.totalSleepMin }.filter { it > 0 }
-    val mean = if (banked.isEmpty()) null else banked.sum() / banked.size
-    return maxOf(450.0, mean ?: 450.0) // 450 min = 7.5h
 }
 
 /**

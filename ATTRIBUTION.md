@@ -27,6 +27,15 @@ NOOP builds on prior community reverse-engineering and interoperability work:
   about the live Mi-protobuf BLE stack in the roadmap's research notes. GPLv3; NOOP copies
   **none** of its code and has not built the live lane.
 
+## Android interface
+- **`ruucm/shadergradient`** (MIT): the colour rule in `assets/aura/flow.sksl` follows its waterPlane
+  shader. The project declares MIT in its `package.json` and ships no separate licence file.
+- **`PavelDoGreat/WebGL-Fluid-Simulation`** (MIT, Copyright (c) 2017 Pavel Dobryakov): Zen space is a port of
+  its shaders. Licence text in `assets/licenses/`.
+- **Kokoro-82M** by hexgrad (Apache 2.0): made the recordings of the three meditation voices. The model is not
+  part of the app.
+- Font: **Doto**, under the SIL Open Font License. Licence text in `assets/licenses/`.
+
 ## Facts learned from a decompiled app
 
 The facts-only doctrine above is usually applied to other open-source RE projects. It applies the same

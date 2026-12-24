@@ -1,0 +1,788 @@
+# The meditation library. Every word here was written for this app.
+#
+# @course id | title | about
+# @ id | title | about | technique | topic | lengths in minutes, * = default | sound
+# Then one spoken line per row, each followed by quiet. "+" = only in longer sessions.
+# "~3 " = three times the usual quiet after this line.
+
+@course basics | First ten days | One small skill a day, from sitting down to sitting still.
+@course ease | Lighter under pressure | Five days on what stress does in the body, and how to let it move.
+@course nights | Better nights | Five evenings that teach the body to switch off.
+@course attention | Sharper attention | Five days of training focus like a muscle.
+
+@ basics-1 | Just sit | Nothing to do right. Find the breath. | Breath | basics | 3,5*,10 | None
+Sit in any way that feels steady. Feet on the floor if you have a chair.
+Let your hands rest. Let your eyes close, or leave them half open and soft.
+Take one bigger breath in, and let it go through the mouth.
+And one more. In, and a long way out.
+Now let the breath look after itself. It has done this your whole life.
+~2 Find the one place where you feel it most. The nose, the chest or the belly.
+Stay with that place. Feel one whole breath from start to finish.
+~3 And then the next one. That is the whole practice.
+You will drift off. Everyone does. The moment you notice is the good part.
+~3 When you notice, come back to the place where the breath moves.
++ No need to push thoughts away. Let them play in the next room.
++ ~3 One breath at a time. This one, then this one.
+Now let go of the breath too. Let your mind do whatever it likes for a moment.
+Feel the weight of your body. Hear the room around you.
+Open your eyes when you are ready. Day one is done. You came, and that was the point.
+
+@ basics-2 | Coming back | Wandering is not failing. It is the exercise. | Breath | basics | 3,5*,10 | None
+Settle in. Notice how it feels to stop moving.
+Two slow breaths. In through the nose, out through the mouth.
+Let your shoulders drop a little lower than you thought they could go.
+Find the breath again, in the same place as yesterday, or in a new one.
+~2 Rest your attention there as lightly as a hand on a table.
+Today we care about one moment only. The moment you notice you have left.
+~3 Thinking about dinner. Thinking about work. Ah. And back.
+Each return is one repetition, like lifting a small weight.
+~3 So ten times lost is ten times trained.
++ Try not to scold yourself on the way back. Just come home.
++ ~3 Gone, noticed, back. Gone, noticed, back.
+Let the effort go. For a few seconds, no training at all.
+Feel your hands. Feel the air on your face.
+Open your eyes. Today, when you catch your mind somewhere else, smile. You just did one repetition.
+
+@ basics-3 | Counting | Numbers give a busy mind a handrail. | Breath | basics | 3,5*,10 | None
+Find your seat, and let it hold you.
+Breathe in deeply. And out, like fogging a window.
+Let the breathing go quiet and natural.
+Now we count. One on the way in, two on the way out, up to ten.
+~3 Then start again from one. Quietly, in the background.
+If you find yourself at fourteen, that is funny, not wrong. Back to one.
+~3 The number is the handrail. The breath is the stairs.
+~3 Keep feeling the breath under the number.
++ If counting feels tight, let the numbers get quieter, almost a whisper.
++ ~3 One. Two. Nowhere else to be.
+Now drop the counting. Stay with the bare breath for a moment.
+Let the mind go free. It has worked well.
+Feel the floor under you, and open your eyes. Counting works in queues and in waiting rooms too.
+
+@ basics-4 | The body first | A slow walk through the body, from head to feet. | Body scan | basics | 5*,10,15 | None
+Sit or lie down. Give your whole weight to whatever is under you.
+A deep breath in. A long breath out. Let the edges soften.
+We will move slowly downward. Your only job is to feel, not to fix.
+Start at the top of the head. The forehead. The small muscles around the eyes.
+~2 The jaw. Let the teeth part. Let the tongue lie flat.
+The neck and the throat. The shoulders. What is there right now?
+~2 The arms, down to the hands. Each finger. The warmth in the palms.
+The chest, rising. The upper back. The belly, moving on its own.
+~2 The hips, and the weight where you sit.
+The thighs. The knees. The long bones of the lower legs.
+~2 The feet. The soles. The toes, one by one.
++ If a place feels numb, that counts too. Numb is also a feeling.
++ ~2 If a place is tight, breathe once in its direction, and move on.
+~3 Now feel all of it at once. One body, breathing.
+Move your fingers. Move your toes. Stretch if you want to.
+Open your eyes. Your body is always here, even when your mind is in next week.
+
+@ basics-5 | A name for it | Give each distraction a one word label. | Noting | basics | 5*,10,15 | None
+Come to stillness. Let the day stay outside the door for a few minutes.
+Two deep breaths. Then let the breath be ordinary.
+~2 Rest with the breath, the way you know by now.
+Today, when something pulls you away, give it a quiet name.
+If it is a thought, say thinking. If it is a mood or a sensation, say feeling.
+~3 One soft word, and then back to the breath.
+You are not solving it. You are putting a sticker on it, and putting it down.
+~3 Thinking. Back. Feeling. Back.
+If you are not sure which it is, pick one. It does not matter much.
+~3 The naming makes a little space, and space is what we came for.
++ Say the word as you would point out a bird. Look, thinking.
++ ~3 Stay with the breath until the next bird lands.
+Now let the labels go, and let the mind roam free.
+Feel your seat. Feel your hands. Hear what there is to hear.
+Open your eyes. Try it once today, in the middle of something annoying. Feeling. And back.
+
+@ basics-6 | Listening | Sound comes to you. You do not need to go and get it. | Sound | basics | 3,5*,10 | None
+Sit down and let the face go soft.
+A full breath in, and let it fall out.
+Today the breath gets a rest. We use the ears instead.
+~2 Notice the closest sound. Perhaps it is your own breathing.
+~2 Now the farthest sound you can find. Reach for nothing, just let it arrive.
+You do not have to like it, or name it, or know where it comes from.
+~3 Let each sound begin, last a while, and end.
+If your mind starts a story about a sound, let the story go, and keep the sound.
+~3 Hear the quiet too. It sits underneath, all the time.
++ Imagine your ears are open windows, and sound is just weather passing.
++ ~3 A sound comes. A sound goes. You stay.
+Come back to your breath for one round. In, and out.
+Feel the body sitting here, in the middle of all those sounds.
+Open your eyes. You can do this one with noise all around you. That is the trick of it.
+
+@ basics-7 | Open sky | Thoughts are clouds. You are the sky they move through. | Picture | basics | 5*,10,15 | Wind
+Get comfortable, with your spine easy and long.
+Breathe in, and let the chest open. Breathe out, and let it settle.
+Picture a big sky. Any sky you have really seen.
+~2 Notice how wide it is. How little it needs from you.
+Now see a cloud. That is a thought. Look at its shape, and let it drift.
+~3 You do not need to pull it closer, and you do not need to blow it away.
+Some clouds are dark and take their time. The sky has room for those too.
+~3 Behind every cloud, the blue is still there. It never left.
+If you notice you are riding on a cloud, step off. You are the sky again.
+~3 Watch them come, and let them pass.
++ On some days there are only clouds. Even then, nothing is wrong with the sky.
++ ~3 Wide, quiet, and in no hurry.
+Let the picture fade. Keep the feeling of space.
+Feel your feet on the ground, under all that sky.
+Open your eyes. If today gets stormy, remember that you have seen the blue.
+
+@ basics-8 | A kind word | Start with someone easy. End with yourself. | Kindness | basics | 5*,10,15 | None
+Sit down gently, as if you were your own guest.
+A slow breath in. A slow breath out.
+Think of someone who is easy to like. A friend, a child, a dog.
+~2 See their face. Notice what happens in your own face.
+Say to them, silently. I hope you are well today.
+~2 I hope things are easy for you.
+~2 I hope you laugh at something.
+Now someone you hardly know. The person at the till, a neighbour on the stairs.
+~2 They also want a good day. I hope you are well. I hope things are easy.
+And now, turn it around. The same words, to yourself.
+~2 I hope you are well today. I hope things are easy for you.
+~3 If that feels strange, that is normal. Say it anyway, softly.
++ Think of one thing you did this week that was good enough. Let it count.
++ ~2 You do not need to earn a kind word.
+Let the words fade, and keep the warmth.
+Open your eyes. Say one of those lines to somebody today, out loud, in your own way.
+
+@ basics-9 | Doing nothing | No breath, no counting, no target. Only being here. | Open awareness | basics | 5*,10,15 | None
+Settle down. You know how to do this now.
+Use the breath for a minute, to arrive.
+~3 In. And out.
+Now let go of the breath as well. Let go of having any target.
+~2 Whatever shows up is fine. A sound. An itch. A plan. A feeling.
+Let it come, let it stay, let it go. You are not holding the door.
+~3 There is nothing you should be feeling right now.
+If you find you are working at it, stop working. That is all.
+~3 Sit like a mountain sits. Weather happens. The mountain is not busy.
+~3 Awake, and at ease.
++ If you get lost in a long thought, touch the breath once, and let go again.
++ ~3 Simply here.
+Gently gather your attention. Feel the breath once more.
+Feel your body, solid and warm.
+Open your eyes. Doing nothing on purpose is a real skill, and you have just practised it.
+
+@ basics-10 | Your own practice | Put the ten days together, with fewer words from me. | Breath | basics | 5,10*,15,20 | None
+Last of the ten. Sit in your own way.
+Two breaths to arrive. You choose how deep.
+Scan down through the body, at your own pace. Head to feet.
+~4 Take your time.
+Now the breath. Count if it helps. Name things if it helps. Or just rest.
+~5 I will be quiet for a while.
+If you are far away, welcome back.
+~5 Again, on your own.
++ ~5 Still here. Still breathing.
+Now let everything go. No method at all.
+~2 Just this.
+Think of one person you wish well. Send it, and let it go.
+Feel your body. Hear the room.
+Open your eyes. Ten days. From here on, pick what you need, and come back tomorrow.
+
+@ ease-1 | Where stress sits | Find it in the body before you argue with it. | Body scan | ease | 5*,10,15 | Rain
+Sit down, and let the last few hours land.
+One long breath out before anything else. Longer than you think you have.
+Stress likes to talk. Today we ignore the talking, and look for where it lives.
+~2 Check the jaw. The shoulders. The chest. The stomach. The hands.
+Pick the loudest place. Just one.
+~2 How big is it? Does it have an edge? Is it still, or does it move?
+You are allowed to dislike it. Keep looking anyway, the way a vet looks at a cross cat.
+~3 Breathe in with the feeling there. Breathe out, and give it more room.
+Look again. It may be the same. It may have shifted a little.
+~3 A feeling that has room does not need to shout.
++ Now rest your attention on a place that feels fine. An ear lobe. A foot.
++ ~3 Both are true at the same time. A tight place and an easy place.
+Let the whole body breathe as one.
+Loosen your jaw. Drop your shoulders once more.
+Open your eyes. Next time it gets loud, ask where it is, not what it says.
+
+@ ease-2 | The long way out | A longer breath out tells the body it can stand down. | Breath | ease | 3,5*,10 | Waves
+Come to a comfortable seat. Unclench whatever you find clenched.
+Breathe in through the nose, for a slow count of four.
+Breathe out for a slow count of six, as if through a straw.
+~2 In, for four. Out, for six.
+~3 Keep going like that. No strain. Smaller is fine.
+A long breath out slows the heart a little, every time. You can lean on that.
+~3 Let the end of the breath be the best part. That small pause where nothing is needed.
+If you lose the count, make the next breath out longer than the last. Good enough.
+~3 In. And all the way out.
++ Feel the belly fall as the breath leaves. Let it fall further.
++ ~3 There is no prize at the end of this breath. Enjoy it.
+Now let the breath go back to its own rhythm.
+~2 Notice what is different, even if it is small.
+Open your eyes. Three of those breaths fit in front of any door you do not want to open.
+
+@ ease-3 | Not the whole story | A worry is a thought with good marketing. | Noting | ease | 5*,10,15 | None
+Sit, and let the chair do the work.
+Two breaths, out longer than in.
+~2 Rest with the breath for a little while.
+A worry will probably come. Let it. We want to see one up close.
+When it is here, say to yourself. I am having the thought that. And then the worry.
+~3 Hear how that puts a small gap between you and it.
+Is it about the past, the future, or this room?
+~2 If it is not about this room, it can wait outside for five minutes.
+Back to the breath. The breath only ever happens here.
+~3 And when the next one comes, the same. I am having the thought that.
++ You can be the one who listens, not the one who has to answer.
++ ~3 Let it talk itself out, like a radio in a passing car.
+Let the mind loose for a moment. No labels.
+Feel the ground. It has held you this whole time.
+Open your eyes. Some of your thoughts are useful, some are just loud. You can tell the difference.
+
+@ ease-4 | Hand on heart | Talk to yourself the way you would talk to a friend. | Compassion | ease | 5*,10,15 | Drift
+Sit down, and if you like, put one hand on your chest.
+Feel the warmth of the hand. Feel the movement under it.
+~2 Breathe as if you were breathing into your palm.
+Think of something that has been hard lately. Not the worst thing. A medium thing.
+~2 Say to yourself. This is hard right now.
+That is not a complaint. It is just honest.
+Other people are sitting with something like this today. You are not the only one.
+~3 What would you say to a friend who carried this? Find the words.
+~3 Now say them to yourself. The same words, in the same voice.
+Let the hand stay. Let the breath be slow.
++ If the critic turns up, let it sit in the corner. It is allowed to be here. It does not get the microphone.
++ ~3 Warm hand. Slow breath.
+Let the hard thing go back to its place. You do not have to carry it in front of you.
+Lower your hand. Feel both feet.
+Open your eyes. You will talk to yourself all day anyway. You may as well be decent about it.
+
+@ ease-5 | Good enough for today | Close the open loops in your head. | Question | ease | 5*,10,15 | Rain
+Settle, and let your breathing slow down by itself.
+A deep breath in, and a sigh out. A real one, with sound, if nobody minds.
+~2 Rest here until you feel you have arrived.
+I will ask a few questions. Do not hunt for answers. Ask, and listen, like dropping a stone in water.
+~3 What did I actually get done today?
+~3 What am I carrying that is not mine?
+~3 What can wait until tomorrow, and be perfectly fine?
+If an answer came, good. If nothing came, also good.
+~2 Come back to the breath, and let the questions sink.
++ ~3 What would be enough?
+Now picture yourself closing a drawer. Not locked. Just closed.
+~2 It will all still be there tomorrow. You do not have to guard it.
+Feel your shoulders. Lower. And once more, lower.
+Open your eyes. Five days done. The pressure may not change, but you have more room around it now.
+
+@ nights-1 | Put the day away | Go back over the day once, then let it go. | Question | nights | 10*,15,20 | Rain
+Lie down. Let the pillow take the full weight of your head.
+Breathe in. And breathe out as if you were putting down heavy bags.
+~2 Again. In. And put it down.
+Now think back to this morning. The first thing you remember.
+~2 Let the day run past, quite fast, like a train seen from a field.
+Late morning. Lunch. The afternoon. Do not get on the train. Just watch it go by.
+~3 The evening. The stairs. Brushing your teeth. This bed.
+And there it is. The end of the day. Nothing left to look at.
+~3 If one carriage keeps coming back, say tomorrow, and let it roll.
+Feel your feet get heavy. Your legs. Your hips.
+~3 Your back spreads out. Your arms are too heavy to lift.
+Your face goes smooth. Your eyes sink back.
+~4 There is nothing else to do today.
+~4 Breathing in. Breathing out. The night knows what to do.
+If you are still awake, that is fine too. Resting is enough.
+
+@ nights-2 | Heavy and warm | Switch the body off, one part at a time. | Body scan | nights | 10*,15,20 | Waves
+Lie on your back, or in any way that lets you go soft.
+A slow breath in. A slower breath out.
+We will turn off the lights, one room at a time. Begin with your right foot.
+~2 Feel it. Let it get heavy. Click. That light is off.
+~2 The right calf and knee. The right thigh. Heavy, warm, and off.
+~2 The left foot. The left calf. The left thigh. Off.
+The hips sink. The belly rises and falls in the half dark.
+~2 The lower back. The upper back. Let the mattress have them.
+~2 The right hand, the arm, the shoulder. Off.
+~2 The left hand, the arm, the shoulder. Off.
+The neck. The jaw. The lips. The space between the eyebrows.
+~3 One small light is left, right behind your eyes. Turn it down.
+~4 Lower.
+~5 The house is dark, and warm, and quiet. You live here.
+Good night.
+
+@ nights-3 | Counting down | A thousand, one step at a time. You will not get far. | Breath | nights | 10*,15,20 | Brown noise
+Get comfortable. Nothing you do from here needs to be done well.
+Breathe out slowly, and let the bed hold you.
+We will count backwards from one thousand, one number with every breath out.
+~2 One thousand. Nine hundred and ninety nine.
+~4 Keep going on your own. No hurry. The numbers are only there to be boring.
+If you lose your place, make one up. Nobody checks.
+~4 Slower now. Let there be a gap between the numbers.
+~5 Let them get blurry, like house numbers from a moving car.
+~5 A little softer.
+~5 You can let go of the numbers whenever you like.
+
+@ nights-4 | The slow walk home | Walk an old, safe path in your mind. | Picture | nights | 10*,15,20 | Night
+Lie still, and let your breath get long.
+Think of a path you have walked many times. One that felt safe.
+~2 It is evening. The light is low and golden. You are not late for anything.
+~2 Feel the ground under your shoes. Is it gravel, grass, or old stone?
+Look to the left. What is there? Take your time.
+~3 And on the right. A wall, a hedge, a window with a lamp on.
+There is a smell in the air. Perhaps rain, perhaps someone cooking.
+~3 You walk a little slower. The light goes from gold to blue.
+~3 Somewhere behind you a door closes softly. The day is going in.
+Now you see the place you were walking to. The light is on for you.
+~3 You go in. You take off your shoes. It is warm.
+~4 There is a bed, and it is yours, and you are already in it.
+~5 Outside, the path is still there. It will keep.
+Sleep now.
+
+@ nights-5 | Nowhere to go | For lying awake. Stop trying, and rest instead. | Open awareness | nights | 10,15*,20 | Waves
+So you are awake. All right. There is nothing to fix.
+You cannot make sleep come, the same way you cannot push a river. But you can lie by the water.
+~2 Feel how you are lying. Move once if you want to, and then let that be it.
+~3 Notice the pillow under your head. The blanket. The dark.
+If thoughts come, let them talk. You do not need to reply at this hour.
+~4 Resting like this is worth something, even without sleep.
+Let the breath out be a little longer. Let the end of it be empty.
+~4 Nobody needs you right now.
+~5 The night is long and wide, and there is room in it for you.
+~5 Drift, or do not drift. Both are fine.
+~5 Quiet.
+
+@ attention-1 | One thing | Hold your attention still on one small spot. | Breath | attention | 5*,10,15 | None
+Sit up a little taller than usual. Alert, but not stiff.
+Two strong breaths, in and out through the nose.
+Now find a small spot. The rim of your nostrils, where the air touches.
+~2 Cool on the way in. Warm on the way out. Can you feel it?
+Stay right there. Do not follow the air inside. Watch the gate, not the visitors.
+~3 If the spot gets blurry, get more curious. What exactly does it feel like?
+When you are gone, come straight back. No comments.
+~3 The start of the breath. The middle. The turn.
+~3 Closer. As if you had never felt it before.
++ Short and exact beats long and vague. Give this one breath everything.
++ ~3 And this one.
+Now let the focus widen. Feel the whole face. The whole body.
+Take one deep breath, and let it go.
+Open your eyes. Pick your next task before you pick up your phone. One thing.
+
+@ attention-2 | The pull | Feel an urge arrive, and do not move. | Noting | attention | 5*,10,15 | None
+Settle, with your back upright and your hands still.
+Breathe in. Breathe out. Rest on the breath.
+~2 Today we practise not reacting. It is what your phone hopes you never learn.
+Sooner or later something will itch, or bore you, or call you away.
+When it does, do not move yet. Say pulling.
+~3 Feel the pull. Where is it? Does it get stronger, or does it crest like a wave?
+~3 Most of them crest, and break, and are gone within a minute.
+Then back to the breath. You did not have to do anything.
+~3 Pulling. Waiting. Gone.
++ If you did move, that is all right. Notice what happened just before.
++ ~3 Stay on the shore, and let the next one come.
+Let go now. Scratch whatever you like. You are free.
+Feel how still you were able to be.
+Open your eyes. When your hand goes to your phone today, feel the pull first. Then choose.
+
+@ attention-3 | Clear desk | Empty your head before you start work. | Picture | attention | 3,5*,10 | None
+Sit at the edge of your chair, both feet down.
+A deep breath in. Out, with a small sigh.
+Picture a desk covered in paper. Every sheet is something on your mind.
+~2 Pick one up. See what it is. Put it in a tray at the side.
+~2 And another one. You are not doing any of it. You are only moving paper.
+~3 Keep going until you can see some wood.
+Now there is an empty desk, and good light coming in.
+Put one thing on it. The one thing you will do next.
+~2 See the first small step. Not the whole job. Just the first move.
+~2 See yourself doing it, quite calmly.
++ Everything else is in the tray, and the tray is not going anywhere.
++ ~2 One desk. One thing. Good light.
+Breathe in. Feel awake. Breathe out.
+Open your eyes. Go and make that first move, before you do anything else.
+
+@ attention-4 | Wide and narrow | Move the lens in and out, on purpose. | Open awareness | attention | 5*,10,15 | None
+Sit well, and let your eyes rest.
+A few easy breaths, to arrive.
+~2 Go narrow. Feel only the tip of your right thumb.
+~2 Stay there. Everything else can go dark.
+Now go wide. The whole body, all at once, and the space around it.
+~2 Every sound. Every bit of skin. Hold nothing in particular.
+Narrow again. The breath at the nose. One small spot.
+~3 And wide. The room, the building, the air outside.
+You are the one who moves the lens. That is the skill.
+~3 Narrow, whenever you choose.
+~3 And open wide again.
++ Notice which one is easier today. Then stay a while with the other.
+Let the lens rest wherever it likes.
+Open your eyes, and look at something far away. Use narrow for work. Use wide when you get stuck.
+
+@ attention-5 | Flow | A long, quiet sit with very few words. | Breath | attention | 10*,15,20,30 | Deep focus
+Last one of the five. Sit well.
+Three breaths, each a little slower than the one before.
+Choose your spot, and place your attention there.
+~5 Light, steady, and close.
+~6 Back, if you were away.
+~6 Nothing extra.
++ ~6 Again. Freshly.
+Let go, and rest for a moment in the open.
+Feel the body. Feel how quiet the engine runs.
+Open your eyes, and carry this straight into your work.
+
+@ morning | A clean start | Meet the day before the day meets you. | Breath | energy | 3,5*,10 | Stream
+Good morning. Sit up, and let the light in, even with your eyes closed.
+A big breath in, right to the top. And out.
+Two more like that. Wake up your ribs.
+~2 Roll the shoulders. Lengthen the back of the neck.
+Now breathe normally, and feel how today feels. No need to change it.
+~2 One word for how you are. Any word.
+Think of one thing you are looking forward to. Small is best. Coffee counts.
+~2 And one thing you want to do with care today.
+~2 See yourself doing it.
++ Rest with the breath for a while. The day can wait three more minutes.
++ ~3 In, and out.
+Breathe in, and sit a little taller. Breathe out, and smile, even if just a bit.
+Open your eyes. Go on, then. It is a new one.
+
+@ reset | Midday reset | Come out of the morning and start again. | Breath | energy | 3*,5,10 | None
+Stop where you are. Put down whatever is in your hands.
+Breathe out completely. Then let the breath come in by itself.
+~2 Twice more, like that.
+Unclench the jaw. Lift the shoulders to your ears, hold, and let them drop.
+The morning is over. It went the way it went.
+~2 Feel your feet. Feel your seat. Here you are.
+~3 Follow five breaths, from start to end. I will wait.
++ ~3 And five more, a little slower.
+What matters this afternoon? Take the first answer.
+Open your eyes, and look out of a window if you have one. Then begin again.
+
+@ walk | Walking slowly | Meditation with your eyes open and your shoes on. | Movement | energy | 5,10*,15,20 | None
+Start walking at a normal pace. Phone in your pocket. Watch the traffic, always.
+~2 Feel your feet. Heel, sole, toes. Left, and right.
+Let your arms swing the way they want to.
+~3 Now slow down, just a little. As if you had left early for once.
+Notice what you can see. Three things you would usually walk past.
+~3 Notice what you can hear. Near, and far.
+~3 Notice the air. On your face, in your nose.
+When your mind runs ahead, come back to your feet. They are never in the future.
+~3 Left. Right.
+~3 You are not going anywhere right now. You are walking.
++ Look up. Roofs, branches, sky. When did you last look up here?
++ ~3 And back to the feet.
+Slow down, and stand still for one breath.
+That is it. Any walk can be this one, even the walk to the bus.
+
+@ gratitude | Three good things | Train the eye that looks for what went right. | Question | kindness | 3,5*,10 | Drift
+Get comfortable, and soften your face.
+Breathe in slowly. And breathe out slowly.
+Think of one good thing from the last day. It can be tiny.
+~3 Go back into it. Where were you? What did it look like? Stay there for a bit.
+Now a person who made something easier for you, perhaps without knowing.
+~3 See them. Say thank you, quietly, in your head.
+And now something about yourself. Something your body did for you, or something you handled.
+~3 Let that one count as well. No but.
++ Look for one more, in a place you would not expect.
++ ~3 Stay with it, like holding a warm cup.
+Feel what these three things did to your chest and your face.
+~2 Breathe with that.
+Open your eyes. You could tell one of them that you noticed.
+
+@ metta | Wider circles | Kind wishes, from the closest person to everyone. | Kindness | kindness | 5,10*,15 | Bowls
+Sit softly. Let the heart area be open and warm.
+Slow breath in. Slow breath out.
+Begin with yourself. I wish myself well. I wish myself peace.
+~3 Say it as if you meant it. Meaning it comes later.
+Now someone you love. See them clearly. I wish you well. I wish you peace.
+~3 Let it go out to them on the breath.
+Now someone you neither like nor dislike. A face from the street.
+~3 I wish you well. I wish you peace.
+Now someone who is a bit difficult. Only a bit. They want to be happy too, in their clumsy way.
+~3 If you can, I wish you well. If you cannot, just breathe. That is honest.
+And now wider. This building. This town. Everyone awake right now, and everyone asleep.
+~3 We wish them well. We wish them peace.
+Come back to your own chest, rising and falling.
+Open your eyes. Look at the next person you meet for half a second longer.
+
+@ forgive | Letting off the hook | Put down something you keep picking up. | Compassion | kindness | 5,10*,15 | Drift
+Sit down, and take the time you need to get settled.
+Breathe in. Breathe out for longer.
+Bring to mind a small mistake of yours. A small one. We are practising.
+~2 Feel what it does. A sting, a heat, a wish to look away.
+You did not know then what you know now.
+~3 Say. I see what happened. I would do it differently. I can let it be over.
+~3 Breathe out, and open your hands, really open them.
+If it comes back, that is fine. You can put it down as often as you pick it up.
+~3 Let it be over.
++ If you owe somebody a word, decide to say it. Then it does not need to live in your head.
++ ~3 Hands open. Breath slow.
+Feel how it is to sit here without the case against you.
+Open your eyes. That took some courage.
+
+@ tension | Squeeze and release | Tighten each muscle first, so it knows how to let go. | Movement | calm | 5*,10 | Rain
+Sit or lie down. We will tighten things, and then let go. Never so much that it hurts.
+Make fists. Tight. Hold. And let go. Feel the hands get warm.
+~2 Notice the difference between tight and loose.
+Bend your arms and tense them. Hold. And drop them.
+~2 Shoulders up to the ears. Hold. And fall.
+~2 Screw up your whole face. Everything to the middle. Hold. And smooth.
+~2 Belly tight, as if someone were about to poke you. Hold. And soft.
+~2 Legs long, and tight. Hold. And let them roll open.
+~2 Toes curled. Hold. And let go.
++ Now go through once more, only in your mind, and let go of what crept back.
+~3 Stay in the loose feeling. Remember it. This is what off feels like.
+Take a deep breath, and stretch.
+Open your eyes. You can do the shoulders in any meeting. Nobody will know.
+
+@ river | By the river | Put your thoughts on the water, one by one. | Picture | calm | 5,10*,15 | Stream
+Settle down, and listen to the water for a moment.
+~2 You are sitting on a flat, warm stone beside a river.
+Trees lean over it. Leaves come floating down, one after another.
+~2 When a thought comes, put it on a leaf. Any thought, good or bad.
+~3 Watch it go. Around the bend, at the speed of the water.
+Do not hurry the river. Do not follow the leaf.
+~3 Next thought, next leaf.
+If you fell in and drifted off with one, climb out. The stone is still warm.
+~3 The river does not mind what you put on it.
++ Some moments there is no leaf at all. Just light, on moving water.
++ ~3 Stay with that.
+Dip your hand in. Cool, clear, always new.
+Now let the river go quiet, and feel the seat underneath you.
+Open your eyes. The river runs all day. You can always sit down beside it.
+
+@ scan | Full body rest | The slow, complete version. | Body scan | calm | 10*,15,20,30 | Drift
+Lie down if you can. Let both feet fall open.
+Three slow breaths. With every breath out, get a little heavier.
+~2 The left foot. Toes, sole, heel, ankle. Just feel what is there.
+~2 The left leg. The shin, the knee, the thigh.
+~2 The right foot. Toes, sole, heel, ankle.
+~2 The right leg, all the way up to the hip.
+~2 The hips and the lower back. A lot gets stored here. Give it time.
+~2 The belly, moving. The ribs, opening and closing.
+~2 The chest. The heart, working away without being asked.
+~2 The hands. The fingertips. The wrists, the arms, the shoulders.
+~2 The neck. The throat. The jaw, letting go.
+~2 The cheeks, the eyes, the forehead, the top of the head.
+~5 And now all of it. One quiet, breathing body.
++ ~5 Nothing to improve.
+Start to move, very slowly. Fingers first.
+Roll to one side, and take your time getting up. There is no hurry.
+
+@ bowls | Bowls | Follow each tone until there is nothing left to follow. | Sound | calm | 5,10*,15,20 | Bowls
+Sit or lie still. There will not be many words in this one.
+A tone will come. Follow it all the way down into the quiet.
+~5 Notice the exact moment when you can no longer hear it. If you can.
+~6 Then wait in the quiet, for the next one.
+~6 Follow it with your whole body.
+~6 And rest.
++ ~6 Let the sound do the work.
+Come back slowly. Feel your hands.
+Open your eyes when the last tone is gone.
+
+@ sit | Quiet company | A long sit. I speak up only now and then. | Open awareness | calm | 10,15*,20,30 | None
+Sit down. You know the way.
+~4 Arrive through the breath.
+~6 Let go of any task.
+~6 If you were gone, welcome back.
+~6 Still here.
+~6 Nothing to add.
+Feel the body, and the room around it.
+Open your eyes when you are ready.
+
+@ study | Before you study | Quiet the noise, then point your mind at one page. | Breath | focus | 3*,5,10 | None
+Put your phone out of reach. Not face down. Out of reach.
+Sit upright. Breathe in for four. Hold for four. Out for four. Hold for four.
+~3 Do that three more times, on your own.
+Now let the breath go, and feel both feet on the floor.
+~2 Say what you are going to do, in one short sentence. Quite plainly.
+~2 Say when you are going to stop. An end makes the start easier.
+Your mind will offer you better ideas in about four minutes. Say later, and go on.
++ ~3 Rest on the breath, bright and awake.
++ See the first line, the first problem, the first word. You are already there.
+One more deep breath. Out, and ready.
+Open your eyes, and start before you feel like it.
+
+@ flow-short | Between two things | Clear one task out before the next one comes in. | Noting | focus | 3*,5 | None
+You have finished something, or you have been torn away from it. Either way, stop.
+Breathe out for as long as you can. Let the next breath be easy.
+~2 What is still buzzing from the last thing? Say its name.
+~2 Write it down in your mind, underline it, and turn the page.
+Now nothing, for three breaths.
+~3 One. Two. Three.
+What comes next? Say it in five words or less.
+~2 What would a good first minute of it look like?
+Let your shoulders drop, and loosen your jaw.
+Open your eyes, and go in with clean hands.
+
+@ creative | Loose mind | Stop pushing, and let ideas come to you. | Open awareness | focus | 5*,10,15 | Stream
+Lean back for once. This one works better when you slouch.
+Breathe out, and let your forehead go smooth.
+Think of the question you are stuck on. Hold it lightly, for just one breath.
+~2 And now, put it down. We will not think about it.
+~3 Listen to the water. Follow it wherever it goes.
+Let pictures come. Silly ones too. Do not sort them.
+~3 If the question comes back, say not now, and look at the next picture.
+~3 There is nothing to produce.
++ What colour is this minute? Do not think. Just look.
++ ~3 Keep drifting.
+Gently ask the question again. Do not reach. Listen for a moment.
+~3 Take whatever comes, even if it looks odd.
+Open your eyes, and write down the first thing. You can judge it later.
+
+@ sos-panic | When it is too much | For the moment when everything goes fast. | Breath | sos | 3*,5 | Brown noise
+I am here. Let us slow this down together.
+Breathe in through the nose. Now a second small sip on top. And a long breath out.
+Again. In. A little more. And out, slowly.
+Once more. In. A sip. And all the way out.
+Put your feet flat on the ground, and push. The floor is pushing back.
+Look around. Name five things that you can see.
+~2 Good. Four things that you can touch. Touch one of them.
+~2 This is a wave of alarm. It is strong, and it passes. It has always passed.
+In. A sip. And a long way out.
+~2 Your body is trying to protect you. You can thank it, and tell it that it is all right.
++ Unclench your hands. Drop your shoulders. Keep the long breath out.
++ ~3 In. And out.
+You are still here. It is already a little less.
+Stay sitting for as long as you want. If this feels different from usual, or you do not feel safe, call someone now.
+
+@ sos-anger | Hot head | Cool down before you say it. | Body scan | sos | 3*,5 | Rain
+Good that you stopped here first.
+Do not send anything. Do not answer yet. You have three minutes.
+Breathe out hard, through the mouth. Again. And again.
+Where is the heat? The face, the chest, the hands?
+~2 Let it burn there, without feeding it any more reasons.
+Every time the story starts over, go back to the heat itself.
+~2 Heat goes up, and heat goes down.
+Breathe in for four, and out for eight.
+~3 Again. And again.
+What is under the anger? Often it is something smaller. Hurt, or fear, or tired.
+~2 You may be right, and still wait.
++ ~3 Breathe out for longer. Let the hands open.
+What do you want to happen in the end? Not now. In the end.
+Open your eyes. Now decide.
+
+@ sos-nerves | Before the big moment | Two minutes from now you walk in. | Compassion | sos | 3*,5 | None
+Stand, or sit tall. Your heart is going faster. That is fuel, not a fault.
+Breathe in through the nose. Breathe out for twice as long.
+~2 Again. And once more.
+Feel your feet. Spread your toes inside your shoes.
+Shoulders back and down. Take up all the space that belongs to you.
+~2 You do not have to be perfect. You have to be there.
+Think of one time when you did something hard, and it went all right.
+~2 The same person is sitting here now.
+Say your first sentence in your head. Only the first one.
+~2 And again, slower.
++ Look at it as a visitor. In a year this will be a good story.
+One more long breath out.
+Open your eyes. Go in. You are ready enough.
+
+@ sos-low | Heavy day | When nothing is really wrong, and nothing feels right. | Kindness | sos | 3,5*,10 | Drift
+Hello. You do not have to be cheerful here.
+Get as comfortable as you can. Take a blanket if there is one.
+Breathe in. And let it out, with the weight in it.
+~2 Some days are heavy. You do not need to explain it.
+Put a hand on your chest or on your arm. Leave it there.
+~3 I am having a hard day. And I am still here.
+Let the breath come and go like someone who sits next to you, and says nothing.
+~3 You do not have to climb out today. Resting on the way counts.
+What is one small, kind thing you could do in the next hour? Tea. A shower. A message.
+~2 Just that. Not the list. Just the one.
++ ~3 Stay a little longer. There is no hurry.
+Feel the hand once more. Feel that it is warm.
+Open your eyes. Do the small thing. If heavy days keep coming, tell someone who can help you carry them.
+
+@ wind-down | Lights low | A short bridge between the screen and the pillow. | Breath | winddown | 5*,10 | Night
+The day is done. Put this down beside you, and let the screen go dark.
+Breathe in through the nose. Breathe out for as long as is pleasant.
+~3 Each breath out, a little slower.
+Let your eyelids hang. Let your cheeks hang. Nobody is looking.
+~3 Your hands have done enough today. Let them lie.
+~3 If you think of something for tomorrow, tomorrow will remember it.
+~3 In, and a long way out.
++ ~4 A little softer now.
+~4 There is nothing left on the list.
+~5 Good night.
+
+@ sleep-breath | Four, seven, eight | A slow count that leaves no room for thinking. | Breath | winddown | 5*,10 | Waves
+Lie down, and let your tongue rest behind your upper teeth.
+We breathe in for four, hold for seven, and breathe out for eight. If that is too long, count faster.
+Breathe in. Hold it, softly. And let it go, all the way.
+~3 Again. In. Hold. And out.
+~4 On your own now. In. Hold. And out.
+~4 Let the breath out be the soft part. The mattress helps.
+~4 Now stop counting. Let the breath get small.
++ ~5 Smaller.
+~5 And smaller.
+Sleep well.
+
+@ story-train | The night train north | Snow outside, a warm bunk, and no stops until morning. | Story | story | 15*,20,30 | Train
+You are lying in a narrow bunk on a night train, and the train is going north.
+The bunk is just wide enough. The blanket is heavy wool, and someone has tucked it in at the end.
+There is a small lamp beside your head with a brass switch. You have already turned it off.
+Under you, the wheels run over the rails. A soft double beat. A pause. And the double beat again.
+The conductor came by a while ago. An older person with a quiet voice, who checked your ticket, and said that you can sleep now. There are no stops until morning.
+No stops until morning. You liked the sound of that.
+You turn your head, and look out of the window. It is snowing.
+It is the slow kind of snow, with big flakes that take their time. They drift through the light from the train, and then they are gone.
+Behind them are trees. Dark firs, one after another, with white shoulders.
+Now and then there is a house. One yellow window, a little smoke, a fence that disappears into a field. Then trees again.
+You wonder who lives there. Perhaps someone who is putting wood in the stove for the last time tonight. Perhaps a dog that lifts its head when the train goes by, and lays it down again.
+The carriage sways a little. Left, and right. It rocks you the way a boat would, a boat on a very calm lake.
+Somewhere down the corridor a door slides shut. Soft steps on carpet. A cup being placed on a saucer.
+Then only the wheels.
+The train goes over a bridge, and the sound becomes hollow and wide. Far below there is a river, half frozen, with a black line of water in the middle.
+On the other side, the forest closes around the train again, and the sound comes back close.
+It is warm in here. The heating ticks. The window has a little frost in one corner, in the shape of a fern.
+You put one finger on the glass. It is cold, and you pull the hand back under the wool, where it is warm.
+Your bag is in the net above you. Your shoes are under the bunk, side by side. Everything you need is within reach, and you need nothing.
+The snow falls more slowly now. Or perhaps it is you who are slower.
+There is a small station, without a platform light. The train does not stop. It only goes a little quieter, out of politeness, and leaves the station behind, asleep.
+Someone up front is awake, and is watching the track. So you do not have to.
+The forest goes on. The wheels go on. The double beat. The pause. The double beat.
+Your eyelids are heavy, and there is no reason to lift them. The snow will still be there.
+Tomorrow there will be coffee, and white light, and a new place outside the window.
+But that is a long way off. Hundreds of kilometres. All of them dark, and soft, and quiet.
+The train carries you. You do not have to do anything at all.
+No stops until morning.
+
+@ story-lighthouse | The lighthouse keeper | One slow round through the tower, before the light goes on. | Story | story | 15*,20,30 | Waves
+At the end of a long, flat island there is a lighthouse, and tonight it is yours to look after.
+It is not difficult work. The light knows what to do. Somebody just has to go up and say good evening.
+You open the door at the bottom. It is heavy, and painted green, and it closes behind you with a comfortable sound.
+Inside, it smells of salt, and rope, and old wood. There is a coat on a hook. It fits you.
+The stairs go round and round along the wall. There is no hurry. You put your hand on the rail, which has been polished by a hundred years of hands.
+One step, and one step. Outside you can hear the sea, breathing in and breathing out.
+On the first floor there is a store room. Tins in a row. Candles. A coil of rope as thick as your arm. Everything is in its place.
+You nod to it, and go on.
+On the second floor there is a kitchen with a round table, and a kettle that is still warm. Somebody has left you a cup. You drink a little. It is sweet.
+Through the small window you see the water. It is grey and silver, and the last light lies on it like cloth.
+A boat is on its way home. Its lamp goes up and down, up and down.
+You climb on. On the third floor there is a bed built into the curve of the wall, with a striped blanket, and a shelf of books that have all been read many times.
+You will come back here in a moment. First, the light.
+The last stairs are steep. And then you are up at the top, in a room made of glass.
+In the middle is the lamp, as tall as you are, with rings of thick glass around it, like the inside of a shell.
+You wipe it once with a soft cloth. It does not need it. It is just what one does.
+Then you turn the switch. There is a hum, very low. And slowly, slowly, the light begins to turn.
+A long arm of light goes out over the water. It touches the waves, the rocks, the boat. And moves on.
+Round it goes. The sea. The beach. The dark fields of the island. The sea again.
+You stay for a while, and watch. Each round takes as long as one slow breath.
+Out there, somebody sees it, and knows where they are. That is all. That is the whole job, and it is done.
+You go back down. The stairs are easier in this direction.
+The bed in the curved wall is waiting. You take off the coat. You lie down under the striped blanket.
+The tower is thick and old. It has stood through every storm there ever was, and tonight there is no storm.
+Above you, the light turns, and does not need you.
+Through the round window you see it pass. Bright. And dark. And bright. And dark.
+The sea breathes in. The sea breathes out.
+The boat has reached the harbour. Everybody is home.
+And bright. And dark. And quiet.
+
+@ story-bakery | The bakery before dawn | Flour, warm bricks, and dough that is in no hurry. | Story | story | 15*,20,30 | Fire
+In a small town, in a street that goes gently downhill, there is a bakery. It is the middle of the night, and there is a light on.
+You are sitting in the corner, in an old armchair that nobody has ever got round to throwing away. You are allowed to be here. You are simply keeping company.
+The baker does not talk much. The baker hums. It is a song without a beginning, and without an end.
+On the long wooden table there is a hill of flour, and in the hill there is a hollow, and into the hollow goes warm water.
+Now the hands begin. Fold, and push, and turn. Fold, and push, and turn.
+The dough is rough at first. Then it gets smoother. Then it is as smooth as an ear lobe, and just as soft.
+Fold, and push, and turn.
+The baker puts it in a wide bowl, and lays a cloth over it, the way one covers a child. Now it has to rest.
+Everything good in here is made by resting, says the baker. You cannot hurry it. If you hurry it, it sulks.
+You like that. You pull your feet up into the chair.
+The oven is made of brick, and it is older than the street. Behind its small iron door the fire is talking to itself.
+It is warm. The kind of warmth that starts at your shins, and climbs slowly.
+Outside the window, the street is blue and empty. A cat walks along the wall, very straight, like someone with an appointment.
+The clock over the door has a slow tick. It does not seem to be counting anything in particular.
+Under the cloth, the dough is rising. You cannot see it. If you look, it does nothing. If you close your eyes for a while, it is twice as big.
+So you close your eyes for a while.
+You hear the cloth come off. You hear small sounds of flour on wood. The baker is shaping loaves. Round ones, long ones, one little one from what was left over.
+They lie in rows, and rest again. More resting. There is always more resting.
+Then the iron door opens, with a creak, and a breath of heat goes through the room. The loaves slide in, one after another. The door closes.
+Now there is nothing left to do.
+The baker sits down on a flour sack, wipes both hands on the apron, and breathes out.
+And slowly the smell comes. First just a trace. Then more. Bread, and wood, and a little bit of salt.
+It fills the room. It goes out under the door and down the street, and into the dreams of people who are still asleep.
+Someone turns over, and smiles, and does not know why.
+Your head is heavy, and it has found the right place on the arm of the chair. Somebody puts a blanket over you. It smells of flour.
+Rest, says the baker. That is when it all happens.
+The fire murmurs. The clock ticks. The bread is getting golden, in the dark, all by itself.
+You do not have to watch it. It will be ready when you wake up.

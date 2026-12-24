@@ -235,7 +235,7 @@ fun CaffeineLogCard() {
                         textStyle = NoopType.body,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = caffeineFieldColors(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -333,16 +333,9 @@ private fun caffeineIntakeLabel(intake: CaffeineIntake, context: Context): Strin
 }
 
 /** A minutes-since-midnight value as a wall-clock label (e.g. "2:30 PM" / "14:30"), respecting the
- *  device's 12/24-hour preference — used for the caffeine cutoff + bedtime hints. */
+ *  reader's 12/24-hour preference — used for the caffeine cutoff + bedtime hints. */
 @Composable
-private fun clockLabel(minutesOfDay: Int): String {
-    val context = LocalContext.current
-    val cal = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, (minutesOfDay / 60) % 24)
-        set(Calendar.MINUTE, minutesOfDay % 60)
-    }
-    return android.text.format.DateFormat.getTimeFormat(context).format(cal.time)
-}
+private fun clockLabel(minutesOfDay: Int): String = ClockPrefs.timeLabel(LocalContext.current, minutesOfDay)
 
 @Composable
 private fun CaffeineDivider() {

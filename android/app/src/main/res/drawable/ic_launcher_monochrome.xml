@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome (themed-icon) layer: the NOOP ring + core as a single-colour silhouette. -->
+<!-- One-colour version of the launcher mark, for themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"
     android:tint="#FFFFFF">
-    <path android:strokeWidth="9" android:strokeLineCap="round" android:strokeColor="#FFFFFF" android:fillColor="#00000000"
-        android:pathData="M76.1,69.5 A27,27 0 1 1 76.1,38.5"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M54,46.5 a7.5,7.5 0 1 0 0,15 a7.5,7.5 0 1 0 0,-15 z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M60.31,33.21a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM65.40,36.15a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM69.55,40.30a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM72.49,45.39a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM74.01,51.06a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM74.01,56.94a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM72.49,62.61a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM69.55,67.70a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM65.40,71.85a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM60.31,74.79a2.3,2.3 0 1,0 4.60,0a2.3,2.3 0 1,0 -4.60,0zM43.99,74.79a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM38.90,71.85a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM34.75,67.70a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM31.81,62.61a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM30.29,56.94a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM30.29,51.06a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM31.81,45.39a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM34.75,40.30a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM38.90,36.15a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0zM43.99,33.21a1.4,1.4 0 1,0 2.80,0a1.4,1.4 0 1,0 -2.80,0z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M54,27V81"/>
 </vector>

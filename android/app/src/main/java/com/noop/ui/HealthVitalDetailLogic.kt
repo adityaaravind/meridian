@@ -119,54 +119,6 @@ internal fun vitalBaseline(key: String, readings: List<VitalReading>): Double? {
     return if (state.trusted) state.baseline else null
 }
 
-/**
- * Whether this screen draws BARS rather than a line. Steps are the one domain override; every other
- * vital keeps the user's chart-style setting unchanged.
- *
- * #2011 chose bars per METRIC instead, forcing them for the daily scores because a line asserts continuity
- * between points and a daily score never travelled between its readings. The reasoning holds, but the rule
- * did not: this screen had never consulted the setting at all, so the override made a chosen `LINE` draw
- * bars anyway. It also left the inverse broken in the other direction, where a chosen `BAR` still got lines
- * here for every metric outside those three.
- *
- * Steps are discrete counts and their shared density contract requires daily, weekly or monthly bars.
- * For every other metric Trends already applies the same preference ([TrendsScreen] reads it too), so a
- * detail chart reached from a Today ring agrees with the trend chart rather than contradicting it.
- *
- * No source-specific key participates: the Android detail key represents the fachliche steps metric after
- * source resolution, so WHOOP, imports and estimates all receive the same chart contract.
- */
-internal fun vitalChartIsBars(key: String, style: TrendChartStyle): Boolean =
-    key == "steps_est" || style == TrendChartStyle.BAR
-
-/**
- * One slot per DAY across the window, rather than one per reading.
- *
- * Bars are laid out evenly across their slots, so giving every day a slot is what positions them by date:
- * a missing day becomes an empty slot of the right width, with no separate spacing machinery. Days with no
- * reading carry NaN, which the bar chart already treats as nothing to draw.
- *
- * Returns null when a day key fails to parse, so the caller falls back to the per-reading form rather than
- * silently dropping readings into the wrong slots.
- */
-internal fun densifyByDay(readings: List<VitalReading>): List<Pair<String, Double>>? {
-    if (readings.isEmpty()) return emptyList()
-    val byDay = LinkedHashMap<java.time.LocalDate, Double>()
-    for (r in readings) {
-        val day = runCatching { java.time.LocalDate.parse(r.day) }.getOrNull() ?: return null
-        byDay[day] = r.value
-    }
-    val first = byDay.keys.min()
-    val last = byDay.keys.max()
-    val out = ArrayList<Pair<String, Double>>()
-    var day = first
-    while (!day.isAfter(last)) {
-        out += day.toString() to (byDay[day] ?: Double.NaN)
-        day = day.plusDays(1)
-    }
-    return out
-}
-
 /** Sequential ids for a method-aware trend. Nes → Uth → Nes becomes three segments rather than joining
  *  the non-adjacent Nes runs across an incompatible estimator. */
 internal fun vo2MaxTrendSegmentIds(readings: List<VitalReading>): List<String> {

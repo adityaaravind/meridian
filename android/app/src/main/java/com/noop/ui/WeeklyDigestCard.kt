@@ -69,13 +69,14 @@ internal fun effortDisplayFactor(scale: EffortScale): Double =
 /**
  * Build the weekly digest for the week containing today's logical local day from a
  * [DailyMetric] history. Extracts each metric into a day→value map and hands it to the
- * pure engine. [effortDisplayFactor] follows the Effort display-scale toggle so the
+ * pure engine. [restByDay] is the resolved Rest score where one exists, so the week agrees with the Rest page. [effortDisplayFactor] follows the Effort display-scale toggle so the
  * engine's focal sentences quote Effort on the scale the user reads everywhere else.
  */
 fun buildWeeklyDigest(
     days: List<DailyMetric>,
     anchorDay: String = logicalDayKeyNow(),
     effortDisplayFactor: Double = 1.0,
+    restByDay: Map<String, Double> = emptyMap(),
 ): WeeklyDigest {
     val charge = HashMap<String, Double>()
     val effort = HashMap<String, Double>()
@@ -86,7 +87,7 @@ fun buildWeeklyDigest(
         d.recovery?.let { charge[d.day] = it }
         d.strain?.let { effort[d.day] = it }
         // Rest = the sleep-performance composite recomputed on the persisted day.
-        RestScorer.restFromDaily(d)?.let { rest[d.day] = it }
+        (restByDay[d.day] ?: RestScorer.restFromDaily(d))?.let { rest[d.day] = it }
         d.restingHr?.let { rhr[d.day] = it.toDouble() }
         d.avgHrv?.let { hrv[d.day] = it }
     }
@@ -285,7 +286,7 @@ private fun DeltaChip(s: WeeklyMetricSummary) {
 
 // MARK: - Formatting
 
-private fun weekRangeLabel(digest: WeeklyDigest): String =
+internal fun weekRangeLabel(digest: WeeklyDigest): String =
     "${shortDate(digest.weekStart)}-${shortDate(digest.weekEnd)}"
 
 /** "Jun 8" from "2026-06-08", via the engine's own pure parse (no Calendar). */
@@ -321,7 +322,7 @@ internal fun deltaText(s: WeeklyMetricSummary): String {
  * (either side thin, engine's [WeeklyMetricSummary.isRoughComparison], the deferred half of
  * the 4.2.10 fix for #463) keeps its arrow + % but stays grey regardless of direction.
  */
-private fun chipTone(s: WeeklyMetricSummary): Color = when {
+internal fun chipTone(s: WeeklyMetricSummary): Color = when {
     s.isRoughComparison -> Palette.textTertiary
     s.wowGoodness == 1 -> Palette.statusPositive
     s.wowGoodness == -1 -> Palette.statusCritical
@@ -330,7 +331,7 @@ private fun chipTone(s: WeeklyMetricSummary): Color = when {
 
 /** The localized display name for a digest metric; [WeeklyMetric.label] stays English for narration. */
 @StringRes
-private fun WeeklyMetric.labelRes(): Int = when (this) {
+internal fun WeeklyMetric.labelRes(): Int = when (this) {
     WeeklyMetric.CHARGE -> R.string.today_metric_charge
     WeeklyMetric.EFFORT -> R.string.today_metric_effort
     WeeklyMetric.REST -> R.string.today_metric_rest

@@ -8,6 +8,7 @@ import android.location.LocationManager
 import android.os.Looper
 import com.noop.analytics.RouteMath
 import com.noop.analytics.RouteMath.LatLng
+import com.noop.analytics.WorkoutSport
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -25,7 +26,7 @@ class TrackFilter(
     // ~38 m of distance (#324). The speed gate below still rejects teleports, so the looser accuracy
     // gate admits legitimate running fixes without letting GPS jumps inflate the track.
     private val maxAccuracyM: Float = 50f,
-    private val maxSpeedMps: Double = 12.0, // ~43 km/h; well above running, below GPS teleports
+    private val maxSpeedMps: Double = ON_FOOT_MAX_MPS,
 ) {
     private var last: RawFix? = null
     fun accept(fix: RawFix): LatLng? {
@@ -41,6 +42,14 @@ class TrackFilter(
         last = fix
         return LatLng(fix.lat, fix.lon)
     }
+
+    companion object {
+        private const val ON_FOOT_MAX_MPS = 12.0 // ~43 km/h; well above running, below GPS teleports
+        private const val OTHER_MAX_MPS = 35.0   // ~126 km/h; a fast descent on a bike or skis
+
+        fun maxSpeedFor(sportName: String): Double =
+            if (WorkoutSport.isOnFoot(sportName)) ON_FOOT_MAX_MPS else OTHER_MAX_MPS
+    }
 }
 
 /**
@@ -54,9 +63,9 @@ class LocationTracker(private val context: Context) {
     // minDistanceM defaults to 0: let the platform deliver every time-based fix (every minIntervalMs)
     // so TrackFilter does the gating. A non-zero platform minDistance compounds with the accuracy gate
     // and suppressed fixes on a weak-signal run, contributing to the under-collected route (#324).
-    fun stream(minIntervalMs: Long = 2000, minDistanceM: Float = 0f): Flow<LatLng> = callbackFlow {
+    fun stream(sportName: String, minIntervalMs: Long = 2000, minDistanceM: Float = 0f): Flow<LatLng> = callbackFlow {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val filter = TrackFilter()
+        val filter = TrackFilter(maxSpeedMps = TrackFilter.maxSpeedFor(sportName))
         val listener = LocationListener { loc: Location ->
             filter.accept(RawFix(loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else 0f, loc.time))
                 ?.let { trySend(it) }

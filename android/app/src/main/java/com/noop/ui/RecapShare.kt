@@ -46,7 +46,7 @@ object RecapShare {
 
     suspend fun share(context: Context, bitmap: Bitmap, anchorDay: String) {
         runCatching {
-            val filename = "noop-recap-$anchorDay.png"
+            val filename = "meridian-recap-$anchorDay.png"
             // Encode + write off the main thread — never block the UI on bitmap compression or file IO.
             val file = withContext(Dispatchers.IO) {
                 val bytes = ByteArrayOutputStream().use { s ->
@@ -60,7 +60,7 @@ object RecapShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "NOOP weekly recap")
+                putExtra(Intent.EXTRA_SUBJECT, "Meridian weekly recap")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(send, "Share recap"))

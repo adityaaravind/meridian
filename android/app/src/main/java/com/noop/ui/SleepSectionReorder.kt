@@ -155,6 +155,9 @@ fun LazyItemScope.SleepReorderableSection(
                         scaleX = 1.01f
                         scaleY = 1.01f
                     }
+                } else if (drag.key == null) {
+                    // Cards that arrive while the page loads must not slide across each other.
+                    Modifier
                 } else {
                     // Non-dragged sections animate to their new slot as the lifted card crosses them.
                     Modifier.animateItemPlacement(tween(durationMillis = 260, easing = FastOutSlowInEasing))

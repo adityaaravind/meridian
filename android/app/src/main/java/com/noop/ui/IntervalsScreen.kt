@@ -177,14 +177,6 @@ fun IntervalsScreen(vm: AppViewModel) {
         IntervalPhase.Done -> Palette.statusPositive
     }
     // Deep→bright ramp for the active phase, fed to the hero progress BevelGauge's arc.
-    val phaseStops = when (phase) {
-        IntervalPhase.Work -> Palette.effortGradientStops
-        IntervalPhase.Rest -> Palette.restGradientStops
-        IntervalPhase.Done -> listOf(
-            0f to Palette.statusPositive.copy(alpha = 0.6f),
-            1f to Palette.statusPositive,
-        )
-    }
     val atCleanStart = !running && remaining == phaseDuration &&
         currentRound == 1 && phase == IntervalPhase.Work && elapsed == 0
 
@@ -255,12 +247,10 @@ fun IntervalsScreen(vm: AppViewModel) {
                     ) {
                         BevelGauge(
                             fraction = if (isFinished) 1.0 else intervalProgress,
-                            stops = phaseStops,
                             tipColor = phaseColor,
                             numberText = if (isFinished) "✓" else remaining.toString(),
                             captionText = if (isFinished) "SESSION DONE" else "SECONDS",
                             diameter = 240.dp,
-                            lineWidth = 18.dp,
                         )
                     }
 
@@ -558,7 +548,7 @@ private fun StepperButton(
     tint: Color,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(16.dp)
     val content = if (enabled) tint else Palette.textTertiary.copy(alpha = Palette.disabledOpacity)
     OutlinedButton(
         onClick = onClick,

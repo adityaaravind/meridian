@@ -1,7 +1,8 @@
 package com.noop.ui
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,12 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -148,7 +145,6 @@ private fun MoversSection(
         // control can't share a row with the weighted header without compressing (matches macOS).
         SectionHeader(
             "What moves your ${outcome.outcomeName.lowercase(Locale.US)}",
-            overline = "Ranked · your data",
         )
         SegmentedPillControl(
             items = InsightsOutcome.entries.toList(),
@@ -415,61 +411,22 @@ private fun ConfidencePill(c: ScoreConfidence) {
 
 // MARK: - Dose curve chart
 //
-// A compact line+area chart of the prior-shrunk curve: dose on x (0…max), modelled outcome
-// DELTA on y, symmetric around a dashed zero line so the sign reads honestly. Drawn with the
-// Compose Canvas idiom so it sits in the design system with no extra dependency.
+// One bar per dose, from none on the left to the most on the right: up when the outcome gains, down when it loses.
 
 @Composable
 private fun DoseCurveChart(points: List<DoseCurvePoint>, accent: Color, modifier: Modifier = Modifier) {
     val zeroColor = Palette.hairlineStrong
     Canvas(modifier = modifier) {
         if (points.isEmpty()) return@Canvas
-        val w = size.width
-        val h = size.height
-        val maxAbs = max(1.0, points.maxOf { abs(it.outcomeDelta) })
-        fun yFor(d: Double): Float {
-            val t = (d / maxAbs + 1) / 2          // 0 (most negative) … 1 (most positive)
-            return (h - t * h).toFloat()
-        }
-        val n = max(1, points.size - 1)
-        fun xFor(i: Int): Float = i.toFloat() / n * w
-        val zeroY = yFor(0.0)
-
-        // Zero baseline (dashed).
-        drawLine(
-            color = zeroColor,
-            start = Offset(0f, zeroY),
-            end = Offset(w, zeroY),
-            strokeWidth = 1f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-        )
-
-        // Filled area between the curve and the zero line.
-        val area = Path().apply {
-            moveTo(xFor(0), zeroY)
-            points.forEachIndexed { i, pt -> lineTo(xFor(i), yFor(pt.outcomeDelta)) }
-            lineTo(xFor(points.size - 1), zeroY)
-            close()
-        }
-        drawPath(
-            area,
-            brush = Brush.verticalGradient(listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.03f))),
-        )
-
-        // The curve line.
-        val line = Path().apply {
-            points.forEachIndexed { i, pt ->
-                val x = xFor(i)
-                val y = yFor(pt.outcomeDelta)
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
-            }
-        }
-        drawPath(line, color = accent, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-
-        // Dose markers.
+        val most = max(1.0, points.maxOf { abs(it.outcomeDelta) })
+        val slot = size.width / points.size
+        val width = minOf(slot * 0.62f, 34.dp.toPx())
         points.forEachIndexed { i, pt ->
-            drawCircle(accent, radius = 2.5.dp.toPx(), center = Offset(xFor(i), yFor(pt.outcomeDelta)))
+            val tall = (abs(pt.outcomeDelta) / most * center.y).toFloat().coerceAtLeast(2.dp.toPx())
+            val top = if (pt.outcomeDelta >= 0) center.y - tall else center.y
+            drawRoundRect(accent, Offset((i + 0.5f) * slot - width / 2, top), Size(width, tall), CornerRadius(minOf(width / 2, 6.dp.toPx())))
         }
+        drawLine(zeroColor, Offset(0f, center.y), Offset(size.width, center.y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
     }
 }
 

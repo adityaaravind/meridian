@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import android.view.HapticFeedbackConstants
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,6 +30,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 // MARK: - LiquidPrimitives (the liquid VIEW WRAPPERS + shared components)
 //
@@ -152,104 +155,33 @@ fun LiquidVessel(
 
 // MARK: - LiquidTube — a horizontal liquid tube
 
-/**
- * A horizontal liquid tube filled to [frac] (0..1). Fixed [height] (default 14dp).
- *
- * When [animated] and Reduce Motion is off it runs a live `withFrameNanos` clock: each frame it steps a
- * remembered [LiquidSim] against the shared [LiquidMotion] tilt and [frac], then draws via
- * `LiquidRender.tube`; LiquidMotion is acquired on enter / released on leave. Otherwise it poses ONCE
- * with `LiquidSim.posed(frac)` — no clock, no motion — so the grid tubes / workout bars cost nothing per
- * frame. `frac` is clamped to 0..1 at the draw call, matching iOS.
- *
- * Mirrors the iOS `LiquidTube` view.
- */
+/** A single value as a row of dots, lit up to [frac] (0..1). */
 @Composable
-fun LiquidTube(
-    frac: Double,
-    tint: Color,
-    height: Dp = 14.dp,
-    animated: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    val renderStill = rememberPoseStill()
-    val clamped = frac.coerceIn(0.0, 1.0)
-
-    if (animated && !renderStill) {
-        // iOS seeds the tube sim at target 0 (`LiquidSim(target: 0)`) and lets step() chase `frac`.
-        val sim = remember { LiquidSim(target = 0.0) }
-
-        val context = LocalContext.current
-        DisposableEffect(context) {
-            LiquidMotion.shared.acquire(context)
-            onDispose { LiquidMotion.shared.release() }
-        }
-
-        var seconds by remember { mutableDoubleStateOf(0.0) }
-        LaunchedEffect(Unit) {
-            var last = 0L
-            while (true) {
-                withFrameNanos { frame ->
-                    if (last != 0L) seconds += (frame - last) / 1_000_000_000.0
-                    last = frame
-                }
-            }
-        }
-
-        Canvas(modifier = modifier.height(height)) {
-            sim.step(now = seconds, tilt = LiquidMotion.shared.tilt, target = frac)
-            with(LiquidRender) { tube(size = size, sim = sim, now = seconds, frac = clamped, tint = tint) }
-        }
-    } else {
-        val posed = remember(frac) { LiquidSim.posed(frac) }
-        Canvas(modifier = modifier.height(height)) {
-            with(LiquidRender) { tube(size = size, sim = posed, now = 0.0, frac = clamped, tint = tint) }
+fun LiquidTube(frac: Double, tint: Color, height: Dp = 14.dp, @Suppress("UNUSED_PARAMETER") animated: Boolean = true, modifier: Modifier = Modifier) {
+    val f = animatedValue(frac.coerceIn(0.0, 1.0)).toFloat()
+    val ink = Palette.textPrimary
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val n = (size.width / (7 * density)).toInt().coerceAtLeast(2)
+        val lit = (f * n).roundToInt()
+        for (i in 0 until n) {
+            val on = i < lit
+            drawCircle(if (on) tint else ink, (if (on) 2.6f else 1.1f) * density, Offset((i + 0.5f) * size.width / n, center.y), alpha = if (on) 1f else 0.35f)
         }
     }
 }
 
-// MARK: - LiquidThread — the live heart-rate thread
-
-/**
- * The live heart-rate thread. [bpm] is the recent series (any length ≥ 2; below that the renderer no-ops).
- * Fixed [height] (default 96dp). [tint] defaults to the liquid heart pink ([liquidHeartPink] = #ff6b81),
- * matching the iOS default.
- *
- * When [animated] and Reduce Motion is off it runs a live `withFrameNanos` clock so the travelling glint +
- * endpoint pulse flow (`LiquidRender.thread` reads `now` for the dash phase + pulse). The thread carries NO
- * LiquidSim and no tilt — it is a pure function of `bpm` + `now` — so there is nothing to acquire/release.
- * Otherwise it draws ONCE (no glint / pulse) — the static form used until the first data load settles.
- *
- * Mirrors the iOS `LiquidThread` view.
- */
+/** The latest heart readings as dot columns, newest on the right and marked. */
 @Composable
 fun LiquidThread(
-    bpm: List<Double>,
-    tint: Color = liquidHeartPink,
-    height: Dp = 96.dp,
-    animated: Boolean = true,
-    modifier: Modifier = Modifier,
+    bpm: List<Double>, tint: Color = liquidHeartPink, height: Dp = 96.dp,
+    @Suppress("UNUSED_PARAMETER") animated: Boolean = true, modifier: Modifier = Modifier,
 ) {
-    val renderStill = rememberPoseStill()
-
-    if (animated && !renderStill) {
-        var seconds by remember { mutableDoubleStateOf(0.0) }
-        LaunchedEffect(Unit) {
-            var last = 0L
-            while (true) {
-                withFrameNanos { frame ->
-                    if (last != 0L) seconds += (frame - last) / 1_000_000_000.0
-                    last = frame
-                }
-            }
-        }
-        Canvas(modifier = modifier.height(height)) {
-            with(LiquidRender) { thread(size = size, values = bpm, now = seconds, tint = tint) }
-        }
-    } else {
-        // One-shot render (no travelling glint / pulse) — `now = 0`.
-        Canvas(modifier = modifier.height(height)) {
-            with(LiquidRender) { thread(size = size, values = bpm, now = 0.0, tint = tint) }
-        }
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val low = bpm.minOrNull() ?: return@Canvas
+        val span = (bpm.max() - low).takeIf { it > 0 } ?: 1.0
+        val pitch = 8.5f * density
+        val columns = dotColumns(xFractions(bpm.size, null), bpm.map { ((it - low) / span).toFloat() }, size.width, pitch) { tint }
+        drawDotColumns(columns, pitch, 0f, size.height, selectedX = columns.lastOrNull()?.x)
     }
 }
 

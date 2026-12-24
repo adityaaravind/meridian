@@ -2,7 +2,6 @@ package com.noop.ui
 
 import com.noop.analytics.StepsDetailGranularity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,18 +20,6 @@ class StepsDetailIntegrationTest {
                 else -> error("Unexpected steps string: $id")
             }
         }
-
-    @Test
-    fun `steps force bars even when the preference is line`() {
-        assertTrue(vitalChartIsBars("steps_est", TrendChartStyle.LINE))
-        assertTrue(vitalChartIsBars("steps_est", TrendChartStyle.BAR))
-    }
-
-    @Test
-    fun `other vitals retain the chart preference`() {
-        assertFalse(vitalChartIsBars("hrv", TrendChartStyle.LINE))
-        assertTrue(vitalChartIsBars("hrv", TrendChartStyle.BAR))
-    }
 
     @Test
     fun `one raw step reading remains one daily bar`() {

@@ -1,15 +1,12 @@
 package com.noop.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,12 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
@@ -404,31 +399,12 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         )
         }
 
-        // RANGE BAR , overline + title + the one segmented window control, with a caption
-        // that flags a sparse auto-widen.
+        // The name is in the picker above. The three headline scores also say in plain words what they are.
         item {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                Overline(selected.category)
-                Text(selected.title, style = NoopType.title2, color = Palette.textPrimary)
-                // The plain-English one-liner for the three headline scores (Charge/Effort/Rest);
-                // null for every other metric, so only the scores show a subtitle here.
-                selected.description?.let { blurb ->
-                    Text(
-                        blurb,
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                        modifier = Modifier.padding(top = Metrics.space2),
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                selected.description?.let { Text(it, style = NoopType.footnote, color = Palette.textSecondary) }
+                SegmentedPillControl(items = ExploreRange.entries.toList(), selection = range, label = { it.label }, onSelect = { range = it })
             }
-            SegmentedPillControl(
-                items = ExploreRange.entries.toList(),
-                selection = range,
-                label = { it.label },
-                onSelect = { range = it },
-            )
-        }
         }
         item {
         Text(
@@ -612,7 +588,7 @@ private fun HeroChartCard(
     fellBack: Boolean,
 ) {
     val heroValue = latest?.let { metric.format(it.value) } ?: ","
-    val asOf = latest?.let { "as of ${it.day}" } ?: "no readings yet"
+    val asOf = latest?.let { "as of ${prettyExploreDate(it.day)}" } ?: "no readings yet"
     // The range bar above already prints the authoritative reading-count caption; the hero only
     // names its window so the count isn't doubled in one card height.
     val subtitle = if (fellBack) {
@@ -635,63 +611,8 @@ private fun HeroChartCard(
             }
 
             if (windowed.size >= 2) {
-                // Chart flanked by a max/avg/min Y-axis column and a first/mid/last date X-axis row,
-                // so the line reads against real numbers and dates rather than a bare curve. The
-                // Y-labels reuse the metric's own formatter but drop the unit suffix to keep the
-                // narrow left gutter compact.
-                val values = windowed.map { it.value }
-                val maxV = values.max()
-                val avgV = values.average()
-                val minV = values.min()
-                val fmtY: (Double) -> String = { v -> metric.format(v).substringBefore(' ').take(7) }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.height(Metrics.chartHeight),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(fmtY(maxV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                            Text(fmtY(avgV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                            Text(fmtY(minV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                        }
-                        // The shared LineChart with a glowing "now" end-cap on its latest sample ,
-                        // the Bevel idiom from Today's OverviewHRChart.
-                        Box(modifier = Modifier.weight(1f).height(Metrics.chartHeight)) {
-                            LineChart(
-                                values = values,
-                                modifier = Modifier.fillMaxSize(),
-                                color = metric.accent,
-                                fill = true,
-                                selectionEnabled = true,
-                                selectionLabels = windowed.map { prettyExploreDate(it.day) },
-                                // #1662, and here it was worse than a decimal: `values` are the RAW
-                                // stored numbers, and `MetricSpec.format` is what rescales Effort to the
-                                // WHOOP 0–21 axis. The Y labels and the hero went through it; the scrub
-                                // read-out did not — so on that scale the axis said 12.4 and tapping the
-                                // same point said 59. Routing the label through the same formatter makes
-                                // the chart agree with itself.
-                                formatValue = metric::format,
-                            )
-                            ExploreGlowEndCap(values = values, tipColor = metric.accent)
-                        }
-                    }
-                    val days = windowed.map { it.day }
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf(days.first(), days.getOrNull(days.lastIndex / 2), days.last()).forEach { d ->
-                            Text(
-                                prettyExploreDate(d),
-                                style = NoopType.footnote,
-                                color = Palette.textTertiary,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                // `values` are the stored numbers; the metric's own format puts them on the scale the reader chose (#1662).
+                PeriodBars(windowed.map { it.day }, windowed.map { it.value }, metric.accent, { metric.format(it).substringBefore(' ') })
             } else {
                 Box(
                     modifier = Modifier
@@ -710,31 +631,16 @@ private fun HeroChartCard(
                     )
                 }
             }
-
-            // Footer chips, mirroring the macOS ChartFooter (Window / Points / Latest).
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.sectionGap)) {
-                ChartFootItem(stringResource(R.string.explore_chart_window), effectiveRange.label)
-                ChartFootItem(stringResource(R.string.explore_chart_points), "${windowed.size}")
-                ChartFootItem(stringResource(R.string.explore_latest), heroValue)
-            }
         }
     }
 }
 
-/** ISO "yyyy-MM-dd" to the same compact date used by both the axis and selection label. */
+/** "yyyy-MM-dd" as "23 Dec". */
 private fun prettyExploreDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }
             .getOrDefault(it)
     }.orEmpty()
-
-@Composable
-private fun ChartFootItem(label: String, value: String) {
-    Column {
-        Overline(label, color = Palette.textTertiary)
-        Text(value, style = NoopType.captionNumber, color = Palette.textSecondary)
-    }
-}
 
 /** The metric category's domain colour world for the card wash; brand green for neutral categories. */
 private fun domainTint(category: String): Color = when (category) {
@@ -742,31 +648,6 @@ private fun domainTint(category: String): Color = when (category) {
     uiString(R.string.explore_category_effort) -> Palette.effortColor
     uiString(R.string.explore_category_rest) -> Palette.restColor
     else -> Palette.accent
-}
-
-/**
- * A glowing "now" end-cap on a LineChart's latest sample (soft halo + bright core + white centre),
- * matching Today's OverviewHRChart. Reproduces LineChart's own point geometry so the dot sits on the
- * curve's final point. Drawn as a sibling overlay , the shared LineChart stays untouched.
- */
-@Composable
-private fun ExploreGlowEndCap(values: List<Double>, tipColor: Color) {
-    val clean = remember(values) { values.filter { it.isFinite() } }
-    if (clean.size < 2) return
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val strokePx = 2.5f
-        val topPad = strokePx + 4f
-        val bottomPad = strokePx + 4f
-        val minV = clean.min()
-        val maxV = clean.max()
-        val span = (maxV - minV).takeIf { it > 0.0 } ?: 1.0
-        val usableH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
-        val norm = ((clean.last() - minV) / span).toFloat().coerceIn(0f, 1f)
-        val center = Offset(size.width, topPad + (1f - norm) * usableH)
-        drawCircle(color = tipColor.copy(alpha = 0.30f), radius = 9f, center = center)
-        drawCircle(color = tipColor.copy(alpha = 0.65f), radius = 5.5f, center = center)
-        drawCircle(color = Palette.tipCore, radius = 2.4f, center = center)
-    }
 }
 
 // MARK: - Stat tile row

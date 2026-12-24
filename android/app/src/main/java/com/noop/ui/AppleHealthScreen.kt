@@ -1,7 +1,6 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -333,7 +331,7 @@ private fun MetricTile(
         aggregate == Aggregate.Latest -> {
             val v = values.last()
             value = withUnit(fmt(v), unit)
-            caption = rows.lastOrNull()?.let { "as of ${it.day}" }
+            caption = asOfLabel(rows.lastOrNull()?.day)
         }
         else -> {
             val m = values.average()
@@ -464,12 +462,7 @@ private fun MetricChartCard(
             }
 
             when {
-                n >= 2 -> LineChart(
-                    values = values,
-                    modifier = Modifier.height(Metrics.chartHeight),
-                    color = accent,
-                    fill = true,
-                )
+                n >= 2 -> PeriodBars(rows.map { it.day }, values, accent, fmt)
                 n == 1 -> SinglePoint(values.first(), accent, fmt)
                 else -> EmptyChart()
             }
