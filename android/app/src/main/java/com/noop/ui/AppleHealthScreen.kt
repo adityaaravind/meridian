@@ -183,12 +183,12 @@ fun AppleHealthScreen(vm: AppViewModel) {
 /** Header subtitle reflects the windowed (visible) per-day span of the steps series. */
 private fun spanSubtitle(loaded: Boolean, data: AppleData, range: AppleRange): String {
     if (!loaded) {
-        return "Steps, heart, sleep, body composition and VO₂ max - synced from the desktop app."
+        return "Steps, heart, sleep, body composition and VO₂ max."
     }
     // Use steps as the canonical per-day series for the span readout.
     val rows = resolve(data.raw("steps"), range).rows
     if (rows.isEmpty()) {
-        return "Steps, heart, sleep, body composition and VO₂ max - synced from the desktop app."
+        return "Steps, heart, sleep, body composition and VO₂ max."
     }
     val lo = rows.first().day
     val hi = rows.last().day
@@ -231,7 +231,7 @@ private fun RangeControl(data: AppleData, range: AppleRange, onSelect: (AppleRan
 
 @Composable
 private fun LoadingCard() {
-    NoopCard(tint = Palette.metricCyan) {
+    AuraCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ConnectionDot(tone = StrandTone.Accent, pulsing = true)
             Text(
@@ -245,11 +245,14 @@ private fun LoadingCard() {
 
 @Composable
 private fun EmptyState() {
-    DataPendingNote(
-        title = uiString(R.string.l10n_apple_health_screen_nothing_imported_yet_f457cdbe),
-        body = "Nothing imported yet. On an iPhone: Health app, tap your photo, Export " +
-            "All Health Data, then import the .zip here in Data Sources.",
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+        DataPendingNote(
+            title = uiString(R.string.l10n_apple_health_screen_nothing_imported_yet_f457cdbe),
+            body = "Nothing imported yet. On an iPhone: Health app, tap your photo, Export " +
+                "All Health Data, then import the .zip here in Data Sources.",
+        )
+        OpenDataSources()
+    }
 }
 
 // MARK: - Metric tiles (uniform fixed-height StatTiles, two per row)
@@ -401,9 +404,8 @@ private fun BodySection(data: AppleData, range: AppleRange) {
 
 @Composable
 private fun SleepSection(data: AppleData, range: AppleRange) {
-    ChartSection("Sleep", "Rest", range) {
-        MetricChartCard(data, range, "asleep_min", "Asleep", Palette.metricPurple) { durationString(it) }
-    }
+    // One card, so the section name moves inside it.
+    MetricChartCard(data, range, "asleep_min", "Asleep", Palette.metricPurple, section = "Sleep") { durationString(it) }
 }
 
 @Composable
@@ -432,6 +434,8 @@ private fun MetricChartCard(
     key: String,
     title: String,
     accent: Color,
+    /** The section name, when this card is the only one in its section: it is drawn as the card's first line. */
+    section: String? = null,
     fmt: (Double) -> String,
 ) {
     val resolved = resolve(data.raw(key), range)
@@ -447,7 +451,8 @@ private fun MetricChartCard(
         else "$n $unit · ${range.windowName}"
     }
 
-    NoopCard(tint = accent) {
+    AuraCard(gap = Metrics.gap) {
+        if (section != null) CardHead(section, trailing = range.caption)
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {

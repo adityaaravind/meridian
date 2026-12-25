@@ -2,9 +2,7 @@ package com.noop.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,16 +36,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import com.noop.alarm.SmartAlarmScheduler
 import com.noop.alarm.SmartAlarmStore
-import com.noop.analytics.ClockFormat
 import com.noop.analytics.RestScorer
 import com.noop.analytics.SleepDebt
 import com.noop.data.DailyMetric
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Locale
 import kotlin.math.roundToInt
 
 // MARK: - Score card gauges
@@ -96,8 +89,8 @@ fun DrawScope.effortField(f: Float, target: ClosedFloatingPointRange<Float>?, x0
 // MARK: - Today's plan
 
 /** How hard to train, in three steps that follow the same Charge bands as the target range. */
-internal enum class PlanLevel(val wordRes: Int, val preset: AuraPreset) {
-    Easy(R.string.plan_easy, Aura.Indigo), Steady(R.string.plan_steady, Aura.Moss), Push(R.string.plan_push, Aura.Effort);
+internal enum class PlanLevel(val wordRes: Int) {
+    Easy(R.string.plan_easy), Steady(R.string.plan_steady), Push(R.string.plan_push);
 
     companion object {
         fun of(charge: Double?): PlanLevel? = when (optimalStrainRange(charge)?.low) {
@@ -116,59 +109,19 @@ internal fun planNote(effort: Double, low: Double, high: Double): Pair<Int, Int?
     else -> R.string.plan_over to null
 }
 
-/**
- * Today's plan: how hard to go, from Charge, and how much of it is done. [waiting] replaces the plan
- * while there is no Charge to plan from, and says what is missing.
- */
-@Composable
-fun PlanCard(charge: Double?, effort: Double?, waiting: String, onOpen: () -> Unit) {
-    val scale = UnitPrefs.effortScale(LocalContext.current)
-    val level = PlanLevel.of(charge)
-    val target = optimalFractionRange(charge)
-    val press = remember { MutableInteractionSource() }
-    val f = animatedValue((effort ?: 0.0) / 100.0).toFloat()
-    val preset = level?.preset ?: Aura.LampG
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    Column(
-        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(preset, radius = 56.dp)
-            .clickable(press, indication = null, role = Role.Button, onClickLabel = uiString(R.string.today_action_full_readiness)) { CardMorph.tap(bounds, preset); onOpen() }
-            .padding(horizontal = 26.dp).padding(top = 20.dp, bottom = 22.dp)
-            .semantics(mergeDescendants = true) {},
-    ) {
-        Text(uiString(R.string.plan_title), style = AuraType.cardTitle, color = Color.White)
-        if (level == null || target == null) {
-            Text(waiting, style = NoopType.body, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(top = 8.dp))
-            return@Column
-        }
-        val top = if (scale == EffortScale.WHOOP) 21.0 else 100.0
-        val now = (effort ?: 0.0) / 100.0 * top
-        val low = target.start * top
-        val high = target.endInclusive * top
-        val (note, count) = planNote(now, low, high)
-        Text(uiString(level.wordRes), style = AuraType.dot(44f), color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-        Text(
-            if (count != null) uiString(note, count) else uiString(note),
-            style = NoopType.subhead, color = Color.White.copy(alpha = 0.85f),
-        )
-        Box(
-            Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp).drawBehind {
-                tickRuler(2 * density, size.width - 2 * density, size.height - 13 * density, 34 * density, f, goal = target)
-            },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(uiString(R.string.plan_done, now.roundToInt()), style = NoopType.footnote, color = Color.White.copy(alpha = 0.8f))
-            Text(uiString(R.string.plan_aim, low.roundToInt(), high.roundToInt()), style = NoopType.footnote, color = Color.White.copy(alpha = 0.8f))
-        }
-    }
-}
-
 // MARK: - Bedtime
 
-/** When to put the light out tonight. [sleepMin] is the sleep to aim for, [paybackMin] the part of it that makes up for short nights. */
-internal data class BedtimePlan(val bedSec: Long, val wakeSec: Long, val sleepMin: Int, val paybackMin: Int)
+/**
+ * When to put the light out tonight. [sleepMin] is the sleep to aim for, [paybackMin] the part of it that makes up
+ * for short nights. [mornings] is how many mornings the wake time comes from, 0 when an alarm sets it, and
+ * [needNights] how many nights the sleep need comes from, 0 while it is the usual figure for an adult.
+ */
+internal data class BedtimePlan(val bedSec: Long, val wakeSec: Long, val sleepMin: Int, val paybackMin: Int, val mornings: Int = 0, val needNights: Int = 0)
 
 private const val FALL_ASLEEP_MIN = 15
 private const val MAX_PAYBACK_MIN = 60.0
+/** One short night says little: only from the third night on is lost sleep added to tonight. */
+internal const val PAYBACK_NIGHTS = 3
 
 /** Counts back from [wakeSec]: the sleep you need, up to an hour of recent debt, and time to fall asleep. Rounded to five minutes, earlier. */
 internal fun bedtimePlan(wakeSec: Long, needMin: Double, debtMin: Double): BedtimePlan {
@@ -194,61 +147,76 @@ internal fun usualWakeMinute(endsSec: List<Long>, zone: ZoneId): Int? = endsSec
     .map { Instant.ofEpochSecond(it).atZone(zone).run { hour * 60 + minute } }
     .filter { it in 120..840 }.sorted().let { it.getOrNull(it.size / 2) }
 
-/** Works out tonight from the same sleep need and debt as the Rest screen. Null until there is a wake time to count back from. */
+/** The next time any alarm rings, on the phone or on the strap. Null when none is set. */
+internal fun nextAlarmSec(context: android.content.Context, strapOn: Boolean, strapMinute: Int): List<Long> {
+    val phone = SmartAlarmStore.from(context)
+    return listOfNotNull(
+        if (phone.enabled) SmartAlarmScheduler.nextDeadline(Calendar.getInstance().apply { timeInMillis = phone.searchFromMs() }, phone.weekdays, phone.windowMinutes) { phone.targetFor(it) }?.timeInMillis?.div(1000) else null,
+        if (strapOn) nextSmartAlarmEpochSec(strapMinute, NoopPrefs.smartAlarmWeekdays(context), nowMs = strapAlarmSearchFromMs(context), dayOverrides = NoopPrefs.smartAlarmDayOverrides(context)) else null,
+    ).sorted()
+}
+
+/** What there is to say about tonight. No [plan] means no wake time to count back from. */
+internal class Tonight(val plan: BedtimePlan?)
+
+/** Works out tonight from the same sleep need and debt as the Rest screen. Null while it is still at it. */
 @Composable
-internal fun rememberBedtimePlan(viewModel: AppViewModel, days: List<DailyMetric>): BedtimePlan? {
+internal fun rememberTonight(viewModel: AppViewModel, days: List<DailyMetric>): Tonight? {
     val context = LocalContext.current
     val strapOn by viewModel.smartAlarmEnabled.collectAsStateWithLifecycle()
     val strapMinute by viewModel.smartAlarmMinutes.collectAsStateWithLifecycle()
-    return produceState<BedtimePlan?>(null, days, strapOn, strapMinute) {
+    return produceState<Tonight?>(null, days, strapOn, strapMinute) {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val sleeps = viewModel.repo.allSleepSessionsUnion(viewModel.activeStrapId, 60)
-        val phone = SmartAlarmStore.from(context)
-        val alarms = listOfNotNull(
-            if (phone.enabled) SmartAlarmScheduler.nextDeadline(Calendar.getInstance().apply { timeInMillis = phone.searchFromMs() }, phone.weekdays, phone.windowMinutes) { phone.targetFor(it) }?.timeInMillis?.div(1000) else null,
-            if (strapOn) nextSmartAlarmEpochSec(strapMinute, NoopPrefs.smartAlarmWeekdays(context), nowMs = strapAlarmSearchFromMs(context), dayOverrides = NoopPrefs.smartAlarmDayOverrides(context)) else null,
-        )
-        val ends = sleeps.filter { it.endTs > now.epochSecond - 14L * 86_400 && it.endTs - it.startTs > 3 * 3600 }.map { it.endTs }
+        val alarms = nextAlarmSec(context, strapOn, strapMinute)
+        val midsleep = runCatching { viewModel.repo.habitualMidsleepSec(viewModel.activeStrapId) }.getOrNull()
+        // Whole nights, as on the Night page: after a gap in the middle the strap stores a night in two parts.
+        val ends = consistencyNightSpans(sleeps, midsleep).filter { (from, to) -> to > now.epochSecond - 14L * 86_400 && to - from > 3 * 3600 }.map { it.second }
         val wake = nextWakeSec(alarms, usualWakeMinute(ends, zone), now, zone)
-        val need = RestScorer.personalizedNeedHours(days.mapNotNull { it.totalSleepMin?.div(60.0) }, null)
-        val naps = napSleepMinutesByDay(sleeps, runCatching { viewModel.repo.habitualMidsleepSec(viewModel.activeStrapId) }.getOrNull())
+        val nights = days.mapNotNull { it.totalSleepMin?.div(60.0) }.filter { it > 0 }
+        val need = RestScorer.personalizedNeedHours(nights, null)
+        val naps = napSleepMinutesByDay(sleeps, midsleep)
         val debt = SleepDebt.ledger(days.map { it.day to SleepDebt.creditedSleepMin(it.totalSleepMin, naps[it.day] ?: 0.0) }, needHours = need)
-        value = wake?.let { bedtimePlan(it, need * 60, if (debt.isDebt) debt.magnitudeMin else 0.0) }
+        value = Tonight(wake?.let {
+            bedtimePlan(it, need * 60, if (debt.isDebt && debt.nightCount >= PAYBACK_NIGHTS) debt.magnitudeMin else 0.0)
+                .copy(mornings = if (it in alarms) 0 else ends.size, needNights = if (nights.size < RestScorer.minNeedNights) 0 else nights.size)
+        })
     }.value
 }
 
-/** Tonight: when to go to bed, the night it leads to, and how the time was worked out. */
+/**
+ * Tonight: when to go to bed, and the sum behind it, line by line, so it is plain that the time is worked out and
+ * from what. Without a plan there is no wake time yet: the card says so and opens the alarm.
+ */
 @Composable
-internal fun BedtimeCard(plan: BedtimePlan, onOpen: () -> Unit) {
+internal fun BedtimeCard(tonight: Tonight?, onOpen: () -> Unit) {
     val context = LocalContext.current
-    val clock = remember { DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(context)), Locale.getDefault()) }
-    fun at(sec: Long) = clock.format(Instant.ofEpochSecond(sec).atZone(ZoneId.systemDefault()))
-    val press = remember { MutableInteractionSource() }
-    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val grow = animatedValue(1.0).toFloat()
-    Column(
-        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(Aura.Dusk, radius = 56.dp)
-            .clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, Aura.Dusk); onOpen() }
-            .padding(horizontal = 26.dp).padding(top = 20.dp, bottom = 22.dp).semantics(mergeDescendants = true) {},
-    ) {
-        Text(uiString(R.string.bedtime_title), style = AuraType.cardTitle, color = Color.White)
-        Text(at(plan.bedSec), style = AuraType.dot(54f), color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-        Box(
-            Modifier.fillMaxWidth().padding(top = 12.dp).height(16.dp).drawBehind {
-                val round = CornerRadius(size.height / 2)
-                drawRoundRect(Color.White, size = Size(size.width * grow, size.height), cornerRadius = round, alpha = 0.45f)
-                // The first part, in lime, is the extra sleep for recent short nights.
-                val extra = plan.paybackMin * 60f / (plan.wakeSec - plan.bedSec)
-                if (plan.paybackMin >= 10) drawRoundRect(Aura.Lime, size = Size(size.width * extra.coerceIn(0.06f, 1f) * grow, size.height), cornerRadius = round)
-            },
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(uiString(R.string.bedtime_sleep, plan.sleepMin / 60, plan.sleepMin % 60), style = NoopType.subhead, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text(uiString(R.string.bedtime_wake, at(plan.wakeSec)), style = NoopType.subhead, color = Color.White, maxLines = 1)
+    val plan = tonight?.plan
+    fun at(sec: Long) = clockTimeLabel(sec, ClockPrefs.uses24Hour(context))
+    AuraCard(Aura.Dusk, onOpen = onOpen) {
+        CardHead(uiString(R.string.bedtime_title), Aura.Dusk, arrow = true)
+        if (plan == null) {
+            Text(if (tonight == null) " " else uiString(R.string.bedtime_no_wake), style = NoopType.body, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 8.dp))
+            return@AuraCard
         }
-        if (plan.paybackMin >= 10) Text(uiString(R.string.bedtime_payback, plan.paybackMin), style = NoopType.footnote, color = Aura.Lime, modifier = Modifier.padding(top = 2.dp))
-        Text(uiString(R.string.bedtime_why), style = NoopType.footnote, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(top = 10.dp))
+        Text(at(plan.bedSec), style = AuraType.dot(54f), color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+        SumLine(uiString(if (plan.mornings == 0) R.string.bedtime_from_alarm else R.string.bedtime_from_mornings), if (plan.mornings == 0) null else uiString(R.string.bedtime_mornings, plan.mornings), at(plan.wakeSec))
+        SumLine(uiString(R.string.bedtime_need), if (plan.needNights == 0) uiString(R.string.bedtime_need_usual, RestScorer.minNeedNights) else uiString(R.string.bedtime_nights, plan.needNights), "\u2212" + durationText((plan.sleepMin - plan.paybackMin).toDouble()))
+        if (plan.paybackMin >= 5) SumLine(uiString(R.string.bedtime_short_nights), null, "\u2212" + durationText(plan.paybackMin.toDouble()))
+        SumLine(uiString(R.string.bedtime_fall_asleep), null, "\u2212" + durationText((plan.wakeSec - plan.bedSec) / 60.0 - plan.sleepMin))
+    }
+}
+
+/** One line of a sum: what it is, where it comes from, and the amount. */
+@Composable
+private fun SumLine(label: String, from: String?, amount: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = NoopType.subhead, color = Color.White)
+            if (from != null) Text(from, style = NoopType.footnote, color = Color.White.copy(alpha = 0.75f))
+        }
+        Text(amount, style = NoopType.title2, color = Color.White, maxLines = 1)
     }
 }
 
@@ -256,8 +224,8 @@ internal fun BedtimeCard(plan: BedtimePlan, onOpen: () -> Unit) {
 
 /** A one-line notice. The full explanation opens on tap, so it never pushes the day's cards down unasked. */
 @Composable
-fun NoticeRow(icon: ImageVector, tint: Color, title: String, detail: String, modifier: Modifier = Modifier, extra: String? = null) {
-    var open by rememberSaveable(title) { mutableStateOf(false) }
+fun NoticeRow(icon: ImageVector, tint: Color, title: String, detail: String, modifier: Modifier = Modifier, extra: String? = null, startOpen: Boolean = false) {
+    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
     Column(
         modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp)).frostedCardSurface(cornerRadius = 26.dp)
             .clickable(role = Role.Button) { open = !open }.animateContentSize()

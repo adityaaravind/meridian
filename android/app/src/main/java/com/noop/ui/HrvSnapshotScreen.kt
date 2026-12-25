@@ -124,7 +124,8 @@ fun HrvSnapshotScreen(
         val raw = captureBuffer.value.map { it.toDouble() }
         // A capture whose collected beat time exceeds the wall clock it ran for held duplicated
         // beats (e.g. overlapping live sources) — refuse the number rather than publish it.
-        if (HrvAnalyzer.spotCaptureOverCounted(raw.sum(), captureMs)) {
+        // Beats that cover too little of the minute came from a link or a wrist that was not steady.
+        if (HrvAnalyzer.spotCaptureOverCounted(raw.sum(), captureMs) || raw.sum() < captureMs * MIN_CAPTURE_COVERED) {
             result = HrvAnalyzer.HrvResult.empty(raw.size)
             phase = HrvPhase.Done
             return@LaunchedEffect
@@ -155,7 +156,7 @@ fun HrvSnapshotScreen(
     // spacing identical (LazyColumn reproduces the eager `spacedBy(20.dp)`).
     LazyScreenScaffold(
         title = uiString(R.string.l10n_hrv_snapshot_screen_hrv_reading_a2cf71f3),
-        subtitle = "A still, seated snapshot of your heart-rate variability",
+        subtitle = uiString(R.string.hs_subtitle),
     ) {
         item {
             Column(
@@ -165,7 +166,7 @@ fun HrvSnapshotScreen(
                 CaptureDial(
                     fraction = if (phase == HrvPhase.Idle) null else captureFraction(phase, secondsRemaining).toDouble(),
                     value = dialValue(phase, runningRmssd, result),
-                    sub = if (phase == HrvPhase.Capturing) "${secondsRemaining}s left · ${captureBuffer.value.size} beats" else null,
+                    sub = if (phase == HrvPhase.Capturing) uiString(R.string.hs_left, secondsRemaining, captureBuffer.value.size) else null,
                 )
                 result?.takeIf { phase == HrvPhase.Done && it.rmssd != null }?.let { r ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -180,7 +181,7 @@ fun HrvSnapshotScreen(
 
         val r = result
         if (phase == HrvPhase.Done && r?.rmssd != null) item {
-            AuraCta(if (saved) "Saved" else "Save", Modifier.fillMaxWidth(), Icons.Filled.Download, enabled = !saved) {
+            AuraCta(uiString(if (saved) R.string.hs_saved else R.string.hs_save), Modifier.fillMaxWidth(), Icons.Filled.Download, enabled = !saved) {
                 val row = MetricSeriesRow(
                     deviceId = HRV_SNAPSHOT_SOURCE_ID,
                     day = hrvDayKey(Date()),
@@ -220,7 +221,7 @@ fun HrvSnapshotScreen(
         // Source-aware caveat (a 5/MG's R-R is optical PPG, noisier than a chest strap).
         item {
             NoopCard {
-                Fold("How this is measured") {
+                Fold(uiString(R.string.hs_how)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             uiString(R.string.l10n_hrv_snapshot_screen_a_60_second_snapshot_of_your_35f03f7c),
@@ -243,7 +244,7 @@ private enum class HrvPhase { Idle, Capturing, Done }
 /** A ring that fills over the minute, around the RMSSD so far. A null [fraction] is a reading not started. */
 @Composable
 private fun CaptureDial(fraction: Double?, value: String, sub: String?) {
-    val a11y = if (sub != null) "Capturing. $value milliseconds RMSSD so far. $sub." else value
+    val a11y = if (sub != null) listOf(value, "ms", sub).joinToString(" ") else value
     Box(Modifier.size(250.dp).clearAndSetSemantics { contentDescription = a11y }, contentAlignment = Alignment.Center) {
         AuraDial(fraction, Modifier.matchParentSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -266,6 +267,9 @@ private fun Reading(label: String, value: String) {
 
 /** Length of a capture in seconds. Mirrors HRVSnapshotView.captureSeconds. */
 const val HRV_CAPTURE_SECONDS = 60
+
+/** The share of the capture that beats must account for. A real strap once gave 7 beats in 57 seconds. */
+private const val MIN_CAPTURE_COVERED = 0.7
 
 /** Generic metric-series key for a manual HRV reading (matches Swift `HRVSnapshot.metricKey`). */
 const val HRV_SNAPSHOT_METRIC_KEY = "hrv_snapshot"
@@ -302,30 +306,23 @@ private fun dialValue(phase: HrvPhase, runningRmssd: Double?, result: HrvAnalyze
         HrvPhase.Done -> result?.rmssd?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
     }
 
-private fun primaryLabel(phase: HrvPhase): String = when (phase) {
-    HrvPhase.Idle -> "Take an HRV reading"
-    HrvPhase.Capturing -> "Cancel"
-    HrvPhase.Done -> "Take another reading"
-}
-
-@Composable
-private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?): String =
+private fun primaryLabel(phase: HrvPhase): String = uiString(
     when (phase) {
-        HrvPhase.Idle -> if (bonded) {
-            "Sit still and breathe normally. Tap below to take a 60-second reading."
-        } else {
-            "Connect your strap on the Live screen to take a reading."
-        }
-        HrvPhase.Capturing -> "Sit still, breathe normally. Keep your wrist relaxed and steady."
-        HrvPhase.Done -> if (result != null && result.rmssd == null) {
-            uiString(
-                R.string.l10n_hrv_snapshot_screen_not_enough_clean_beats_sit_still_0893e6c2,
-                result.nClean, result.nInput, HrvAnalyzer.MIN_BEATS,
-            )
-        } else {
-            "Done. Save this reading to keep it in your trends."
-        }
-    }
+        HrvPhase.Idle -> R.string.hs_take
+        HrvPhase.Capturing -> R.string.hs_cancel
+        HrvPhase.Done -> R.string.hs_again
+    },
+)
+
+private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?): String = uiString(
+    when {
+        phase == HrvPhase.Capturing -> R.string.hs_running
+        phase == HrvPhase.Done && result?.rmssd != null -> R.string.hs_done
+        phase == HrvPhase.Done -> R.string.hs_noisy
+        bonded -> R.string.hs_idle
+        else -> R.string.hs_connect
+    },
+)
 
 /** Format a nullable Double with a C-style format, em-dash for null. Shared with the tests. */
 internal fun formatHrv(value: Double?, fmt: String): String =

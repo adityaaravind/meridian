@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,7 +82,7 @@ class ScoreCardModel(
 )
 
 /** The moving figure in the lower corner of a practice card, inside a ring that fills with the day's goal. */
-internal fun DrawScope.practiceArt(art: ScoreArt, f: Float) {
+internal fun DrawScope.practiceArt(art: ScoreArt, f: Float) = scale(0.82f, Offset(size.width, size.height)) {
     val d = density
     val c = Offset(size.width - 54 * d, size.height - 54 * d)
     when (art) {
@@ -129,7 +130,6 @@ class BentoTile(
     val fraction: Double?,
     val caption: String?,
     val spark: List<Double>,
-    val preset: AuraPreset,
     val tint: Color,
     val hasValue: Boolean,
     val goal: Boolean,
@@ -148,14 +148,14 @@ fun BentoGrid(tiles: List<BentoTile>, detailed: Boolean) {
         if (detailed) {
             tiles.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    pair.forEach { BentoTileView(it, tall = true, detailed = true, Modifier.weight(1f).height(184.dp)) }
+                    pair.forEach { BentoTileView(it, tall = true, detailed = true, Modifier.weight(1f).height(Metrics.halfCardHeight)) }
                 }
             }
             return@Column
         }
         tiles.chunked(3).forEachIndexed { row, group ->
             if (group.size == 3) {
-                Row(Modifier.height(204.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(Modifier.height(212.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     val tall = @Composable { m: Modifier -> BentoTileView(group[0], tall = true, detailed = false, m) }
                     val pair = @Composable { m: Modifier ->
                         Column(m, verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -168,8 +168,8 @@ fun BentoGrid(tiles: List<BentoTile>, detailed: Boolean) {
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    val height = if (group.any { it.caption != null }) 204.dp else 176.dp
-                    group.forEach { BentoTileView(it, tall = true, detailed = false, Modifier.weight(1f).height(height)) }
+                    val height = if (group.any { it.caption != null }) 212.dp.forText else Metrics.halfCardHeight
+                    group.forEach { BentoTileView(it, tall = true, detailed = false, Modifier.weight(1f).height(height), low = height == Metrics.halfCardHeight) }
                 }
             }
         }
@@ -177,19 +177,21 @@ fun BentoGrid(tiles: List<BentoTile>, detailed: Boolean) {
 }
 
 @Composable
-private fun BentoTileView(t: BentoTile, tall: Boolean, detailed: Boolean, modifier: Modifier) {
+private fun BentoTileView(t: BentoTile, tall: Boolean, detailed: Boolean, modifier: Modifier, low: Boolean = false) {
+    val ink = Palette.textPrimary
+    val group = LocalGroup.current
     val press = remember { MutableInteractionSource() }
-    val f = animatedValue(t.fraction ?: 0.0).toFloat()
+    val f = pointerTurn(t.fraction?.toFloat(), sound = false)
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(
         modifier
             .trackBounds { bounds = it }
             .then(if (t.onClick != null) Modifier.liquidPress(press) else Modifier)
-            .aura(t.preset, radius = if (tall) 48.dp else 38.dp)
-            .then(if (t.onClick != null) Modifier.clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, t.preset); t.onClick.invoke() } else Modifier)
+            .frostedCardSurface()
+            .then(if (t.onClick != null) Modifier.clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, group.hero); t.onClick.invoke() } else Modifier)
             .drawBehind {
                 if (!t.hasValue || detailed) return@drawBehind
-                if (!t.goal) return@drawBehind drawRecent(t.spark, tall, if (t.caption != null) 48f else if (size.height > 190 * density) 74f else 56f)
+                if (!t.goal) return@drawBehind drawRecent(t.spark, tall, ink, if (t.caption != null) 48f else if (size.height > 190 * density) 74f else 56f)
                 if (t.fraction == null) return@drawBehind
                 if (tall) {
                     dotProgress(16 * density, size.width - 16 * density, size.height - 26 * density, 27, f)
@@ -197,7 +199,7 @@ private fun BentoTileView(t: BentoTile, tall: Boolean, detailed: Boolean, modifi
                     val c = Offset(size.width - 40 * density, size.height / 2)
                     val lit = (f * 32).roundToInt()
                     tickRing(c, 15 * density, 21 * density, 32) { i ->
-                        if (i == min(lit, 31)) Tick(1f, Aura.Lime, 2f, 2f) else Tick(if (i < lit) 0.95f else 0.25f, Color.White, 1.4f)
+                        if (i == min(lit, 31)) Tick(1f, Aura.Lime, 2f, 2f) else Tick(if (i < lit) 0.95f else 0.25f, ink, 1.4f)
                     }
                 }
             }
@@ -207,23 +209,21 @@ private fun BentoTileView(t: BentoTile, tall: Boolean, detailed: Boolean, modifi
             Modifier.fillMaxSize().padding(start = 20.dp, end = if (tall || !t.hasValue) 16.dp else 66.dp, top = if (tall) 22.dp else 15.dp, bottom = if (tall) 0.dp else 13.dp)
                 .clearAndSetSemantics {},
         ) {
-            AutoSizeValue(t.label, style = AuraType.cardTitle.copy(fontSize = if (tall) 17.sp else 15.sp), color = Color.White)
-            Spacer(if (tall) Modifier.height(if (detailed) 10.dp else if (t.caption != null) 12.dp else 22.dp) else Modifier.weight(1f))
+            AutoSizeValue(t.label, style = AuraType.cardTitle.copy(fontSize = if (tall) 17.sp else 15.sp), color = ink)
+            Spacer(if (tall) Modifier.height(if (detailed) 10.dp else if (t.caption != null) 12.dp else if (low) 4.dp else 22.dp) else Modifier.weight(1f))
             Row(verticalAlignment = Alignment.Bottom) {
-                AutoSizeValue(
-                    t.value, style = if (t.hasValue) AuraType.dot(if (tall) 44f else 32f) else NoopType.title2,
-                    color = if (t.hasValue) Color.White else Color.White.copy(alpha = 0.55f), modifier = Modifier.weight(1f, fill = false),
-                )
+                if (t.hasValue) AutoSizeValue(t.value, style = AuraType.dot(if (tall) 44f else 32f), color = ink, modifier = Modifier.weight(1f, fill = false))
+                else Text(t.value, style = if (tall) NoopType.subhead else NoopType.footnote, color = ink.copy(alpha = 0.7f), maxLines = if (tall) 4 else 2)
                 if (t.unit.isNotEmpty() && t.hasValue) {
-                    Text(t.unit, style = NoopType.subhead, color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(start = 5.dp, bottom = 3.dp))
+                    Text(t.unit, style = NoopType.subhead, color = ink.copy(alpha = 0.55f), modifier = Modifier.padding(start = 5.dp, bottom = 3.dp))
                 }
             }
             if (t.caption != null && tall) {
-                AutoSizeValue(t.caption, style = NoopType.caption, color = Color.White.copy(alpha = 0.6f))
+                AutoSizeValue(t.caption, style = NoopType.caption, color = ink.copy(alpha = 0.6f))
             }
             if (tall && !detailed && !t.goal && t.spark.size >= 3) {
                 Spacer(Modifier.weight(1f))
-                AutoSizeValue(uiString(R.string.tile_last_seven), style = NoopType.caption, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 14.dp))
+                AutoSizeValue(uiString(R.string.tile_last_seven), style = NoopType.caption, color = ink.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 14.dp))
             }
             if (detailed && t.spark.size >= 2) {
                 Spacer(Modifier.weight(1f))
@@ -235,7 +235,7 @@ private fun BentoTileView(t: BentoTile, tall: Boolean, detailed: Boolean, modifi
 }
 
 /** The last seven readings as bars, the newest in lime: along the foot of a tall tile, or small at the end of a short one. */
-private fun DrawScope.drawRecent(recent: List<Double>, tall: Boolean, rise: Float) {
+private fun DrawScope.drawRecent(recent: List<Double>, tall: Boolean, ink: Color, rise: Float) {
     val seven = recent.takeLast(7)
     val lowest = seven.minOrNull() ?: return
     val spread = seven.max() - lowest
@@ -246,6 +246,6 @@ private fun DrawScope.drawRecent(recent: List<Double>, tall: Boolean, rise: Floa
     val room = if (tall) (rise - 22) * density else 30 * density
     seven.forEachIndexed { i, v ->
         val at = i + 7 - seven.size
-        bar(x0 + (at + 0.5f) * slot, bottom, slot * 0.62f, bottom - room * (0.25f + 0.75f * ((v - lowest) / spread).toFloat()), if (i == seven.lastIndex) Aura.Lime else Color.White.copy(alpha = 0.55f))
+        bar(x0 + (at + 0.5f) * slot, bottom, slot * 0.62f, bottom - room * (0.25f + 0.75f * ((v - lowest) / spread).toFloat()), if (i == seven.lastIndex) Aura.Lime else ink.copy(alpha = 0.55f))
     }
 }

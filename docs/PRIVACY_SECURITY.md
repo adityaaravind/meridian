@@ -56,6 +56,7 @@ these are features, not a count of individual requests or destinations.
 | AI Coach / macOS, iOS, Android (§1.1a) | Unconfigured initially; requests after provider setup for chat, model refresh or enabled briefs | Provider authentication when required; conversation text; health summaries only with data consent; optional chart attachment on Apple/Gemini | Chosen provider or Custom server |
 | Oura history import / opt-in macOS, iOS build (§1.1b) | Compiled out by default; user starts authorization/import | OAuth credentials, authorization/refresh tokens and history query parameters; no existing NOOP health data | `cloud.ouraring.com`, `api.ouraring.com` |
 | Update check / macOS, iOS, Android (§1.1c) | Automatic check **on by default**, at most daily after onboarding/Terms; manual check on tap | Public release `GET`; no health data or app-added user/account identifier | `api.github.com` |
+| Notification lines of the day / Android in English (§1.1c) | Together with the automatic update check, only while the notification tone is "Funny" | Public file `GET`; no health data or app-added user/account identifier | `raw.githubusercontent.com` |
 | Self-hosted push / Android (§1.1d) | Experimental, **off by default**; configured export after offload/launch or on tap; explicit connection test | Bearer authentication; capability `GET`; versioned health batches with local installation/device IDs on export | User-owned HTTP(S) endpoint |
 
 **Platform services are a separate boundary.** Apple's workout route view uses `MKMapView`
@@ -174,12 +175,25 @@ user/account identifier or biometric data. What comes back is a version number a
 release notes. **It never installs anything** — on iOS no API permits that for a sideloaded app (see
 [docs/IOS.md](IOS.md)); the row tells you a release exists and where to get it.
 
+**Notification lines (Meridian, Android, English only).** Right after the automatic check, and only while the
+notification tone is "Funny", Meridian reads one small public file with a line of text per kind of notification:
+`https://raw.githubusercontent.com/adityaaravind/meridian/daily/today.json`. A line is shown only as a
+notification's title, and only if it is one short sentence without digits, links or `@`; anything else is
+dropped and a line built into the app is used. The file is at most 8 KB and is ignored once it is three days
+old. Turning off "Check automatically", or choosing the "Plain" tone, stops the request.
+
+**The question of the day (Meridian, Android).** The answers are kept on the phone and are never sent by the app.
+After a "No", a button opens a prefilled issue on GitHub in the browser: the feature, the last answer for each
+other feature, and the app and Android versions. Nothing is posted until the user reads it and presses the
+button there, and it is public from then on.
+
 The request is a plain HTTPS call, so your IP address is visible to GitHub exactly as it would be if
 you opened the releases page in a browser. If that is not a trade you want, turn the toggle off; the
 manual button then remains the only way NOOP touches the network for this.
 
 Code: `Strand/System/UpdateChecker.swift` + `Strand/System/UpdateAvailability.swift` (Swift),
-`com.noop.update.UpdateCheck` + `com.noop.update.UpdateAvailability` (Android).
+`com.noop.update.UpdateCheck` + `com.noop.update.UpdateAvailability` (Android). Lines and question:
+`com.noop.notif.Wit`, `com.noop.ui.CheckIn`, `Tools/notify/`, `.github/workflows/notify-daily.yml`.
 
 ### 1.1d Self-hosted push (Experimental, Android, off by default)
 

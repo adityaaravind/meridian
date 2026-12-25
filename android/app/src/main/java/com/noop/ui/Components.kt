@@ -1,7 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
+import com.noop.ingest.ActivityFileImporter
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloat
@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -90,9 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 // MARK: - Locked component system (ported from StrandDesign/Components.swift + StrandCard.swift)
 //
@@ -217,7 +214,7 @@ fun NoopCard(
 
 @Composable
 fun DataPendingNote(title: String, body: String, modifier: Modifier = Modifier) {
-    NoticeRow(Icons.Filled.AutoGraph, Palette.accent, title, body, modifier)
+    NoticeRow(Icons.Filled.AutoGraph, Palette.accent, title, body, modifier, startOpen = true)
 }
 
 // MARK: - SyncingHistoryNote — pulsing "history sync in progress" line (#77)
@@ -635,8 +632,7 @@ fun <T> SegmentedPillControl(
     accessibilityLabel: String? = null,
 ) {
     val outerShape = RoundedCornerShape(50)
-    val scrollsForLargeText = adaptsToAvailableWidth && LocalDensity.current.fontScale > 1.2f
-    val usesEqualWidth = adaptsToAvailableWidth && !scrollsForLargeText
+    val usesEqualWidth = adaptsToAvailableWidth && LocalDensity.current.fontScale <= 1.2f
     val rangeScrollState = rememberScrollState()
     // The track is a fixed-height pill; the selected pill FILLS that height so its inset is EQUAL on
     // every side (container padding 4, pill horizontal padding only). The old compact pill inside a
@@ -646,8 +642,7 @@ fun <T> SegmentedPillControl(
         modifier = modifier
             .selectableGroup()
             .then(if (accessibilityLabel != null) Modifier.semantics { contentDescription = accessibilityLabel } else Modifier)
-            .then(if (scrollsForLargeText) Modifier.horizontalScroll(rangeScrollState) else Modifier)
-            .then(if (usesEqualWidth) Modifier.fillMaxWidth() else Modifier)
+            .then(if (usesEqualWidth) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rangeScrollState))
             .height(44.dp)
             .clip(outerShape)
             .background(Palette.textPrimary.copy(alpha = 0.08f))
@@ -686,12 +681,12 @@ fun <T> SegmentedPillControl(
                 Text(
                     text = label(item),
                     style = NoopType.captionNumber,
-                    maxLines = if (adaptsToAvailableWidth) 1 else Int.MAX_VALUE,
-                    overflow = if (adaptsToAvailableWidth) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = when {
                         selected -> Color.White
                         !itemEnabled -> Palette.textTertiary.copy(alpha = 0.45f)
-                        else -> Palette.textTertiary
+                        else -> Palette.textSecondary
                     },
                 )
             }
@@ -1314,7 +1309,39 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
         onClick = onClick,
     )
 
-// MARK: - Backup / restore failure
+// MARK: - Backup / restore
+
+/** The name of a picked backup as the file picker showed it. */
+internal fun pickedBackupName(context: Context, uri: android.net.Uri): String =
+    ActivityFileImporter.displayName(context, uri) ?: uri.lastPathSegment.orEmpty()
+
+/** The question before a backup replaces everything in the app. [label] names the backup. */
+@Composable
+fun RestoreConfirmDialog(label: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.surfaceOverlay,
+        title = {
+            Text(uiString(R.string.l10n_backup_sync_screen_replace_all_current_data_e9244799), style = NoopType.title2, color = Palette.textPrimary)
+        },
+        text = {
+            Text(
+                uiString(R.string.l10n_backup_sync_screen_replace_all_current_data_with_label_b7799a16, label),
+                style = NoopType.subhead, color = Palette.textSecondary,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(uiString(R.string.l10n_backup_sync_screen_replace_a7cf7b25), style = NoopType.body, color = Palette.statusCritical)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(uiString(R.string.l10n_backup_sync_screen_cancel_77dfd213), style = NoopType.body, color = Palette.textSecondary)
+            }
+        },
+    )
+}
 
 /**
  * The dialog a failed backup, restore or export ends on.

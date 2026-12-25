@@ -310,12 +310,10 @@ private fun SummaryCard(
     headline: RhythmScreener.WindowResult?,
 ) {
     val label = night?.overall ?: headline?.label ?: RhythmRegularity.UNREADABLE
-    NoopCard(padding = 18.dp, tint = Palette.restColor) {
+    AuraCard(gap = 10.dp) {
+        CardHead("Last night")
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Overline("Last night", modifier = Modifier.weight(1f))
-                ConfidencePill(headline = headline, readable = night?.readableWindows)
-            }
+            ConfidencePill(headline = headline, readable = night?.readableWindows)
             StatusChip(label)
             Text(headlineDetail(label), style = NoopType.subhead, color = Palette.textSecondary)
         }
@@ -375,14 +373,14 @@ private fun ConfidencePill(headline: RhythmScreener.WindowResult?, readable: Int
 
 @Composable
 private fun PlotCard(points: List<RhythmScreener.PoincarePoint>) {
-    NoopCard(padding = 18.dp, tint = Palette.restColor) {
+    AuraCard(gap = 12.dp) {
+        CardHead("Beat-to-beat scatter")
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Beat-to-beat scatter")
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(Metrics.chartHeight + 24.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(Metrics.cornerSm)),
+                    .clip(Squircle(Metrics.innerRadius)),
             ) {
                 ScenicHeroBackground(
                     modifier = Modifier.fillMaxSize(),
@@ -506,9 +504,9 @@ private fun StatsCard(headline: RhythmScreener.WindowResult?) {
 
 @Composable
 private fun MethodologyCard() {
-    NoopCard {
+    AuraCard(gap = 8.dp) {
+        CardHead("How this is measured")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Overline("How this is measured")
             Text(
                 uiString(R.string.l10n_rhythm_screen_during_quiet_still_resting_windows_noop_45488969),
                 style = NoopType.footnote, color = Palette.textTertiary,
@@ -523,7 +521,7 @@ private fun MethodologyCard() {
  */
 @Composable
 private fun RhythmDisclaimerNote() {
-    NoopCard(padding = 16.dp) {
+    AuraCard {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,

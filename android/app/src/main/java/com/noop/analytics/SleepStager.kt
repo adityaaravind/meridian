@@ -483,22 +483,6 @@ object SleepStager {
     // ── Sparse-gravity gate (#308) ─────────────────────────────────────────────
 
     /**
-     * Largest spacing between consecutive timestamps (seconds), NO upper cap; 0.0 for <2 samples.
-     * Used to detect clumped/sparse gravity where the dropouts themselves are the signal: a few
-     * long dropouts in otherwise-dense (clumped) motion keep the MEDIAN gap small but still break
-     * runs, so the largest gap — not the median — is the right signal (#28).
-     */
-    internal fun largestGapS(times: List<Long>): Double {
-        if (times.size < 2) return 0.0
-        var mx = 0.0
-        for (i in 0 until times.size - 1) {
-            val g = (times[i + 1] - times[i]).toDouble()
-            if (g > mx) mx = g
-        }
-        return mx
-    }
-
-    /**
      * True when gravity is too sparse for the gravity-only spine to be trusted across gaps: the
      * gravity timespan covers < sparseGravitySpanFrac of the HR-sample timespan, OR the LARGEST
      * gravity inter-sample gap exceeds maxGapMin. The largest-gap test (not just the median) catches
@@ -517,7 +501,34 @@ object SleepStager {
         // the gravity-only spine shreds the night on. The largest gap catches what a median would
         // miss (largest >= median, so this subsumes the old median check). Flagging sparse only
         // ENABLES buildRuns' HR-vouched bridge — a real wake (HR above the sleep band) still breaks.
-        return largestGapS(grav.map { it.ts }) > (maxGapMin * 60).toDouble()
+        return largestVouchedGapS(grav.map { it.ts }, hr) > (maxGapMin * 60).toDouble()
+    }
+
+    /**
+     * Largest motion dropout the pulse kept running through, in seconds: each gap less the longest hole the pulse
+     * has inside it. Where both stop together the strap was off the wrist or out of power. That is not thin motion,
+     * and it must not reach back to the night before: taking the strap off for a shower in the afternoon used to
+     * change last night's total and caption it "may be incomplete".
+     */
+    internal fun largestVouchedGapS(times: List<Long>, hr: List<HrSample>): Double {
+        val limit = maxGapMin * 60
+        var largest = 0.0
+        var h = 0
+        for (i in 0 until times.size - 1) {
+            val from = times[i]
+            val to = times[i + 1]
+            if (to - from <= limit) continue
+            while (h < hr.size && hr[h].ts <= from) h++
+            var before = from
+            var hole = 0L
+            while (h < hr.size && hr[h].ts < to) {
+                hole = maxOf(hole, hr[h].ts - before)
+                before = hr[h++].ts
+            }
+            hole = maxOf(hole, to - before)
+            largest = maxOf(largest, (to - from - hole).toDouble())
+        }
+        return largest
     }
 
     /**

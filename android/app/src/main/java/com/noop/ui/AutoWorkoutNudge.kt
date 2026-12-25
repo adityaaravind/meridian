@@ -1,7 +1,6 @@
 package com.noop.ui
 
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.noop.analytics.AutoRecorder
 import com.noop.analytics.AutoWorkoutDetector
 import com.noop.analytics.AutoWorkoutDetectorTrace
 import com.noop.data.DailyMetric
@@ -44,13 +44,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 /**
- * AutoWorkoutNudge — the NON-DESTRUCTIVE "looks like a workout" Today card (MVP auto-detect, opt-in).
+ * AutoWorkoutNudge — the NON-DESTRUCTIVE "looks like a workout" card on Now, for exercise the recorder is not sure of.
  *
  * Android twin of iOS `AutoWorkoutCard` (Strand/Screens/AutoWorkoutCard.swift), wired to the byte-parity
- * [AutoWorkoutDetector]. Gated on [NoopPrefs.autoDetectWorkouts] (default OFF) — when off, NOTHING runs
+ * [AutoWorkoutDetector]. What pulse and wrist agree on, [com.noop.analytics.AutoRecorder] has
+ * written already. Gated on [NoopPrefs.autoDetectWorkouts] — when off, NOTHING runs
  * and nothing renders. When on, after Today appears (and whenever the data refreshes) it scans the last
  * couple of days of strap HR through the pure detector, excludes any window that OVERLAPS a saved workout
  * (any source) or was previously dismissed, and surfaces ONE card — the most recent candidate:
@@ -346,7 +346,9 @@ private suspend fun autoDetectCandidate(
     val detectedDismissed = repo.dismissedDetectedUnion(viewModel.deviceId)
         .map { it.startTs to it.endTs }
         .distinct()
+    val hrMax = ProfileStore.from(context).hrMax.toDouble()
     return candidates
+        .filter { it.durationMin >= AutoRecorder.MIN_MINUTES && AutoRecorder.effortShare(it.avgBpm, restingHr, hrMax) >= AutoRecorder.ASK_FROM }
         .filterNot { AutoWorkoutPrefs.isDismissed(it, legacyDismissed, detectedDismissed) }
         .maxByOrNull { it.startSec }
 }

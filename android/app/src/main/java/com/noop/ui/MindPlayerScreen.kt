@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -73,9 +75,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun MindPlayerScreen(vm: AppViewModel, onClose: () -> Unit) {
     val playing by MindPlayer.now.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? Activity
     DisposableEffect(Unit) {
         vm.requestRealtimeHr()
-        onDispose { vm.releaseRealtimeHr(); MindPlayer.clearFinished() }
+        onDispose {
+            vm.releaseRealtimeHr()
+            // Turning the phone builds this page again, which is not leaving it.
+            if (activity?.isChangingConfigurations != true) MindPlayer.clearFinished()
+        }
     }
     // Once a second, not on change: a steady heart sends no changes.
     LaunchedEffect(Unit) { while (true) { vm.bpm.value?.let(MindPlayer::heart); delay(1000) } }

@@ -66,13 +66,16 @@ internal fun clockLabelFor(onsetTs: Long, wakeTs: Long, is24h: Boolean): String 
     val timeFmt = SimpleDateFormat(ClockFormat.hourMinutePattern(is24h), Locale.US)
     val onset = Date(onsetTs * 1000L)
     val wake = Date(wakeTs * 1000L)
-    // minusDays(1) on the zoned date, NOT wakeTs - 86_400: across a DST boundary the day is 23 or
-    // 25 hours long and the arithmetic form lands on the wrong calendar date.
-    val zone = TimeZone.getDefault().toZoneId()
-    val nightDay = Instant.ofEpochSecond(wakeTs).atZone(zone).toLocalDate().minusDays(1)
-    val nightDate = nightDay.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+    val nightDate = nightDate(wakeTs).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
     return "$nightDate · ${timeFmt.format(onset)} - ${timeFmt.format(wake)}"
 }
+
+/**
+ * The date a night goes by: the day before its wake. minusDays(1) on the zoned date, NOT wakeTs - 86_400: across a
+ * DST boundary the day is 23 or 25 hours long and the arithmetic form lands on the wrong calendar date.
+ */
+internal fun nightDate(wakeTs: Long): LocalDate =
+    Instant.ofEpochSecond(wakeTs).atZone(TimeZone.getDefault().toZoneId()).toLocalDate().minusDays(1)
 
 /** Unix seconds → "YYYY-MM-DD" in the DEVICE timezone (vs AnalyticsEngine.dayString = UTC). */
 internal fun localDayString(ts: Long): String =

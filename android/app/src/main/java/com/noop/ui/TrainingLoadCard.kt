@@ -34,48 +34,29 @@ fun TrainingLoadCard(days: List<DailyMetric>, modifier: Modifier = Modifier) {
     // would also run the full Readiness synthesis this card never uses. DailyMetric.strain is the load.
     val loads = days.map { TrainingLoadEngine.DailyLoad(it.day, it.strain) }
     val result = TrainingLoadEngine.evaluate(loads)
-    val latest = result.points.lastOrNull()
+    if (!result.isAvailable) return ExampleCard(
+        stringResource(R.string.trends_training_load), stringResource(R.string.tl_need), modifier,
+        steps = result.contiguousDays.coerceAtMost(TrainingLoadEngine.standard.minimumDays) to TrainingLoadEngine.standard.minimumDays,
+    ) { LoadCard(stringResource(R.string.trends_tl_established), 46.0, 38.0) }
+    val subtitle = if (result.state == TrainingLoadEngine.State.ESTABLISHED) stringResource(R.string.trends_tl_established)
+    else stringResource(R.string.trends_tl_building, result.contiguousDays, TrainingLoadEngine.standard.establishedDays)
+    val latest = result.points.last()
+    LoadCard(subtitle, latest.chronicLoad, latest.acuteLoad, modifier)
+}
 
-    val subtitle = when (result.state) {
-        TrainingLoadEngine.State.ESTABLISHED -> stringResource(R.string.trends_tl_established)
-        TrainingLoadEngine.State.BUILDING ->
-            stringResource(R.string.trends_tl_building, result.contiguousDays, TrainingLoadEngine.standard.establishedDays)
-        TrainingLoadEngine.State.UNAVAILABLE -> stringResource(R.string.trends_tl_unavailable)
-    }
-
-    NoopCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.trends_training_load), style = AuraType.cardTitle, color = Palette.textPrimary)
-                    Text(subtitle, style = NoopType.footnote, color = Palette.textTertiary)
-                }
-                if (latest != null) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(signed(latest.balance), style = AuraType.dot(34f), color = Palette.textPrimary, maxLines = 1)
-                        Text(stringResource(R.string.trends_tl_form), style = NoopType.footnote, color = Palette.textSecondary)
-                    }
-                }
-            }
-
-            if (!result.isAvailable) {
-                Text(
-                    stringResource(
-                        R.string.trends_tl_needs,
-                        TrainingLoadEngine.standard.minimumDays,
-                        result.contiguousDays,
-                    ),
-                    style = NoopType.body,
-                    color = Palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = Metrics.space12),
-                )
-            } else {
-                val top = max(latest!!.chronicLoad, latest.acuteLoad).coerceAtLeast(1.0)
-                LoadRow(stringResource(R.string.trends_tl_legend_ctl), latest.chronicLoad, top, Palette.gold)
-                LoadRow(stringResource(R.string.trends_tl_legend_atl), latest.acuteLoad, top, Palette.metricAmber)
-            }
+/** Fitness and fatigue on one scale, and the form, which is the gap between them. */
+@Composable
+private fun LoadCard(subtitle: String, chronic: Double, acute: Double, modifier: Modifier = Modifier) = NoopCard(modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
+        CardHead(stringResource(R.string.trends_training_load))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(signed(chronic - acute), style = AuraType.dot(44f), color = Palette.textPrimary, maxLines = 1)
+            Text(stringResource(R.string.trends_tl_form), style = NoopType.subhead, color = Palette.textSecondary)
         }
+        val top = max(chronic, acute).coerceAtLeast(1.0)
+        LoadRow(stringResource(R.string.trends_tl_legend_ctl), chronic, top, Palette.gold)
+        LoadRow(stringResource(R.string.trends_tl_legend_atl), acute, top, Palette.metricAmber)
+        Text(subtitle, style = NoopType.footnote, color = Palette.textSecondary)
     }
 }
 

@@ -1,0 +1,37 @@
+# Writes the notification lines of the day.
+#
+# The app reads one small public file, together with its daily update check, and shows the line that fits the
+# moment. This job picks today's lines from Tools/notify/lines.txt and puts them on the branch `daily`, which holds
+# only that file and only its last version, so `main` gets no commit a day.
+#
+# shortcut: GitHub pauses schedules in a repository without activity for 60 days. The app then falls back to the
+# lines it was built with; opening the Actions tab and enabling the workflow starts it again.
+name: Notification lines of the day
+
+on:
+  schedule:
+    # Early in the UTC morning, off the full hour, when scheduled jobs wait the least.
+    - cron: '23 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: notify-daily
+
+jobs:
+  pick:
+    if: github.repository == 'adityaaravind/meridian'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pick and publish
+        run: |
+          python3 Tools/notify/pick.py > "$RUNNER_TEMP/today.json"
+          git checkout --orphan daily-next
+          git rm -rfq .
+          cp "$RUNNER_TEMP/today.json" today.json
+          git add today.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Lines for $(date -u +%F)"
+          git push -qf origin HEAD:daily

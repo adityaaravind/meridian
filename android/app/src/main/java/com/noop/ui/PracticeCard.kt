@@ -81,7 +81,10 @@ fun PracticeCard(vm: AppViewModel, p: Practice) {
                     if (day.streak > 0) Text(uiString(R.string.practice_streak, day.streak), style = NoopType.subhead, color = LocalGroup.current.tint)
                 }
             }
-            if (day.week.any { it.second > 0 }) WeekDots(day)
+            if (day.week.any { it.second > 0 }) WeekBars(
+                day.week.map { (_, minutes) -> minutes.takeIf { it > 0 } }, day.week.map { weekdayInitial(it.first) }, day.week.lastIndex, maxOf(day.goal.toDouble(), day.week.maxOf { it.second }),
+                { minutesShown(it).toString() }, Modifier.fillMaxWidth().height(110.dp), ink,
+            )
             Fold(uiString(R.string.practice_settings)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(uiString(R.string.practice_goal), style = NoopType.footnote, color = Palette.textSecondary)
@@ -101,35 +104,6 @@ fun PracticeCard(vm: AppViewModel, p: Practice) {
 }
 
 private const val DEFAULT_REMINDER = 20 * 60
-
-/** Seven days as columns of dots. A full column is the goal; the lit row on top marks a day that reached it. */
-@Composable
-private fun WeekDots(day: PracticeDay) {
-    val ink = Palette.textPrimary
-    val tint = LocalGroup.current.tint
-    val rows = 5
-    Row(Modifier.fillMaxWidth()) {
-        day.week.forEach { (key, minutes) ->
-            val spoken = uiString(R.string.mind_minutes, minutesShown(minutes))
-            val lit = if (minutes <= 0) 0 else ceil(minutes / day.goal * rows).toInt().coerceIn(1, rows)
-            Column(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = spoken },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Canvas(Modifier.fillMaxWidth().height(58.dp)) {
-                    for (i in 0 until rows) {
-                        val on = i < lit
-                        drawCircle(
-                            if (on && i == rows - 1) Aura.Lime else if (on) tint else ink, (if (on) 4f else 1.6f) * density,
-                            Offset(center.x, size.height - (6 + i * 11.5f) * density), alpha = if (on) 1f else 0.35f,
-                        )
-                    }
-                }
-                Text(weekdayInitial(key), style = NoopType.footnote, color = Palette.textTertiary, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
 
 /** A daily practice as a card on the Now page: its minutes against the goal, or what to do today while there are none. */
 @Composable

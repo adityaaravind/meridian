@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Спали как телефон на зарядке.</item>
+        <item>Ваша подушка просит прибавки.</item>
+        <item>Полный отдых. Даже подозрительно.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Не лучшая ночь. Но и не худшая.</item>
+        <item>Наполовину герой, наполовину зомби.</item>
+        <item>Остальное сделает кофе.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Нам надо поговорить о прошлой ночи.</item>
+        <item>Ваша подушка подала жалобу.</item>
+        <item>Это была не ночь, а долгое моргание.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Ваша обувь думает, что вы переехали.</item>
+        <item>Холодильник — это не прогулка.</item>
+        <item>Где-то такса прошла больше вас.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>В кофе есть вода. Хорошая попытка.</item>
+        <item>Ваше растение сегодня выпило больше вас.</item>
+        <item>Стакан на столе чувствует себя забытым.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>В голове открыто слишком много вкладок.</item>
+        <item>Плечи вниз. Это не серьги.</item>
+        <item>Ничего не делайте. Но профессионально.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>День был. Доказательства есть?</item>
+        <item>Дорогой дневник, меня игнорируют.</item>
+        <item>Дневник пуст. Подозрительно.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Ещё одну серию. Вчера было то же самое.</item>
+        <item>Кровать открыта. Без записи.</item>
+        <item>Завтрашний вы умоляет: ложитесь.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Мы с вашим браслетом говорили. О вас.</item>
+        <item>Мы что-то не то сказали?</item>
+        <item>Здесь тихо. Слишком тихо.</item>
+    </string-array>
+</resources>

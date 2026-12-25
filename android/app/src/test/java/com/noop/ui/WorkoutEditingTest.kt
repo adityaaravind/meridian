@@ -511,6 +511,9 @@ class WorkoutEditingTest {
         assertTrue(WorkoutMerge.canMerge(listOf(manual, detected)))
         assertFalse(WorkoutMerge.canMerge(listOf(manual)))
         assertFalse(WorkoutMerge.canMerge(listOf(manual, whoop)))
+        // A break of up to an hour is one split workout, more is two.
+        assertTrue(WorkoutMerge.canMerge(listOf(fullRow(7300, 9000, "Running", "manual"), manual)))
+        assertFalse(WorkoutMerge.canMerge(listOf(manual, fullRow(7301, 9000, "Running", "manual"))))
     }
 
     @Test

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Sen jak telefon na ładowarce.</item>
+        <item>Twoja poduszka prosi o podwyżkę.</item>
+        <item>Pełny wypoczynek. Aż podejrzane.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Nie najlepsza noc. Nie najgorsza też.</item>
+        <item>Pół bohater, pół zombie.</item>
+        <item>Resztę załatwi kawa.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Musimy porozmawiać o tej nocy.</item>
+        <item>Twoja poduszka złożyła skargę.</item>
+        <item>To nie była noc, to było mrugnięcie.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Twoje buty myślą, że ktoś się wyprowadził.</item>
+        <item>Lodówka nie liczy się jako cel podróży.</item>
+        <item>Gdzieś jamnik robi więcej kroków niż ty.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>Kawa zawiera wodę. Niezła próba.</item>
+        <item>Twoja roślina wypiła dziś więcej niż ty.</item>
+        <item>Szklanka na biurku czuje się ignorowana.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>Za dużo otwartych kart w głowie.</item>
+        <item>Ramiona w dół. To nie kolczyki.</item>
+        <item>Nie rób nic. Ale profesjonalnie.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>Dzień się odbył. Są dowody?</item>
+        <item>Drogi dzienniku, ignorują mnie.</item>
+        <item>Dziennik jest pusty. Podejrzane.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Jeszcze jeden odcinek? Jak wczoraj?</item>
+        <item>Łóżko otwarte. Bez rezerwacji.</item>
+        <item>Jutrzejsze ja błaga: do łóżka.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Rozmawiam z twoją opaską. O tobie.</item>
+        <item>Czy padło coś nie tak?</item>
+        <item>Cicho tu. Za cicho.</item>
+    </string-array>
+</resources>

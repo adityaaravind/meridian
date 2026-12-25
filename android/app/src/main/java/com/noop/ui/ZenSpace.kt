@@ -69,7 +69,7 @@ internal fun ZenCard() {
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val press = remember { MutableInteractionSource() }
     Column(
-        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(Aura.Magenta)
+        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(Aura.Magenta, radius = Metrics.cardRadius)
             .clickable(press, indication = null, role = Role.Button) { Zen.open(bounds) }
             .heightIn(min = 168.dp).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),

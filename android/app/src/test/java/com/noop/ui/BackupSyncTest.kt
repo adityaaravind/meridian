@@ -16,7 +16,7 @@ class BackupSyncTest {
     @Test fun nameRoundTripsToUtcSecond() {
         val ms = 1_782_000_000_000L // whole-second instant (UTC)
         val name = BackupSync.snapshotName(ms)
-        assertTrue(name.startsWith("noop-backup-"))
+        assertTrue(name.startsWith("meridian-backup-"))
         assertTrue(name.endsWith(".noopbak"))
         assertEquals(ms, BackupSync.snapshotTimeMs(name)) // second-resolution round-trip
     }
@@ -168,5 +168,14 @@ class BackupSyncTest {
         val a = FakeDoc(id = "a", docName = "alpha.noopbak", modified = 1_782_000_000_000L)
         val out = BackupSync.restorableDocsNewestFirst(listOf(z, a), { it.docName }, { it.modified })
         assertEquals(listOf("a", "z"), out.map { it.id })
+    }
+
+    @Test
+    fun filesNamedBeforeTheRenameStillCount() {
+        val old = "noop-backup-20260601-080000.noopbak"
+        val new = BackupSync.snapshotName(BackupSync.snapshotTimeMs(old)!! + 1000)
+        assertEquals("meridian-backup-20260601-080001.noopbak", new)
+        assertEquals(new, BackupSync.latestSnapshot(listOf(old, new)))
+        assertEquals(listOf(old), BackupSync.snapshotsToPrune(listOf(new, old), 1))
     }
 }

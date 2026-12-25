@@ -242,14 +242,11 @@ private fun NapDetectionSection(viewModel: AppViewModel) {
     SettingsSection(
         icon = Icons.Filled.Bedtime,
         title = uiString(R.string.l10n_automations_screen_nap_detection_ca2dedf5),
-        blurb = "Spots a likely daytime nap from the strap's motion and heart rate on each history sync, " +
-            "then asks you to confirm it. Inferred and approximate: Meridian never adds a nap to your sleep " +
-            "without your OK.",
+        blurb = uiString(R.string.auto_nap_note),
         active = enabled,
     ) {
         ToggleRow(
             label = uiString(R.string.l10n_automations_screen_detect_short_naps_bbfd136d),
-            help = "When a sync shows a quiet, settled stretch in the day, Meridian offers it here for you to keep or skip.",
             checked = enabled,
             onChange = {
                 viewModel.setNapDetectionEnabled(it)
@@ -280,7 +277,7 @@ private fun NapDetectionSection(viewModel: AppViewModel) {
 /** One pending nap candidate: an honest "HH:mm–HH:mm · ~N min" line (+ mean HR when known) with Keep /
  *  Skip controls. Keep persists it as a nap session; Skip forgets it (and won't re-queue the window). */
 @Composable
-private fun NapReviewRow(nap: NapCandidate, onAccept: () -> Unit, onDismiss: () -> Unit) {
+internal fun NapReviewRow(nap: NapCandidate, onAccept: () -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -411,14 +408,14 @@ private fun SettingsSection(
 @Composable
 private fun ToggleRow(
     label: String,
-    help: String,
+    help: String? = null,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = NoopType.body, color = Palette.textPrimary)
-            Text(help, style = NoopType.footnote, color = Palette.textTertiary)
+            if (help != null) Text(help, style = NoopType.footnote, color = Palette.textTertiary)
         }
         Spacer(Modifier.width(16.dp))
         Switch(

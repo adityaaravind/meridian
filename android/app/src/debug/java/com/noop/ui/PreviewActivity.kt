@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
  *
  * `--ei bpm 148` shows a pretend heart rate, since the emulator has no Bluetooth.
  * `--es route workout` starts a workout, which normally needs a connected strap.
+ * `--es check all` opens every page and looks for text that does not fit, see [LayoutCheck].
  *
  * It does not accept the terms or finish onboarding: a normal launch still shows both.
  */
@@ -52,6 +53,10 @@ class PreviewActivity : ComponentActivity() {
         setContent {
             NoopTheme {
                 val vm: AppViewModel = viewModel()
+                LaunchedEffect(Unit) {
+                    val check = intent.getStringExtra("check") ?: return@LaunchedEffect
+                    LayoutCheck.run(this@PreviewActivity, if (check == "all") LayoutCheck.routes else check.split(",")) { route.value = it }
+                }
                 LaunchedEffect(bpm.intValue) { if (bpm.intValue > 0) fakeHeartRate(vm, bpm.intValue) }
                 key(route.value) {
                     if (route.value == "onboarding") OnboardingScreen(viewModel = vm, onFinished = {})

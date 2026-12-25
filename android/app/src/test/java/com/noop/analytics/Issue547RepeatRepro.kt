@@ -33,10 +33,8 @@ import org.junit.Test
  * analyzeDay the streams the repo would have returned for each window, which is the byte-identical input.
  *
  * What it demonstrates (see the asserts):
- *  (A) DISPROVES the off-wrist-repeat theory: a 12h motionless "strap on a desk" block (still + flat low
- *      HR, even with realistic sub-threshold sensor jitter) is NOT scored as sleep at all — analyzeDay
- *      returns totalSleepMin=null on EVERY day. NOOP does NOT hallucinate a 12h "721" from a motionless
- *      strap, so pikapik's 721 is NOT produced by this mechanism. (Permanent guard against that regression.)
+ *  (A) A strap on a desk is not scored as sleep on any day: motion without a pulse is off the wrist. The first
+ *      version of this check fed the desk a steady pulse and passed by accident (see strapWornOnlyAtNight below).
  *  (B) The source token is a pure LABEL from the imported day-key sets — INDEPENDENT of `matched`. A day
  *      with an Apple daily row reads "imported:apple" whether or not a block matched. So the log's
  *      "source=imported:apple" line, when it carries a number, MUST be a day that ALSO had strap HR and a
@@ -139,52 +137,44 @@ class Issue547RepeatRepro {
     // ─────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun offWristTableBlock_repeatsSameTotalAcrossEveryDay() {
-        // "now" = local midnight of 2026-06-22 so 06-09..06-21 are all PAST days (read to nextMidnight).
+    fun offWristTableBlock_isNeverSleep_onAnyDay() {
+        // Two weeks of days worn 10:00 to 22:00 with the strap on a desk at night. Off the wrist the motion sensor
+        // keeps reporting and the pulse does not, and the missing pulse is what tells a desk from a sleeper.
         val nowLocalMidnight = midnightLocal(
             java.time.OffsetDateTime.parse("2026-06-22T00:00:00+01:00").toEpochSecond(),
         )
-
-        // 13 nights of an identical table block, 06-09..06-21 — the strap sat on a desk for two weeks.
         val days = (0..12).map { nowLocalMidnight - (it + 1) * secondsPerDay } // 06-21 down to 06-09
         val allHr = ArrayList<HrSample>()
         val allGrav = ArrayList<GravitySample>()
         for (dm in days) {
-            val (h, g) = tableBlock(dm)
-            allHr.addAll(h)
-            allGrav.addAll(g)
-        }
-
-        val lines = days
-            .sortedDescending()
-            .mapNotNull {
-                diagForDay(it, allHr, allGrav, emptySet(), emptySet(), nowLocalMidnight)
+            allGrav.addAll(tableBlock(dm).second)
+            for (t in dm + 10 * 3_600L + 30 until dm + 22 * 3_600L step 30) {
+                allHr.add(HrSample(deviceId = "my-whoop", ts = t, bpm = 78 + ((t / 30) % 9).toInt()))
+                allGrav.add(GravitySample(deviceId = "my-whoop", ts = t, x = if ((t / 30) % 2 == 0L) 0.4 else -0.4, y = 0.0, z = 0.9))
             }
-
-        // Every night was scored (block clears MIN_HR_SAMPLES) → 13 diagnostic lines.
-        assertEquals("every table-block night must emit a line", 13, lines.size)
-
-        // Parse the per-day total + matched out of each line.
-        val totals = lines.map { line ->
-            val tsm = Regex("totalSleepMin=(\\S+)").find(line)!!.groupValues[1]
-            val matched = Regex("matched=(\\d+)").find(line)!!.groupValues[1].toInt()
-            tsm to matched
         }
 
-        // (A) THE FINDING (disproves the off-wrist-repeat theory): an off-wrist "strap on a desk" block —
-        //     12h still (sub-threshold jitter) with flat low HR — is NOT scored as sleep AT ALL. Our real
-        //     detector (motion-architecture + off-wrist guards) returns totalSleepMin=null on EVERY day.
-        //     So NOOP does NOT hallucinate a 12h "721" sleep from a motionless strap; pikapik's 721 is
-        //     therefore NOT produced by this mechanism. This test is a permanent guard for that.
-        assertTrue(
-            "a 12h motionless off-wrist block must NOT be scored as sleep on any day (got: " +
-                lines.joinToString(" | ") + ")",
-            totals.all { it.first == "nil" },
-        )
+        val lines = days.mapNotNull { diagForDay(it, allHr, allGrav.sortedBy { g -> g.ts }, emptySet(), emptySet(), nowLocalMidnight) }
 
-        // Document the exact shape for the report.
-        println("Issue547RepeatRepro — off-wrist still block scored as nil (no sleep) on all ${lines.size} days:")
-        lines.forEach { println("  $it") }
+        assertEquals("every day must emit a line", 13, lines.size)
+        assertTrue("a night on a desk must not be scored as sleep: $lines", lines.all { "totalSleepMin=nil" in it })
+    }
+
+    @Test
+    fun strapWornOnlyAtNight_scoresEveryNight() {
+        // The nights of [tableBlock] with a pulse are nights on a wrist. This case used to come out as no sleep at all:
+        // the hours without the strap read as thin motion, the two nights in the window were joined into one 36-hour
+        // run, and that was dropped for its length.
+        val nowLocalMidnight = midnightLocal(
+            java.time.OffsetDateTime.parse("2026-06-22T00:00:00+01:00").toEpochSecond(),
+        )
+        val days = (0..12).map { nowLocalMidnight - (it + 1) * secondsPerDay }.sorted()
+        val nights = days.map { tableBlock(it) }
+        val lines = days.mapNotNull {
+            diagForDay(it, nights.flatMap { n -> n.first }, nights.flatMap { n -> n.second }, emptySet(), emptySet(), nowLocalMidnight)
+        }
+        assertEquals(13, lines.size)
+        assertTrue("every night must count: $lines", lines.none { "totalSleepMin=nil" in it })
     }
 
     @Test

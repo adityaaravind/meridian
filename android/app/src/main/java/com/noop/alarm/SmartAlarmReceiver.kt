@@ -33,6 +33,7 @@ class SmartAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == ACTION_STOP) {
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
+            com.noop.touch.StrapTouch.stopWaking()
             return
         }
         if (intent?.action != SmartAlarmScheduler.ACTION_FIRE) return
@@ -49,76 +50,10 @@ class SmartAlarmReceiver : BroadcastReceiver() {
         // resurrect itself.
         runCatching { if (store.enabled) SmartAlarmScheduler.arm(context, store, afterFire = true) }
 
-        ensureChannel(context)
-        // Defensive: a notify() throw (OEM quirk / revoked POST_NOTIFICATIONS) must not crash the
-        // broadcast. There is no other sound, so the UI refuses to enable the alarm without notifications.
-        runCatching {
-            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            mgr.notify(NOTIF_ID, buildNotification(context, smart))
-        }
-    }
-
-    private fun buildNotification(context: Context, smart: Boolean): Notification {
-        val fullScreen = PendingIntent.getActivity(
-            context, 0, appLaunchIntent(context),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        ring(
+            context,
+            if (smart) "You're in a lighter sleep phase. Time to wake up." else "Your wake window has ended. Time to get up.",
         )
-        val stop = PendingIntent.getBroadcast(
-            context, NOTIF_ID, Intent(context, SmartAlarmReceiver::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val title = "Good morning"
-        val body = if (smart) {
-            "You're in a lighter sleep phase. Time to wake up."
-        } else {
-            "Your wake window has ended. Time to get up."
-        }
-        return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_heart)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setContentIntent(fullScreen)
-            .setFullScreenIntent(fullScreen, true)   // promote to a full-screen alarm on a locked phone
-            .addAction(0, context.getString(R.string.smart_alarm_stop), stop)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setOngoing(true)
-            .setTimeoutAfter(RING_TIMEOUT_MS)
-            .build()
-            // Repeat the sound until the user responds; without this it plays once.
-            .apply { flags = flags or Notification.FLAG_INSISTENT }
-    }
-
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        runCatching {
-            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
-            val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Smart alarm",
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = "The phone wake alarm Meridian fires inside your chosen wake window."
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
-                setBypassDnd(true)   // a wake alarm should sound through Do Not Disturb
-                if (alarmSound != null) {
-                    setSound(
-                        alarmSound,
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
-                }
-            }
-            mgr.createNotificationChannel(channel)
-        }
     }
 
     companion object {
@@ -127,5 +62,74 @@ class SmartAlarmReceiver : BroadcastReceiver() {
         private const val ACTION_STOP = "com.noop.alarm.action.STOP_SMART_ALARM"
         /** Stop ringing after 10 minutes, so an unattended phone doesn't ring all day. */
         private const val RING_TIMEOUT_MS = 10 * 60_000L
+
+        /** Rings the phone as an alarm, with [body] on the notification. Also used when the strap was meant to wake and can't. */
+        fun ring(context: Context, body: String) {
+            ensureChannel(context)
+            // Defensive: a notify() throw (OEM quirk / revoked POST_NOTIFICATIONS) must not crash the
+            // broadcast. There is no other sound, so the UI refuses to enable the alarm without notifications.
+            runCatching {
+                val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                mgr.notify(NOTIF_ID, buildNotification(context, body))
+            }
+        }
+
+        private fun buildNotification(context: Context, body: String): Notification {
+            val fullScreen = PendingIntent.getActivity(
+                context, 0, appLaunchIntent(context),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val stop = PendingIntent.getBroadcast(
+                context, NOTIF_ID, Intent(context, SmartAlarmReceiver::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val title = "Good morning"
+            return NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_heart)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setContentIntent(fullScreen)
+                .setFullScreenIntent(fullScreen, true)   // promote to a full-screen alarm on a locked phone
+                .addAction(0, context.getString(R.string.smart_alarm_stop), stop)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setOngoing(true)
+                .setTimeoutAfter(RING_TIMEOUT_MS)
+                .build()
+                // Repeat the sound until the user responds; without this it plays once.
+                .apply { flags = flags or Notification.FLAG_INSISTENT }
+        }
+
+        private fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            runCatching {
+                val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
+                val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Smart alarm",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = "The phone wake alarm Meridian fires inside your chosen wake window."
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+                    setBypassDnd(true)   // a wake alarm should sound through Do Not Disturb
+                    if (alarmSound != null) {
+                        setSound(
+                            alarmSound,
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build(),
+                        )
+                    }
+                }
+                mgr.createNotificationChannel(channel)
+            }
+        }
     }
 }

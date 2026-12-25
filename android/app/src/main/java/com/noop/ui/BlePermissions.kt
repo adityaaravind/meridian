@@ -1,5 +1,9 @@
 package com.noop.ui
 
+import com.noop.testcentre.findActivity
+import com.noop.R
+import androidx.core.app.ActivityCompat
+import android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -30,8 +34,8 @@ fun blePermissions(): Array<String> =
  * Android 12+ when the permission was denied or revoked — `startScan()` throws SecurityException,
  * the BLE layer swallows it into a status note, and no prompt is ever shown. The user taps and
  * nothing happens (the exact Pixel 9 report). Requesting the permission *before* connecting fixes
- * that. On grant the launcher calls [onGranted]; on denial, connect() still surfaces the explanatory
- * status note rather than failing silently.
+ * that. On grant the launcher calls [onGranted]. On denial a toast names the permission, and once Android no
+ * longer shows its own question (after two refusals) the app's settings page opens, the only place left to allow it.
  *
  * This belongs in the Compose layer, not the ViewModel: only an Activity-scoped launcher can raise
  * the system permission dialog. The ViewModel has no launcher and would just re-introduce the
@@ -43,7 +47,13 @@ fun rememberRequestScan(onGranted: () -> Unit): () -> Unit {
     val perms = remember { blePermissions() }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { onGranted() }
+    ) { answers ->
+        if (answers.values.all { it }) return@rememberLauncherForActivityResult onGranted()
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) R.string.permission_nearby else R.string.permission_location
+        Toast.makeText(context, uiString(name), Toast.LENGTH_LONG).show()
+        val activity = context.findActivity()
+        if (activity != null && perms.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }) openAppInfo(context, context.packageName)
+    }
     return {
         val granted = perms.all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED

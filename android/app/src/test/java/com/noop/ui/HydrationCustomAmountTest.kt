@@ -38,4 +38,11 @@ class HydrationCustomAmountTest {
         assertEquals(3000, parseCustomHydrationMl("3000"))
         assertEquals(3000, parseCustomHydrationMl("9999"))
     }
+
+    @Test fun ouncesAreStoredAsMillilitres() {
+        assertEquals(237, parseCustomHydrationMl("8", UnitSystem.IMPERIAL))
+        assertEquals(3000, parseCustomHydrationMl("200", UnitSystem.IMPERIAL))
+        assertEquals("8", waterDayNumber(237.0, UnitSystem.IMPERIAL))
+        assertEquals("95", waterDayNumber(2800.0, UnitSystem.IMPERIAL))
+    }
 }

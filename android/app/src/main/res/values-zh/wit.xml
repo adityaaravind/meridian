@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>睡得像插着充电器的手机。</item>
+        <item>你的枕头要求加薪。</item>
+        <item>休息得很好，好得可疑。</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>不是最好的一晚，也不是最差的。</item>
+        <item>一半英雄，一半僵尸。</item>
+        <item>剩下的交给咖啡吧。</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>我们得聊聊昨晚的事。</item>
+        <item>你的枕头投诉你了。</item>
+        <item>那不叫一晚，那叫眨了一下眼。</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>你的鞋以为你搬家了。</item>
+        <item>冰箱不算目的地。</item>
+        <item>某个地方有只腊肠狗走得比你多。</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>咖啡里有水，但这不算数。</item>
+        <item>你的植物今天喝得比你多。</item>
+        <item>桌上的杯子觉得被冷落了。</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>你脑子里开的标签页太多了。</item>
+        <item>肩膀放下来，那不是耳环。</item>
+        <item>什么都不做，但要专业。</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>今天已经发生了，有证据吗？</item>
+        <item>亲爱的日记，有人不理我。</item>
+        <item>日记是空的，很可疑。</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>昨天你也说只看最后一集。</item>
+        <item>床已开放，无需预约。</item>
+        <item>明天的你在求你：快去睡。</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>我和你的手环聊了聊，聊的是你。</item>
+        <item>是我们说错话了吗？</item>
+        <item>这里很安静，太安静了。</item>
+    </string-array>
+</resources>

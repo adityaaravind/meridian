@@ -2,6 +2,8 @@ package com.noop.data
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
@@ -211,5 +213,30 @@ class MergeSleepLocalDayTest {
         val imp = session(wake - 6 * 3600L, wake, null) // same day, stage-less
         val out = WhoopRepository.mergeSleepRichness(listOf(imp), listOf(comp), ::endDay)
         assertEquals("stage-less import yields to computed-with-stages", listOf(comp.startTs), out.map { it.startTs })
+    }
+
+    /** A nap added on a day whose night came from an import: both stay, whichever side has the stages. */
+    @Test
+    fun mergeSleep_addedNapAndImportedNightBothStay() {
+        val nap = session(wake + 10 * 3600L, wake + 11 * 3600L, someStages).copy(userEdited = true)
+        for (stages in listOf(null, someStages)) {
+            val night = session(wake - 8 * 3600L, wake, stages)
+            assertEquals(listOf(night, nap), WhoopRepository.mergeSleep(imported = listOf(night), computed = listOf(nap)))
+        }
+        // Also when the nap was moved to minutes before the night's end, and the night's stages do not cover it.
+        val edited = session(wake - 8 * 3600L, wake, tiling(wake - 8 * 3600L, wake - 3600L))
+        val near = session(wake - 480L, wake + 4_920L, tiling(wake - 480L, wake + 4_920L)).copy(userEdited = true)
+        assertEquals(listOf(edited, near), WhoopRepository.mergeSleep(listOf(edited), listOf(near)))
+        // A computed session nobody added still yields to the import.
+        val night = session(wake - 8 * 3600L, wake, tiling(wake - 8 * 3600L, wake))
+        assertEquals(listOf(night), WhoopRepository.mergeSleep(listOf(night), listOf(nap.copy(userEdited = false))))
+    }
+
+    @Test
+    fun aNapInsideANightIsThatNight() {
+        val night = session(wake - 8 * 3600L, wake, null)
+        assertTrue(WhoopRepository.sameSleep(night, wake - 2 * 3600L, wake - 3600L))
+        assertFalse(WhoopRepository.sameSleep(night, wake - 600L, wake + 3600L))
+        assertFalse(WhoopRepository.sameSleep(night, wake + 3600L, wake + 7200L))
     }
 }

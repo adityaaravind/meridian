@@ -37,7 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.noop.ble.PuffinExperiment
+import com.noop.touch.StrapTouch
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -212,10 +212,9 @@ fun SmartAlarmScreen(vm: AppViewModel) {
             }
         }
 
-        // #536: companion strap-buzz, always visible so it's discoverable. Arms the strap's own firmware
-        // alarm at the earliest wake time, so the strap buzzes first and the OS alarm backs it up.
+        // #536: companion strap-buzz at the earliest wake time, so the strap buzzes first and the OS alarm backs it up.
         // #821: label + copy name the CONNECTED strap generation (strapName), not a hardcoded "WHOOP 4".
-        item {
+        if (enabled) item {
             SwitchCard(
                 uiString(R.string.l10n_smart_alarm_screen_buzz_strapname_813772f4, strapName),
                 uiString(if (bonded) R.string.alarm_buzz_note else R.string.alarm_buzz_connect),
@@ -257,15 +256,13 @@ private fun StrapAlarmCard(vm: AppViewModel) {
     val alarmDayOverrides by vm.smartAlarmDayOverrides.collectAsStateWithLifecycle()
     val skipUntil by vm.strapAlarmSkipUntilMs.collectAsStateWithLifecycle()
     val live = vm.live.collectAsStateWithLifecycle().value
-    // The firmware alarm is EXPERIMENTAL on a WHOOP 5/MG: it only arms when Experimental probes are on,
-    // otherwise enabling it silently arms nothing (#111), so the UI says so instead of promising a wake.
-    val protocolProbesOn = PuffinExperiment.from(context).isEnabled
 
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Truth-sync (#535): the WHOOP 4.0 alarm payload was captured from the official app and
             // confirmed buzzing on a real 4.0 by the capture author, so the copy no longer calls the
-            // 4.0 path experimental. The 5/MG Experimental-gate branch below is deliberately untouched.
+            // 4.0 path experimental.
+            // A 5/MG does not take that command, so there the phone sends the buzz ([StrapTouch.armWake]).
             SwitchRow(uiString(R.string.l10n_smart_alarm_screen_strap_wake_alarm_1828fff3), uiString(R.string.alarm_strap_note), smartAlarm) { vm.setSmartAlarmEnabled(it) }
             if (smartAlarm) {
                 ControlRow(uiString(R.string.l10n_smart_alarm_screen_wake_at_49089991)) {
@@ -288,25 +285,10 @@ private fun StrapAlarmCard(vm: AppViewModel) {
                         onSetOverride = { dow, minutes -> vm.setSmartAlarmDayOverride(dow, minutes) },
                     )
                 }
-                // The strap keeps its own copy of the alarm, so it must be connected to hear about a skip.
-                if (live.bonded) SkipButton(skipUntil > System.currentTimeMillis()) { if (it) vm.skipStrapAlarm() else vm.unskipStrapAlarm() }
-                if (live.whoop5Detected && !protocolProbesOn) {
-                    Text(
-                        uiString(R.string.l10n_smart_alarm_screen_your_whoop_5_mg_won_t_75029bae),
-                        style = NoopType.footnote, color = Palette.statusWarning,
-                    )
-                } else if (live.whoop5Detected) {
-                    // 5/MG with Protocol probes ON: the rev-4 command arms the strap. One wake was
-                    // captured on an MG (#864) and one reported on a 5.0 without a log (#2464);
-                    // neither repeated, so the copy simplifies both to "reported" and promises none.
-                    // Byte-identical wording to the Swift SmartAlarmView twin.
-                    Text(
-                        if (live.bonded)
-                            uiString(R.string.smart_alarm_5mg_armed_experimental)
-                        else
-                            "Connect your strap to arm this; it's set on the strap's own firmware alarm. Confirmed working on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss.",
-                        style = NoopType.footnote, color = Palette.textTertiary,
-                    )
+                // A 4.0 keeps its own copy of the alarm, so it must be connected to hear about a skip.
+                if (live.bonded || StrapTouch.wakesFromPhone()) SkipButton(skipUntil > System.currentTimeMillis()) { if (it) vm.skipStrapAlarm() else vm.unskipStrapAlarm() }
+                if (StrapTouch.wakesFromPhone()) {
+                    Text(uiString(R.string.alarm_strap_phone), style = NoopType.footnote, color = Palette.textSecondary)
                 } else {
                     Text(
                         uiString(if (live.bonded) R.string.alarm_strap_armed else R.string.alarm_strap_connect),

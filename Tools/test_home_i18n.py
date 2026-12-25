@@ -130,11 +130,10 @@ ANDROID_HELPER_NON_UI_LITERALS = {
 }
 
 # AppRoot's Home-owned shell strings are resource-backed: the visible Today bottom-tab
-# label and the four actions opened from Today's + button.  Do not gate unrelated AppRoot
+# label and the live heart rate action.  Do not gate unrelated AppRoot
 # findings (for example the More-page expanded/collapsed accessibility state).
 ANDROID_HOME_SHELL_RESOURCES = {
-    "nav_today", "action_live_hr", "action_start_workout", "action_log_journal",
-    "action_breathe",
+    "nav_today", "action_live_hr",
 }
 
 R_STRING = re.compile(r"\bR\.string\.([A-Za-z_][A-Za-z0-9_]*)")
@@ -201,8 +200,10 @@ class HomeLocalizationTest(unittest.TestCase):
     def test_android_display_helpers_have_no_raw_ui_copy(self) -> None:
         findings: list[tuple[str, int, str]] = []
         for relative in sorted(ANDROID_DISPLAY_HELPERS):
+            # The first word of each enum entry is the id it is stored under, never shown.
+            ids = set(re.findall(r'^    [A-Z]\w*\("(\w+)", R\.string\.', (ROOT / relative).read_text(encoding="utf-8"), re.M))
             for line, literal in _all_kotlin_literals(ROOT / relative):
-                if literal in ANDROID_HELPER_NON_UI_LITERALS:
+                if literal in ANDROID_HELPER_NON_UI_LITERALS or literal in ids:
                     continue
                 if _is_helper_copy(literal):
                     findings.append((relative, line, literal))
@@ -264,9 +265,8 @@ class HomeLocalizationTest(unittest.TestCase):
     def test_android_section_header_trailing_copy_does_not_squeeze_title(self) -> None:
         source = (ROOT / "android/app/src/main/java/com/noop/ui/Components.kt").read_text(encoding="utf-8")
         section_header = source.split("fun SectionHeader(", 1)[1].split("// MARK: - StrandTone", 1)[0]
-        self.assertIn("if (overline != null || trailing != null)", section_header)
-        self.assertIn("Text(title, style = NoopType.title2", section_header)
-        self.assertLess(section_header.index("if (trailing != null)"), section_header.index("Text(title"))
+        self.assertIn("modifier = Modifier.weight(1f)", section_header.split("Text(title, style = NoopType.title2", 1)[1].split("\n", 1)[0])
+        self.assertIn("maxLines = 1", section_header.split("(trailing ?: overline)", 1)[1])
 
     def test_android_today_source_counts_use_two_plural_resources(self) -> None:
         relative = "android/app/src/main/java/com/noop/ui/TodayScreen.kt"
@@ -296,7 +296,7 @@ class HomeLocalizationTest(unittest.TestCase):
             "today_card_blood_oxygen": "Blood Oxygen", "today_card_blood_oxygen_subtitle": "Blood oxygen",
             "today_card_skin_temp": "Skin Temp", "today_card_skin_temp_subtitle": "Skin temperature",
             "today_card_sleep": "Sleep", "today_card_sleep_subtitle": "Last night",
-            "today_card_calories": "Calories", "today_card_calories_subtitle": "Active energy",
+            "today_card_calories": "Calories", "today_card_calories_subtitle": "Total, resting included",
             "today_card_hydration": "Hydration", "today_card_hydration_subtitle": "Today's fluid",
             "today_card_coupled": "Coupled view",
             "today_card_coupled_subtitle": "Recovery, strain and sleep in one glance",
@@ -382,10 +382,6 @@ class HomeLocalizationTest(unittest.TestCase):
 
     def test_android_home_locale_context_values_are_natural_and_complete(self) -> None:
         expected = {
-            "pl": {
-                "l10n_today_screen_no_cardio_load_yet_effort_builds_e952006c":
-                    "Nie ma jeszcze obciążenia kardio. Wysiłek zwiększa się, gdy tętno osiągnie strefę wysiłku (około 50% rezerwy tętna). Spokojny dzień szczerze odczytuje się w pobliżu zera.",
-            },
             "zh": {
                 "l10n_today_screen_edit_key_metrics_f95e61a4": "编辑关键指标",
                 "l10n_today_screen_no_new_nights_from_your_strap_for_stale_days_8863bcfe":

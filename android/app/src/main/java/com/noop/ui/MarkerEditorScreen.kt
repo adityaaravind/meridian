@@ -156,8 +156,8 @@ fun MarkerEditorScreen(
             )
 
             // --- Marker picker ---
-            SectionHeader("Marker", overline = "what are you logging?")
-            NoopCard {
+            AuraCard(gap = 12.dp) {
+                CardHead("Marker", trailing = "what are you logging?")
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when {
                         addingCustom -> {
@@ -201,8 +201,8 @@ fun MarkerEditorScreen(
 
             // --- Reading inputs ---
             if (selection != null || addingCustom) {
-                SectionHeader("Reading", overline = "your number, date and any note")
-                NoopCard {
+                AuraCard(gap = 14.dp) {
+                    CardHead("Reading", trailing = "your number, date and any note")
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         if (isBloodPressure) {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -268,7 +268,7 @@ fun MarkerEditorScreen(
                 LinkText("Cancel", color = Palette.textSecondary) { onDismiss() }
                 Spacer(Modifier.weight(1f))
                 Box(modifier = Modifier.width(160.dp)) {
-                    PrimaryActionButton("Save", Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
+                    AuraCta("Save", Modifier.fillMaxWidth(), icon = Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
                         if (drafts.isNotEmpty()) onSave(drafts)
                     }
                 }
@@ -324,9 +324,9 @@ private fun DateRow(millis: Long, onPick: (Long) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Squircle(Metrics.innerRadius))
             .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, RoundedCornerShape(16.dp))
+            .border(1.dp, Palette.hairline, Squircle(Metrics.innerRadius))
             .clickable {
                 DatePickerDialog(
                     context,

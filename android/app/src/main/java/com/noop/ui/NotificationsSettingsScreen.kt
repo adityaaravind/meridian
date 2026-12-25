@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,14 +18,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Email
@@ -39,8 +40,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
@@ -59,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -85,23 +85,16 @@ import java.util.Calendar
 // MARK: - Domain model (mirrors NotificationSettingsStore.swift)
 
 /** Haptic pattern fired on the strap; only the repeat count varies. */
-internal enum class BuzzPattern(val label: String, val loops: Int) {
-    Single("Single", 1),
-    Double("Double", 2),
-    Triple("Triple", 3),
-    Long("Long", 5),
+internal enum class BuzzPattern(@StringRes val label: Int, val loops: Int) {
+    Single(R.string.nt_buzz_1, 1),
+    Double(R.string.nt_buzz_2, 2),
+    Triple(R.string.nt_buzz_3, 3),
+    Long(R.string.nt_buzz_long, 5),
 }
 
-/** Grouping for the settings screen, with its header icon + default pattern. */
-internal enum class NotifCategory(
-    val title: String,
-    val icon: ImageVector,
-    val defaultPattern: BuzzPattern,
-) {
-    Email("Email", Icons.Filled.Email, BuzzPattern.Double),
-    Messaging("Messaging", Icons.AutoMirrored.Filled.Chat, BuzzPattern.Single),
-    Meetings("Meetings", Icons.Filled.Videocam, BuzzPattern.Triple),
-    Calendar("Calendar & Reminders", Icons.Filled.CalendarMonth, BuzzPattern.Double),
+/** What an app mostly sends, which decides how it buzzes until the user picks. */
+internal enum class NotifCategory(val defaultPattern: BuzzPattern) {
+    Email(BuzzPattern.Double), Messaging(BuzzPattern.Single), Meetings(BuzzPattern.Triple), Calendar(BuzzPattern.Double),
 }
 
 /** A notification-capable app NOOP can mirror to the wrist. `id` is the persistence key. */
@@ -131,12 +124,6 @@ private val notifCatalog: List<NotifApp> = listOf(
     NotifApp("us.zoom.videomeetings", "Zoom", NotifCategory.Meetings, Icons.Filled.Videocam),
     NotifApp("com.google.android.calendar", "Calendar", NotifCategory.Calendar, Icons.Filled.CalendarMonth),
 )
-
-private fun appsIn(category: NotifCategory): List<NotifApp> =
-    notifCatalog.filter { it.category == category }
-
-private val activeCategories: List<NotifCategory> =
-    NotifCategory.entries.filter { appsIn(it).isNotEmpty() }
 
 // MARK: - SharedPreferences store (mirrors the UserDefaults-backed Swift store)
 
@@ -239,11 +226,6 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
     var voipCallsEnabled by remember { mutableStateOf(NotifPrefs.getBool(context, NotifPrefs.CALLS_VOIP, false)) }
     var alarmTimerEnabled by remember { mutableStateOf(NotifPrefs.getBool(context, NotifPrefs.ALARM_TIMER, false)) }
     var callsPattern by remember { mutableStateOf(NotifPrefs.callPattern(context)) }
-    // Scheduled report notifications (#517) — opt-in, default OFF. SharedPreferences isn't reactive, so
-    // each Switch mirrors into local state and writes straight through to NoopPrefs.
-    var morningReport by remember { mutableStateOf(NoopPrefs.morningReportEnabled(context)) }
-    var postWorkoutReport by remember { mutableStateOf(NoopPrefs.postWorkoutReportEnabled(context)) }
-    var strainTargetReport by remember { mutableStateOf(NoopPrefs.strainTargetEnabled(context)) }
     var phonePermissionDenied by remember { mutableStateOf(false) }
     val phonePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -268,14 +250,14 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
 
     ScreenScaffold(
         title = uiString(R.string.l10n_notifications_settings_screen_notifications_753a22b2),
-        subtitle = "Buzz your strap when these apps notify you. Everything runs on this device.",
     ) {
+        FromMeridianCard(vm)
+
         // MARK: Master card
         AlertSection(
             icon = Icons.Filled.NotificationsActive,
             title = uiString(R.string.l10n_notifications_settings_screen_wrist_alerts_75581d51),
-            blurb = "When on, Meridian taps your wrist for the apps you pick below, so you can leave " +
-                "your phone and still feel what matters.",
+            blurb = uiString(R.string.nt_wrist_note),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(uiString(R.string.l10n_notifications_settings_screen_enable_wrist_alerts_462b9e0f), style = NoopType.body, color = Palette.textPrimary)
@@ -297,17 +279,12 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             ) {
                 StatePill(strapPillTitle(live), tone = strapPillTone(live), pulsing = live.connected)
                 StatePill(
-                    "$enabledCount app${if (enabledCount == 1) "" else "s"} on",
+                    uiString(R.string.nt_apps_on, enabledCount),
                     tone = if (enabledCount > 0) StrandTone.Positive else StrandTone.Neutral,
                     showsDot = false,
                 )
             }
-            PillButton(
-                label = uiString(R.string.l10n_notifications_settings_screen_test_buzz_deeab5ae),
-                icon = Icons.Filled.GraphicEq,
-                enabled = live.bonded,
-                onClick = { vm.buzz(loops = 2) },
-            )
+            if (live.bonded) QuietButton(uiString(R.string.l10n_notifications_settings_screen_test_buzz_deeab5ae)) { vm.buzz(loops = 2) }
 
             DeliveryNote()
         }
@@ -357,27 +334,6 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
             onTest = { vm.buzz(loops = callsPattern.loops) },
         )
 
-        // #1115 follow-up: buzz the strap when the phone's native Clock fires a timer or alarm
-        // (CATEGORY_ALARM, any clock app). Android-only — iOS can't observe another app's notifications.
-        AlertSection(
-            icon = Icons.Filled.Alarm,
-            title = uiString(R.string.notif_timer_alarm_title),
-            blurb = "Buzz your wrist when your phone's Clock app finishes a timer or rings an alarm.",
-        ) {
-            Column(modifier = Modifier.alphaIf(if (masterEnabled) 1f else Palette.disabledOpacity)) {
-                FormToggleRow(
-                    label = uiString(R.string.notif_timer_alarm_title),
-                    help = "Requires wrist alerts (above) to be on. Buzzes once when a timer/alarm notification fires.",
-                    checked = alarmTimerEnabled,
-                    enabled = masterEnabled,
-                    onChange = {
-                        alarmTimerEnabled = it
-                        NotifPrefs.setBool(context, NotifPrefs.ALARM_TIMER, it)
-                    },
-                )
-            }
-        }
-
         // #926: the "every pattern buzzes the same on a 5/MG" note that used to sit here is GONE — the
         // limitation it described is fixed. overallLoop (byte 11 of the maverick haptic body) is now
         // written as `loops - 1` in WhoopBleClient.maverickHapticBody, hardware-confirmed on a real
@@ -385,58 +341,53 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
         // than never having had it: a caption telling the user their setting does nothing, next to a
         // control that now works.
 
-        // MARK: Category cards
-        activeCategories.forEach { cat ->
-            CategoryCard(
-                category = cat,
-                apps = appsIn(cat),
-                masterEnabled = masterEnabled,
-                bonded = live.bonded,
-                enabledState = enabledState,
-                patternState = patternState,
-                onToggle = { app, value ->
-                    enabledState[app.id] = value
-                    NotifPrefs.setAppEnabled(context, app.id, value)
-                },
-                onPattern = { app, pattern ->
-                    patternState[app.id] = pattern
-                    NotifPrefs.setAppPattern(context, app.id, pattern)
-                },
-                onTest = { app -> vm.buzz(loops = (patternState[app.id] ?: app.category.defaultPattern).loops) },
-            )
-        }
+        AppsCard(
+            masterEnabled = masterEnabled, bonded = live.bonded, enabledState = enabledState, patternState = patternState,
+            onToggle = { app, value ->
+                enabledState[app.id] = value
+                NotifPrefs.setAppEnabled(context, app.id, value)
+            },
+            onPattern = { app, pattern ->
+                patternState[app.id] = pattern
+                NotifPrefs.setAppPattern(context, app.id, pattern)
+            },
+            onTest = { app -> vm.buzz(loops = (patternState[app.id] ?: app.category.defaultPattern).loops) },
+        )
 
         // MARK: Behaviour card
         AlertSection(
             icon = Icons.Filled.Tune,
             title = uiString(R.string.l10n_notifications_settings_screen_behaviour_171ca038),
-            blurb = "Fine-tune when alerts reach your wrist.",
         ) {
+            // #1115: the phone's own Clock, any clock app (CATEGORY_ALARM).
+            FormToggleRow(
+                label = uiString(R.string.notif_timer_alarm_title), help = uiString(R.string.nt_timer_note), checked = alarmTimerEnabled, enabled = masterEnabled,
+                onChange = {
+                    alarmTimerEnabled = it
+                    NotifPrefs.setBool(context, NotifPrefs.ALARM_TIMER, it)
+                },
+            )
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_only_buzz_when_worn_6211cee3),
-                help = "Skip alerts when the strap is off your wrist.",
+                help = uiString(R.string.nt_worn_note),
                 checked = onlyWhenWorn,
                 onChange = {
                     onlyWhenWorn = it
                     NotifPrefs.setBool(context, NotifPrefs.WORN, it)
                 },
             )
-            RowDivider()
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_all_other_apps_51a8af2c),
-                help = "Also buzz for apps that aren't in the lists above (e.g. BeReal). Android " +
-                    "doesn't let Meridian see every installed app, so this is how you cover the rest. " +
-                    "Can be chatty; quiet hours and \"only when worn\" still apply.",
+                help = uiString(R.string.nt_other_note),
                 checked = allOtherApps,
                 onChange = {
                     allOtherApps = it
                     NotifPrefs.setBool(context, NotifPrefs.ALL_OTHER, it)
                 },
             )
-            RowDivider()
             FormToggleRow(
                 label = uiString(R.string.l10n_notifications_settings_screen_quiet_hours_706b24d0),
-                help = "Mute wrist alerts overnight.",
+                help = uiString(R.string.nt_quiet_note),
                 checked = quietHoursEnabled,
                 onChange = {
                     quietHoursEnabled = it
@@ -444,8 +395,7 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
                 },
             )
             if (quietHoursEnabled) {
-                RowDivider()
-                Row(
+                    Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -453,16 +403,16 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
                     Text(uiString(R.string.l10n_notifications_settings_screen_from_3f66052a), style = NoopType.body, color = Palette.textPrimary)
                     TimeChip(
                         minutes = quietStartMinutes,
-                        accessibilityLabel = "Quiet hours start",
+                        accessibilityLabel = uiString(R.string.nt_quiet_start),
                         onPicked = {
                             quietStartMinutes = it
                             NotifPrefs.setInt(context, NotifPrefs.QUIET_START, it)
                         },
                     )
-                    Text("to", style = NoopType.body, color = Palette.textSecondary)
+                    Text(uiString(R.string.nt_to), style = NoopType.body, color = Palette.textSecondary)
                     TimeChip(
                         minutes = quietEndMinutes,
-                        accessibilityLabel = "Quiet hours end",
+                        accessibilityLabel = uiString(R.string.nt_quiet_end),
                         onPicked = {
                             quietEndMinutes = it
                             NotifPrefs.setInt(context, NotifPrefs.QUIET_END, it)
@@ -472,61 +422,15 @@ fun NotificationsSettingsScreen(vm: AppViewModel) {
                 }
             }
         }
-
-        // MARK: Daily reports (#517) — phone notifications, not wrist buzzes. Opt-in, default OFF, no AI.
-        AlertSection(
-            icon = Icons.Filled.NotificationsActive,
-            title = uiString(R.string.l10n_notifications_settings_screen_daily_reports_c1a22a74),
-            blurb = "Optional phone notifications, off by default. These arrive after your strap syncs " +
-                "and Meridian scores the data, so they land soon after, not the exact second you wake or " +
-                "finish a workout. Everything is worked out on this phone.",
-        ) {
-            FormToggleRow(
-                label = uiString(R.string.l10n_notifications_settings_screen_morning_recap_45ec05c5),
-                help = "After last night is processed, a notification with your Charge and Rest. Posts " +
-                    "once a day, after your strap has synced the night.",
-                checked = morningReport,
-                onChange = {
-                    morningReport = it
-                    NoopPrefs.setMorningReportEnabled(context, it)
-                },
-            )
-            RowDivider()
-            FormToggleRow(
-                label = uiString(R.string.l10n_notifications_settings_screen_post_workout_summary_13e488f5),
-                help = "When a new workout syncs in, a notification with its Effort, duration and average " +
-                    "heart rate. Shows up after the session reaches Meridian on the next sync.",
-                checked = postWorkoutReport,
-                onChange = {
-                    postWorkoutReport = it
-                    NoopPrefs.setPostWorkoutReportEnabled(context, it)
-                    // Seed the frontier to the newest existing workout when turning ON, so enabling it
-                    // doesn't immediately fire a summary for a session already in history.
-                    if (it) vm.seedWorkoutReportFrontier()
-                },
-            )
-            RowDivider()
-            // #593: NOOP's own optimal-strain-reached nudge (not WHOOP's copy).
-            FormToggleRow(
-                label = uiString(R.string.l10n_notifications_settings_screen_optimal_strain_reached_2862ec2b),
-                help = "Once a day, a notification when your Effort reaches the low end of today's optimal " +
-                    "strain range (from your recovery). Posts after your strap syncs and Meridian scores the day.",
-                checked = strainTargetReport,
-                onChange = {
-                    strainTargetReport = it
-                    NoopPrefs.setStrainTargetEnabled(context, it)
-                },
-            )
-        }
     }
 }
 
 // MARK: - Strap status (mirrors the three-state mapping from the Mac screen)
 
 private fun strapPillTitle(live: com.noop.ble.LiveState): String = when {
-    live.connected -> "Strap connected"
-    live.bonded -> "Strap idle"
-    else -> "Strap not connected"
+    live.connected -> uiString(R.string.nt_strap_on)
+    live.bonded -> uiString(R.string.nt_strap_idle)
+    else -> uiString(R.string.nt_strap_off)
 }
 
 private fun strapPillTone(live: com.noop.ble.LiveState): StrandTone = when {
@@ -554,13 +458,10 @@ private fun CallsCard(
     AlertSection(
         icon = Icons.Filled.Call,
         title = uiString(R.string.l10n_notifications_settings_screen_calls_0a19b7e2),
-        blurb = "Tap your wrist for incoming phone calls and strict best-effort VoIP calls.",
     ) {
         Column(modifier = Modifier.alphaIf(contentAlpha)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -573,8 +474,8 @@ private fun CallsCard(
                     )
                 }
                 if (callsEnabled) {
-                    PatternMenu(pattern = pattern, enabled = masterEnabled, appName = "calls", onSelect = onPattern)
-                    TestIconButton(enabled = masterEnabled && bonded, appName = "calls", onClick = onTest)
+                    PatternMenu(pattern = pattern, enabled = masterEnabled, appName = uiString(R.string.l10n_notifications_settings_screen_calls_0a19b7e2), onSelect = onPattern)
+                    TestIconButton(enabled = masterEnabled && bonded, appName = uiString(R.string.l10n_notifications_settings_screen_calls_0a19b7e2), onClick = onTest)
                 }
                 NoopSwitch(
                     checked = callsEnabled,
@@ -584,10 +485,9 @@ private fun CallsCard(
                 )
             }
             if (callsEnabled) {
-                RowDivider()
-                FormToggleRow(
+                    FormToggleRow(
                     label = uiString(R.string.l10n_notifications_settings_screen_phone_calls_b79420d9),
-                    help = "Needs Phone permission; Meridian never reads numbers or call logs.",
+                    help = uiString(R.string.nt_phone_note),
                     checked = phoneCallsEnabled,
                     enabled = masterEnabled,
                     onChange = onPhoneCallsEnabled,
@@ -600,10 +500,9 @@ private fun CallsCard(
                         modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                     )
                 }
-                RowDivider()
-                FormToggleRow(
+                    FormToggleRow(
                     label = uiString(R.string.l10n_notifications_settings_screen_voip_calls_96c5a102),
-                    help = "Detects call-style notifications from known calling apps.",
+                    help = uiString(R.string.nt_voip_note),
                     checked = voipCallsEnabled,
                     enabled = masterEnabled,
                     onChange = onVoipCallsEnabled,
@@ -668,12 +567,10 @@ private fun DeliveryNote() {
     }
 }
 
-// MARK: - Category card (rows of apps, dimmed/disabled when master is off)
+// MARK: - Apps card (rows of apps, dimmed/disabled when master is off)
 
 @Composable
-private fun CategoryCard(
-    category: NotifCategory,
-    apps: List<NotifApp>,
+private fun AppsCard(
     masterEnabled: Boolean,
     bonded: Boolean,
     enabledState: SnapshotStateMap<String, Boolean>,
@@ -681,23 +578,13 @@ private fun CategoryCard(
     onToggle: (NotifApp, Boolean) -> Unit,
     onPattern: (NotifApp, BuzzPattern) -> Unit,
     onTest: (NotifApp) -> Unit,
-) {
-    val contentAlpha = if (masterEnabled) 1f else Palette.disabledOpacity
-    AlertSection(icon = category.icon, title = category.title) {
-        Column(modifier = Modifier.alphaIf(contentAlpha)) {
-            apps.forEachIndexed { idx, app ->
-                AppRow(
-                    app = app,
-                    enabled = enabledState[app.id] ?: false,
-                    pattern = patternState[app.id] ?: app.category.defaultPattern,
-                    interactive = masterEnabled,
-                    bonded = bonded,
-                    onToggle = { onToggle(app, it) },
-                    onPattern = { onPattern(app, it) },
-                    onTest = { onTest(app) },
-                )
-                if (idx < apps.size - 1) RowDivider()
-            }
+) = AlertSection(Icons.Filled.Apps, uiString(R.string.nt_apps)) {
+    Column(Modifier.alphaIf(if (masterEnabled) 1f else Palette.disabledOpacity), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        notifCatalog.forEach { app ->
+            AppRow(
+                app = app, enabled = enabledState[app.id] ?: false, pattern = patternState[app.id] ?: app.category.defaultPattern,
+                interactive = masterEnabled, bonded = bonded, onToggle = { onToggle(app, it) }, onPattern = { onPattern(app, it) }, onTest = { onTest(app) },
+            )
         }
     }
 }
@@ -714,35 +601,12 @@ private fun AppRow(
     onTest: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            // An enabled app reads as a selected row: a soft accentMuted wash behind it.
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (enabled) Modifier.background(Palette.accentMuted) else Modifier)
-            .padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // App glyph in a rounded inset tile (stand-in for the real macOS app icon).
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Palette.surfaceInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(app.glyph, contentDescription = null, tint = Palette.textSecondary, modifier = Modifier.size(18.dp))
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(app.name, style = NoopType.body, color = Palette.textPrimary)
-            Text(
-                if (enabled) "Buzzes your wrist" else "Off",
-                style = NoopType.footnote,
-                color = if (enabled) Palette.accent else Palette.textTertiary,
-            )
-        }
+        Icon(app.glyph, contentDescription = null, tint = if (enabled) Palette.textPrimary else Palette.textTertiary, modifier = Modifier.size(20.dp))
+        Text(app.name, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
 
         if (enabled) {
             PatternMenu(
@@ -792,7 +656,7 @@ private fun PatternMenu(
                 tint = Palette.textSecondary,
                 modifier = Modifier.size(12.dp),
             )
-            Text(pattern.label, style = NoopType.caption, color = Palette.textSecondary)
+            Text(uiString(pattern.label), style = NoopType.caption, color = Palette.textSecondary)
         }
         DropdownMenu(
             expanded = expanded,
@@ -803,7 +667,7 @@ private fun PatternMenu(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            p.label,
+                            uiString(p.label),
                             style = NoopType.body,
                             color = if (p == pattern) Palette.accent else Palette.textPrimary,
                         )
@@ -835,25 +699,6 @@ private fun TestIconButton(enabled: Boolean, appName: String, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
-    }
-}
-
-@Composable
-private fun PillButton(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    val tint = if (enabled) Palette.accent else Palette.textTertiary
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(Palette.accent.copy(alpha = if (enabled) 0.12f else 0.04f))
-            .border(1.dp, tint.copy(alpha = 0.30f), shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        Text(label, style = NoopType.caption, color = tint)
     }
 }
 
@@ -948,37 +793,22 @@ internal fun TimeChip(
     }
 }
 
-// MARK: - Section card (icon + title header, optional blurb, content)
+// MARK: - Section card: the name and its icon on top like every other card, an optional line, then the rows
 
 @Composable
-private fun AlertSection(
-    icon: ImageVector,
-    title: String,
-    blurb: String? = null,
-    overline: String = "Alerts",
-    content: @Composable () -> Unit,
-) {
-    NoopCard(padding = 20.dp, tint = Palette.accent) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline(overline)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(18.dp))
-                    Text(title, style = NoopType.title2, color = Palette.textPrimary)
-                }
-            }
-            if (blurb != null) {
-                Text(blurb, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-            content()
-        }
+private fun AlertSection(icon: ImageVector, title: String, blurb: String? = null, content: @Composable () -> Unit) = AuraCard(gap = 16.dp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = AuraType.cardTitle, color = Palette.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+        Icon(icon, contentDescription = null, tint = Palette.textSecondary, modifier = Modifier.size(20.dp))
     }
+    if (blurb != null) Text(blurb, style = NoopType.subhead, color = Palette.textSecondary)
+    content()
 }
 
 // MARK: - Label + help + switch row (mirrors FormToggleRow)
 
 @Composable
-private fun FormToggleRow(
+internal fun FormToggleRow(
     label: String,
     help: String,
     checked: Boolean,
@@ -986,9 +816,7 @@ private fun FormToggleRow(
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1009,30 +837,7 @@ private fun NoopSwitch(
     enabled: Boolean = true,
     label: String,
 ) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onChange,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Palette.surfaceBase,
-            checkedTrackColor = Palette.accent,
-            uncheckedThumbColor = Palette.textSecondary,
-            uncheckedTrackColor = Palette.surfaceInset,
-            uncheckedBorderColor = Palette.hairline,
-        ),
-        modifier = Modifier.semantics { contentDescription = label },
-    )
-}
-
-@Composable
-private fun RowDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .padding(vertical = 4.dp)
-            .background(Palette.hairline),
-    )
+    BeadSwitch(on = checked, label = label, onChange = onChange, enabled = enabled, modifier = Modifier.alphaIf(if (enabled) 1f else Palette.disabledOpacity))
 }
 
 /** Apply a uniform alpha to a subtree (dims disabled category content). */

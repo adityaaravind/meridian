@@ -188,11 +188,15 @@ object HrvAnalyzer {
 
     /**
      * RMSSD for a live read-out over the last few beats. One missed beat reads as a double-length interval and
-     * would swing the figure by hundreds of ms, so it is dropped first. Null until 3 beats are clean.
+     * would swing the figure by hundreds of ms, so it is dropped first. Held to the bar of a finished reading:
+     * null until [MIN_BEATS] beats are clean, and null while more than [DEFAULT_SPOT_MAX_REJECTED_FRACTION] of
+     * them had to be dropped. Fewer beats gave 105 ms on a moving wrist.
      */
     fun liveRmssd(rr: List<Int>): Double? {
         val clean = cleanRRGapAware(rr.map { it.toDouble() })
-        return if (clean.nn.size < 3) null else rmssdGapAware(clean.nn, clean.contiguous)
+        val dropped = 1.0 - clean.nn.size.toDouble() / rr.size.coerceAtLeast(1)
+        if (clean.nn.size < MIN_BEATS || dropped > DEFAULT_SPOT_MAX_REJECTED_FRACTION) return null
+        return rmssdGapAware(clean.nn, clean.contiguous)
     }
 
     /** Full clean: range filter → ectopic rejection. Returns the clean NN series. */

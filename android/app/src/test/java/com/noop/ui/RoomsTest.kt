@@ -14,7 +14,7 @@ class RoomsTest {
         assertEquals("listed twice", placed.distinct(), placed)
         val openedFromInside = setOf(
             Destination.More, Destination.CoupledView, Destination.WeeklyStory, Destination.CoachSettings, Destination.VitalSignsDetail,
-            Destination.Breathe, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer,
+            Destination.Strength, Destination.Intervals, Destination.Breathe, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer,
             Destination.SelfHostedPush, Destination.StepsCalibration, Destination.GroundTruthCollector,
         )
         assertEquals(Destination.entries.toSet() - openedFromInside, placed.toSet())

@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.R
+import androidx.annotation.StringRes
 import android.content.SharedPreferences
 import kotlin.math.roundToInt
 
@@ -83,12 +85,12 @@ internal fun batteryTone(pct: Double): StrandTone = when {
 
 // MARK: - Sex options
 
-internal data class SexOption(val tag: String, val label: String)
+internal data class SexOption(val tag: String, @StringRes val labelRes: Int)
 
 internal val SEX_OPTIONS = listOf(
-    SexOption("male", "Male"),
-    SexOption("female", "Female"),
-    SexOption("nonbinary", "Non-binary"),
+    SexOption("male", R.string.onboarding_male),
+    SexOption("female", R.string.onboarding_female),
+    SexOption("nonbinary", R.string.onboarding_other),
 )
 
 // MARK: - Advanced disclosure persistence (S3)

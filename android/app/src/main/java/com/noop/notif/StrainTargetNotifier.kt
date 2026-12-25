@@ -1,16 +1,9 @@
 package com.noop.notif
 
-import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.noop.R
 import com.noop.ui.NoopPrefs
-import com.noop.ui.appLaunchIntent
+import com.noop.ui.uiString
 
 // MARK: - Target-strain notification (#593)
 //
@@ -45,19 +38,9 @@ object StrainTargetPolicy {
         dayStrain != null && target != null &&
         dayStrain >= target &&
         lastNotifiedDay != today
-
-    /** Title + body for the nudge. [target] is the optimal-band low on the 0-21 coupled axis. NOOP's OWN
-     *  wording — the feature is reimplemented behaviour, not copied copy. */
-    fun copy(target: Int): Pair<String, String> {
-        val title = "Optimal strain reached"
-        val body = "You've hit today's optimal strain target of $target. Nice work — your recovery earned it."
-        return title to body
-    }
 }
 
 object StrainTargetNotifier {
-    // Reuse the daily-reports channel the scheduled reports post to (same family, same importance).
-    private const val CHANNEL_ID = "noop_scheduled_reports"
     // #297: distinct id so this never silently replaces another notifier's (4208 morning, 4209 workout).
     private const val STRAIN_TARGET_NOTIF_ID = 4210
 
@@ -67,7 +50,6 @@ object StrainTargetNotifier {
      * target off the #43 optimal band). No-op on every path that fails the policy, so the caller can fire it
      * freely each time the days collector republishes.
      */
-    @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
     fun onStrainTarget(context: Context, day: String, dayStrain21: Double?, target21: Int?) {
         if (!StrainTargetPolicy.shouldNotify(
                 enabled = NoopPrefs.strainTargetEnabled(context),
@@ -77,51 +59,7 @@ object StrainTargetNotifier {
                 today = day,
             )
         ) return
-        // Non-null: shouldNotify above required target != null before returning true.
-        val copy = StrainTargetPolicy.copy(target21!!)
-        runCatching {
-            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-            ensureChannel(context)
-            post(context, STRAIN_TARGET_NOTIF_ID, copy.first, copy.second)
-            // Mark fired only after a successful post, so a notifications-disabled day still notifies once
-            // they're re-enabled while the same day still shows the reached target.
-            NoopPrefs.setReportStrainTargetDay(context, day)
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun post(context: Context, id: Int, title: String, body: String) {
-        val openApp = PendingIntent.getActivity(
-            context, 3,
-            appLaunchIntent(context),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_heart)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-        NotificationManagerCompat.from(context).notify(id, n)
-    }
-
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        runCatching {
-            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
-            mgr.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID, "Daily reports",
-                    NotificationManager.IMPORTANCE_LOW,
-                ).apply {
-                    description = "A morning recap and post-workout summary, after your strap syncs."
-                },
-            )
-        }
+        // Marked only when it was posted, so a day with notifications off still gets its note once they are on.
+        if (Say.post(context, STRAIN_TARGET_NOTIF_ID, uiString(R.string.say_effort_title), uiString(R.string.say_effort_body))) NoopPrefs.setReportStrainTargetDay(context, day)
     }
 }

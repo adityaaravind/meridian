@@ -81,12 +81,11 @@ val LocalGroup = staticCompositionLocalOf { Group.System }
 
 /** Which look a screen belongs to. */
 internal fun groupFor(d: Destination): Group = when (d) {
-    Destination.Today, Destination.Trends, Destination.WeeklyStory, Destination.InsightsHub, Destination.Insights,
-    Destination.Intelligence, Destination.Explore, Destination.Compare, Destination.CoupledView -> Group.Home
+    Destination.Today, Destination.Trends, Destination.WeeklyStory, Destination.Intelligence, Destination.Explore, Destination.Compare, Destination.CoupledView -> Group.Home
     Destination.Sleep, Destination.SmartAlarm -> Group.Rest
     Destination.Stress, Destination.Breathe -> Group.Stress
-    Destination.Mind, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer -> Group.Mind
-    Destination.Move, Destination.Workouts, Destination.Intervals -> Group.Effort
+    Destination.Mind, Destination.Insights, Destination.InsightsHub, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer -> Group.Mind
+    Destination.Move, Destination.Workouts, Destination.Strength, Destination.Intervals -> Group.Effort
     Destination.Live, Destination.Rhythm -> Group.Heart
     Destination.Body, Destination.Health, Destination.VitalSigns, Destination.VitalSignsDetail, Destination.Hydration, Destination.LabBook -> Group.Body
     Destination.Coach, Destination.CoachSettings -> Group.Coach
@@ -226,13 +225,13 @@ fun AnimatedContentScope.CardOpening(route: String?, closing: () -> Boolean, con
                 val r = window(Size(c.maxWidth.toFloat(), c.maxHeight.toFloat()))
                 val placed = measurable.measure(Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)))
                 layout(c.maxWidth, c.maxHeight) { placed.place(r.left.roundToInt(), r.top.roundToInt()) }
-            }.aura(face.preset, radius = 72.dp),
+            }.aura(face.preset, radius = Metrics.cardRadius),
         )
         if (built) Box(
             Modifier.matchParentSize().graphicsLayer { alpha = appear.floatValue }.drawWithContent {
                 if (grow.floatValue >= 1f) return@drawWithContent drawContent()
                 val r = window(size)
-                val path = squirclePath(Size(r.width, r.height), 72.dp.toPx()).apply { translate(Offset(r.left, r.top)) }
+                val path = squirclePath(Size(r.width, r.height), Metrics.cardRadius.toPx()).apply { translate(Offset(r.left, r.top)) }
                 clipPath(path) { this@drawWithContent.drawContent() }
             },
         ) { content() }

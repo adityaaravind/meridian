@@ -9,6 +9,8 @@ import com.noop.analytics.SleepMarkType
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.scrollBy
@@ -512,7 +514,7 @@ fun SleepScreen(
     // data (strap off-body) is skipped by the carousel, so labelling by index makes two nights either
     // side of it read as consecutive and desyncs the "N nights ago" labels. Shared by the Rest hero
     // overline and the nav header so both name the SAME calendar night.
-    val nightLabel = nightRelativeLabel(
+    val nightLabel = nightLabel(
         calendarNightsAgo(navDays, nightOffset, java.util.TimeZone.getDefault())
     )
 
@@ -579,15 +581,109 @@ fun SleepScreen(
         model ?: fallbackSleepModel(days, imported, napSleepMinByDay, sessions = sleeps)
     }
 
-    // Jump straight to a night by its (local) wake-day — the center date block opens a picker.
+    // Jump straight to a night by the date it is labelled with, the evening before its (local) wake-day.
     // navDays is newest-day-first, so the day's index IS its offset (0 = last night). (#160, #59)
+    // A date without a night opens the nearest one before it.
     val onPickNightDate: (LocalDate) -> Unit = { targetDate ->
-        val targetStr = targetDate.toString()
-        val dayIdx = navDays.indexOfFirst { day -> day.any { localDayString(it.endTs) == targetStr } }
-        if (dayIdx >= 0) nightOffset = dayIdx
+        val wakeDay = targetDate.plusDays(1).toString()
+        val dayIdx = navDays.indexOfFirst { day -> day.any { localDayString(it.endTs) <= wakeDay } }
+        nightOffset = if (dayIdx >= 0) dayIdx else navDays.lastIndex.coerceAtLeast(0)
     }
 
-    val bedtime = rememberBedtimePlan(vm, days)
+    val onUpdateTimes: (SleepSession, Long, Long) -> Unit = { s, start, end ->
+        // #940 belt-and-braces: never apply (optimistically OR durably) a future-ending
+        // or inverted window, whatever the pickers produced. The editor's own guards
+        // (cross-midnight auto-correct + the disjoint confirm) should make this
+        // unreachable; sharing ONE safe window here keeps the in-memory copy and the DB
+        // write in lockstep. Same rule as WhoopRepository.updateSleepSessionTimes.
+        val safe = SleepEditGuard.clampedEditWindow(start, end, System.currentTimeMillis() / 1000L)
+        if (safe != null) {
+            val (safeStart, safeEnd) = safe
+            // Optimistic: rewrite this session in `sleeps` so every metric recomputes
+            // immediately, then persist DURABLY off the UI thread. Mirror the persist path —
+            // keep the IMMUTABLE detected startTs and store the corrected onset in
+            // startTsAdjusted with userEdited=true, so display (via effectiveStartTs) tracks the
+            // edit while the (deviceId,startTs) key never moves. (PR #260 + #395)
+            // Reclip stagesJSON in-memory so the hypnogram strip updates instantly (same
+            // reclip logic runs again in WhoopRepository for the durable DB copy).
+            // #1492: apply across the WHOLE bridged night. Editing only `s` (the winning
+            // fragment) left the fragments defining the displayed bedtime and wake exactly
+            // where they were, so a corrected night looked unchanged. ONE plan drives both the
+            // optimistic copy and the durable write, so they cannot disagree.
+            // A nap is not part of that night: it is edited alone.
+            val group = night?.heroGroup.orEmpty().takeIf { g -> g.any { it.deviceId == s.deviceId && it.startTs == s.startTs } } ?: listOf(s)
+            val plan = SleepGroupEdit.plan(group, safeStart, safeEnd)
+            if (plan.clipped.isNotEmpty()) {
+                val edited = plan.clipped.associateBy { it.deviceId to it.startTs }
+                val gone = plan.dropped.map { it.deviceId to it.startTs }.toSet()
+                sleeps = sleeps.mapNotNull { row ->
+                    val key = row.deviceId to row.startTs
+                    when {
+                        key in gone -> null
+                        else -> edited[key] ?: row
+                    }
+                }
+                if (plan.dropped.isNotEmpty()) {
+                    sleepUndo = SleepUndoState(plan.dropped, fromEdit = true)
+                }
+                scope.launch { vm.updateSleepGroupTimes(group, safeStart, safeEnd) }
+            }
+        } else {
+            // The clamp refused a future/inverted window. Never drop an edit silently (the nap
+            // pickers used to do exactly that): tell the user why nothing changed. (#940)
+            Toast.makeText(
+                context,
+                "That time can't be saved (it lands in the future or ends before it starts).",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    val onDeleteSession: (SleepSession) -> Unit = { s ->
+        // Delete = the edit path minus the re-insert: drop this session from `sleeps`
+        // so every metric recomputes immediately as if the night were never recorded,
+        // then persist the removal off the UI thread. Lets the user clear a misread or
+        // spurious night. (#281)
+        // #65: offer a transient UNDO. `s` still carries its owning deviceId + userEdited,
+        // everything undo needs to restore it into the original namespace.
+        sleeps = sleeps.filterNot { it.deviceId == s.deviceId && it.startTs == s.startTs }
+        sleepUndo = SleepUndoState(listOf(s), fromEdit = false)
+        scope.launch {
+            vm.deleteSleepSession(s)
+            dismissedSleeps = runCatching {
+                vm.repo.dismissedSleepsUnion(vm.activeStrapId)
+            }.getOrDefault(dismissedSleeps)
+        }
+    }
+    val onAddNap: (Long, Long) -> Unit = { startTs, endTs ->
+        // Persist the new nap as its OWN session (#508); reload `sleeps` afterwards so the
+        // new block shows in the ◀/▶ browse without waiting for a sync. We don't optimistically
+        // insert here because the stages are staged from raw off the UI thread.
+        // A nap inside a sleep that is already there would be stored and never shown.
+        if (sleeps.any { WhoopRepository.sameSleep(it, startTs, endTs) }) {
+            Toast.makeText(context, uiString(R.string.nap_already_asleep), Toast.LENGTH_LONG).show()
+        } else scope.launch {
+            vm.addManualNap(startTs, endTs)
+            sleeps = runCatching {
+                val now = System.currentTimeMillis() / 1000L
+                // Same active∪canonical union as the main loader (#814/#1008), so the
+                // post-nap reload can't snap the browse back to a canonical-only night set.
+                val importedSessions = vm.repo.sleepSessionsUnion(vm.activeStrapId, 0L, now)
+                val computed = vm.repo.computedSleepSessionsUnion(vm.activeStrapId, 0L, now)
+                fun localEndDay(ts: Long): String {
+                    val offsetSec = (java.util.TimeZone.getDefault().getOffset(ts * 1000) / 1000).toLong()
+                    return AnalyticsEngine.dayString(ts, offsetSec)
+                }
+                // Same imported-wins + #241 richness merge as the main loader.
+                WhoopRepository.mergeSleepRichness(importedSessions, computed) { localEndDay(it.endTs) }
+                    .sortedBy { it.effectiveStartTs }
+            }.getOrDefault(sleeps)
+        }
+    }
+
+    val bedtime = rememberTonight(vm, days)
+    val example = remember(tilesModel == null && night == null) { if (tilesModel == null && night == null) Example.sleep() else null }
+    var showNaps by remember { mutableStateOf(false) }
+    if (showNaps) NapsSheet(vm, night, onUpdateTimes, onDeleteSession, onAddNap, habitualMidsleep, activeIsOura) { showNaps = false }
     LazyScreenScaffold(
         title = uiString(R.string.room_night),
         listState = sleepListState,   // #sleep-layout: the hold-to-drag frame loop drives this list state
@@ -678,17 +774,18 @@ fun SleepScreen(
                 )
             }
         }
-        sleepFreshness?.let { status ->
+        // Before the first night the page below already says what it is waiting for.
+        sleepFreshness?.takeIf { sleeps.isNotEmpty() || it != SleepFreshnessStatus.AWAITING_SYNC && it != SleepFreshnessStatus.NOT_DETECTED }?.let { status ->
             item { SleepFreshnessNote(status, backfillNote ?: 0) }
         }
         // #940: the empty state is ONLY for a truly empty history. A newest day that merely fails
         // to merge (the phantom-edit shape) keeps the hero (night != null) and the full-history
         // tiles (tilesModel != null), so intact older nights are never hidden behind "no nights".
         if (tilesModel == null && night == null) {
-            item {
-                SleepEmptyState()
-            }
-            item { Doors(Room.Night.doors, onOpen) }
+            firstNight()
+            item { NightTiles(vm, 0, 0.0, onOpenAlarms) { showNaps = true } }
+            item { BedtimeCard(bedtime, onOpenAlarms) }
+            example?.let { firstNightDetail(it) }
         } else {
             // REST HERO — a scenic indigo backdrop with the night's sleep-performance score as a
             // layered BevelGauge (Rest gradient), else a big rounded hours-slept headline. Mirrors the
@@ -711,9 +808,10 @@ fun SleepScreen(
                 ) { nightOffset = it }
             }
             item {
-                Doors(Room.Night.doors, onOpen)
+                val naps = night?.napBlocks.orEmpty()
+                NightTiles(vm, naps.size, naps.sumOf { (it.endTs - it.effectiveStartTs) / 60.0 }, onOpenAlarms) { showNaps = true }
             }
-            if (bedtime != null) item { BedtimeCard(bedtime, onOpenAlarms) }
+            item { BedtimeCard(bedtime, onOpenAlarms) }
             // Analytical cards render in the user's saved order (SleepLayoutPrefs), minus the hidden set.
             // Reordered via the Arrange sheet OR by long-press hold-to-drag on the card (#sleep-layout,
             // mirrors Today); each card's data guards (tilesModel/model) are preserved. Each section is ONE
@@ -730,7 +828,6 @@ fun SleepScreen(
                     // changes the detected sleep. Mirrors macOS SleepView.sleepMarkCard.
                     SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                     Column {
-                    Spacer(Modifier.height(Metrics.selectorTopUp))
                     SleepMarkCard(
                 onMark = { type ->
                     val mark = SleepMark.now(type)
@@ -750,7 +847,6 @@ fun SleepScreen(
                 SleepSection.STAGES -> item(key = k) {
                     SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                     Column {
-                    Spacer(Modifier.height(Metrics.selectorTopUp))
                     // #1537: the night's heart rate for the Classic view's line chart. Loaded here
                     // because Hero takes data rather than a repo, and keyed on the night so paging the
                     // carousel refetches. 60-second buckets, matching the iOS Sleep tab's hrBuckets call.
@@ -779,91 +875,9 @@ fun SleepScreen(
                 onNavigate = { nightOffset = it },
                 session = night?.session,
                 heroGroup = night?.heroGroup.orEmpty(),
-                onUpdateTimes = { s, start, end ->
-                    // #940 belt-and-braces: never apply (optimistically OR durably) a future-ending
-                    // or inverted window, whatever the pickers produced. The editor's own guards
-                    // (cross-midnight auto-correct + the disjoint confirm) should make this
-                    // unreachable; sharing ONE safe window here keeps the in-memory copy and the DB
-                    // write in lockstep. Same rule as WhoopRepository.updateSleepSessionTimes.
-                    val safe = SleepEditGuard.clampedEditWindow(start, end, System.currentTimeMillis() / 1000L)
-                    if (safe != null) {
-                        val (safeStart, safeEnd) = safe
-                        // Optimistic: rewrite this session in `sleeps` so every metric recomputes
-                        // immediately, then persist DURABLY off the UI thread. Mirror the persist path —
-                        // keep the IMMUTABLE detected startTs and store the corrected onset in
-                        // startTsAdjusted with userEdited=true, so display (via effectiveStartTs) tracks the
-                        // edit while the (deviceId,startTs) key never moves. (PR #260 + #395)
-                        // Reclip stagesJSON in-memory so the hypnogram strip updates instantly (same
-                        // reclip logic runs again in WhoopRepository for the durable DB copy).
-                        // #1492: apply across the WHOLE bridged night. Editing only `s` (the winning
-                        // fragment) left the fragments defining the displayed bedtime and wake exactly
-                        // where they were, so a corrected night looked unchanged. ONE plan drives both the
-                        // optimistic copy and the durable write, so they cannot disagree.
-                        val group = night?.heroGroup.orEmpty().ifEmpty { listOf(s) }
-                        val plan = SleepGroupEdit.plan(group, safeStart, safeEnd)
-                        if (plan.clipped.isNotEmpty()) {
-                            val edited = plan.clipped.associateBy { it.deviceId to it.startTs }
-                            val gone = plan.dropped.map { it.deviceId to it.startTs }.toSet()
-                            sleeps = sleeps.mapNotNull { row ->
-                                val key = row.deviceId to row.startTs
-                                when {
-                                    key in gone -> null
-                                    else -> edited[key] ?: row
-                                }
-                            }
-                            if (plan.dropped.isNotEmpty()) {
-                                sleepUndo = SleepUndoState(plan.dropped, fromEdit = true)
-                            }
-                            scope.launch { vm.updateSleepGroupTimes(group, safeStart, safeEnd) }
-                        }
-                    } else {
-                        // The clamp refused a future/inverted window. Never drop an edit silently (the nap
-                        // pickers used to do exactly that): tell the user why nothing changed. (#940)
-                        Toast.makeText(
-                            context,
-                            "That time can't be saved (it lands in the future or ends before it starts).",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                },
-                onDeleteSession = { s ->
-                    // Delete = the edit path minus the re-insert: drop this session from `sleeps`
-                    // so every metric recomputes immediately as if the night were never recorded,
-                    // then persist the removal off the UI thread. Lets the user clear a misread or
-                    // spurious night. (#281)
-                    // #65: offer a transient UNDO. `s` still carries its owning deviceId + userEdited,
-                    // everything undo needs to restore it into the original namespace.
-                    sleeps = sleeps.filterNot { it.deviceId == s.deviceId && it.startTs == s.startTs }
-                    sleepUndo = SleepUndoState(listOf(s), fromEdit = false)
-                    scope.launch {
-                        vm.deleteSleepSession(s)
-                        dismissedSleeps = runCatching {
-                            vm.repo.dismissedSleepsUnion(vm.activeStrapId)
-                        }.getOrDefault(dismissedSleeps)
-                    }
-                },
-                onAddNap = { startTs, endTs ->
-                    // Persist the new nap as its OWN session (#508); reload `sleeps` afterwards so the
-                    // new block shows in the ◀/▶ browse without waiting for a sync. We don't optimistically
-                    // insert here because the stages are staged from raw off the UI thread.
-                    scope.launch {
-                        vm.addManualNap(startTs, endTs)
-                        sleeps = runCatching {
-                            val now = System.currentTimeMillis() / 1000L
-                            // Same active∪canonical union as the main loader (#814/#1008), so the
-                            // post-nap reload can't snap the browse back to a canonical-only night set.
-                            val importedSessions = vm.repo.sleepSessionsUnion(vm.activeStrapId, 0L, now)
-                            val computed = vm.repo.computedSleepSessionsUnion(vm.activeStrapId, 0L, now)
-                            fun localEndDay(ts: Long): String {
-                                val offsetSec = (java.util.TimeZone.getDefault().getOffset(ts * 1000) / 1000).toLong()
-                                return AnalyticsEngine.dayString(ts, offsetSec)
-                            }
-                            // Same imported-wins + #241 richness merge as the main loader.
-                            WhoopRepository.mergeSleepRichness(importedSessions, computed) { localEndDay(it.endTs) }
-                                .sortedBy { it.effectiveStartTs }
-                        }.getOrDefault(sleeps)
-                    }
-                },
+                onUpdateTimes = onUpdateTimes,
+                onDeleteSession = onDeleteSession,
+                onAddNap = onAddNap,
                 onPickNightDate = onPickNightDate,
                 napBlocks = night?.napBlocks ?: emptyList(),
                 habitualMidsleepSec = habitualMidsleep,
@@ -895,8 +909,7 @@ fun SleepScreen(
                         item(key = k) {
                             SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                                 Column {
-                                    Spacer(Modifier.height(Metrics.selectorTopUp))
-                                    BodyClockDialCard(
+                                                    BodyClockDialCard(
                                         estimate = phase,
                                         actualBedHour = localClockHour(session.effectiveStartTs),
                                         actualWakeHour = localClockHour(session.endTs),
@@ -910,8 +923,7 @@ fun SleepScreen(
                     item(key = k) {
                         SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                             Column {
-                                Spacer(Modifier.height(Metrics.selectorTopUp))
-                                NightDetailHostCard(m, onMetricClick = { detailMetricKey = it })
+                                            NightDetailHostCard(m, onMetricClick = { detailMetricKey = it })
                             }
                         }
                     }
@@ -920,8 +932,7 @@ fun SleepScreen(
                     item(key = k) {
                         SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                             Column {
-                                Spacer(Modifier.height(Metrics.selectorTopUp))
-                                SleepDebtLedgerHostCard(m)
+                                            SleepDebtLedgerHostCard(m)
                             }
                         }
                     }
@@ -934,8 +945,7 @@ fun SleepScreen(
                     item(key = k) {
                         SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                             Column {
-                                Spacer(Modifier.height(Metrics.selectorTopUp))
-                                StagesVsTypicalHostCard(selectedModel)
+                                            StagesVsTypicalHostCard(selectedModel)
                             }
                         }
                     }
@@ -944,8 +954,7 @@ fun SleepScreen(
                     item(key = k) {
                         SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                             Column {
-                                Spacer(Modifier.height(Metrics.selectorTopUp))
-                                DurationTrend(m)
+                                            DurationTrend(m)
                             }
                         }
                     }
@@ -955,8 +964,7 @@ fun SleepScreen(
                     item(key = k) {
                         SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                             Column {
-                                Spacer(Modifier.height(Metrics.selectorTopUp))
-                                HoursVsNeededCard(m)
+                                            HoursVsNeededCard(m)
                             }
                         }
                     }
@@ -967,8 +975,7 @@ fun SleepScreen(
                 SleepSection.CONSISTENCY -> if (tilesModel != null) item(key = k) {
                     SleepReorderableSection(k, sleepListState, sleepSectionDrag, persistSleepOrder) {
                         Column {
-                            Spacer(Modifier.height(Metrics.selectorTopUp))
-                            SleepConsistencyCard(sleeps, habitualMidsleep, tilesModel.consistency.latest)
+                                    SleepConsistencyCard(sleeps, habitualMidsleep, tilesModel.consistency.latest)
                         }
                     }
                 }
@@ -1235,7 +1242,10 @@ private fun Hero(
             // EFFECTIVE onset so a hand-edited bedtime is reflected. (#160 / PR #395)
             // A fragmented night prefers the GROUP total (#561): `session` is only the WINNING
             // fragment, so its window alone undershot the summed stage minutes shown beside it.
-            val inBedMin = groupInBedMin
+            // The timeline below spans the whole night and counts the gap between two fragments as awake, so its
+            // caption spans it too: 7h 5m in bed beside 6h 43m asleep and 39m awake did not add up.
+            val inBedMin = (if ((display.realSegments?.size ?: 0) >= 2 && windowOnsetTs != null && windowWakeTs != null) (windowWakeTs - windowOnsetTs) / 60.0 else null)
+                ?: groupInBedMin
                 ?: session?.let { (it.endTs - it.effectiveStartTs) / 60.0 }
                 ?: s.total
             // An Oura night's stages are the ring's RAW on-device SleepNet classification (decoded off the
@@ -1386,81 +1396,64 @@ private fun Hero(
                 SleepPartialNote(stageCoverage)
             }
         }
-        // Naps card (#508/#518): the day's blocks OTHER than the main night, each editable / deletable
-        // with the SAME mechanism main sleep uses, plus a Main / Nap(s) / Total split so what drives the
-        // day's Rest total is explainable. Mirrors iOS SleepView.napSection.
-        if (session != null) {
-            // Main = the WHOLE main-night's summed DECODED stage minutes (awake+light+deep+rem), NOT the
-            // winning fragment's window — a biphasic/bridged night has sibling fragments that are part of
-            // the main sleep, not naps, and the old single-block window undercounted the Main / Total
-            // split on a fragmented night. Byte-for-byte twin of iOS SleepView.napSection (`night.stages
-            // .total`): the bridged group's `sumGroupStages` (gaps excluded, mirrors iOS mergeDay), or the
-            // single block's own decoded stages, both clamped to onset. NOT `display.stages`, whose awake
-            // is efficiency-derived. Window fallback only for a stage-less stub day, unchanged from before.
-            val mainStages = groupStages
-                ?: parseSessionStages(SleepStageTotals.clampStagesToOnset(session.stagesJSON, session.effectiveStartTs))
-            val mainMin = mainStages?.let { it.awake + it.light + it.deep + it.rem }
-                ?: (session.endTs - session.effectiveStartTs) / 60.0
-            NapsCard(
-                main = session,
-                mainMin = mainMin,
-                naps = napBlocks,
-                onEditNapTimes = onUpdateTimes,
-                onDeleteNap = onDeleteSession,
-                habitualMidsleepSec = habitualMidsleepSec,
-                activeIsOura = activeIsOura,
-            )
-        }
     }
 }
 
 /**
- * Naps card (#508/#518): the day's MAIN sleep is the hero above; this lists every OTHER block of the
- * day (afternoon naps, split-sleep) as its own editable / deletable row, and — once the day has at
- * least one nap — a Main / Nap(s) / Total split so the time driving the day's Rest total is explicit.
- * A single-night day shows just the "No naps" line, reading exactly as before. Reuses the main-sleep
- * edit/delete callbacks (they key off each row's immutable (deviceId, startTs)). Mirrors iOS
- * SleepView.napSection.
+ * The day's naps (#508/#518): every block outside the main night, each with its own edit and delete, and the main
+ * night, naps and total so it is plain what the day's sleep adds up to. A missed nap is added here.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NapsCard(
-    main: SleepSession,
-    // The day's MAIN-sleep minutes = the whole main-night's summed DECODED stage minutes (iOS
-    // `night.stages.total`): the bridged group's `sumGroupStages` or the single block's own decoded
-    // stages. Computed by the caller. NOT `main`'s own window — that undercounts a bridged night.
-    mainMin: Double,
-    naps: List<SleepSession>,
+private fun NapsSheet(
+    vm: AppViewModel,
+    night: HeroNight?,
     onEditNapTimes: (SleepSession, Long, Long) -> Unit,
     onDeleteNap: (SleepSession) -> Unit,
+    onAddNap: (Long, Long) -> Unit,
     // The LEARNED habitual midsleep, fed to the main-night selector so the "why this is your main sleep"
     // reason matches the block the hero shows. null = cold-start band. Mirrors iOS SleepView. (C1)
-    habitualMidsleepSec: Long? = null,
-    // Active strap is an Oura ring → a computed night's provenance reads "Oura" not "On-device" (C4).
-    activeIsOura: Boolean = false,
+    habitualMidsleepSec: Long?,
+    // Active strap is an Oura ring: a computed night's provenance reads "Oura" not "On-device" (C4).
+    activeIsOura: Boolean,
+    onClose: () -> Unit,
 ) {
-    val napMin = naps.sumOf { (it.endTs - it.effectiveStartTs) / 60.0 }
-    NoopCard(padding = Metrics.space14, tint = Palette.restColor) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(uiString(R.string.l10n_sleep_screen_naps_2f83e350), style = NoopType.title2, color = Palette.textPrimary, modifier = Modifier.weight(1f))
-                Text(naps.size.toString(), style = AuraType.dot(26f), color = Palette.textPrimary)
+    val naps = night?.napBlocks.orEmpty()
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf(vm.pendingNaps()) }
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddNapPickers(night?.session?.let { it.endTs + 3_600L } ?: (System.currentTimeMillis() / 1000L - 3_600L), onAddNap) { adding = false }
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = Palette.surfaceRaised, contentColor = Palette.textPrimary) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Metrics.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(Metrics.space16),
+        ) {
+            Text(uiString(R.string.l10n_sleep_screen_naps_2f83e350), style = NoopType.title1, color = Palette.textPrimary)
+            for (nap in pending) {
+                Text(uiString(R.string.nap_ask), style = NoopType.headline, color = Palette.textPrimary)
+                NapReviewRow(nap, onAccept = { scope.launch { pending = vm.acceptDetectedNap(nap) } }, onDismiss = { pending = vm.dismissDetectedNap(nap) })
             }
-            if (naps.isNotEmpty()) {
-                // Main / Nap(s) / Total split — only meaningful once a nap exists. Total = main + naps.
+            if (naps.isEmpty()) Text(uiString(R.string.night_naps_note), style = NoopType.subhead, color = Palette.textSecondary)
+            if (night != null && naps.isNotEmpty()) {
+                // The whole main night's decoded stage minutes, gaps left out, not the winning fragment's window: a
+                // night in two parts is all main sleep. The window is used only for a night without stages.
+                val main = night.session
+                val stages = night.groupStages ?: parseSessionStages(SleepStageTotals.clampStagesToOnset(main.stagesJSON, main.effectiveStartTs))
+                val mainMin = stages?.let { it.awake + it.light + it.deep + it.rem } ?: ((main.endTs - main.effectiveStartTs) / 60.0)
+                val napMin = naps.sumOf { (it.endTs - it.effectiveStartTs) / 60.0 }
                 Row(modifier = Modifier.fillMaxWidth()) {
                     NapSummaryCell("Main sleep", durationText(mainMin), Modifier.weight(1f))
                     NapSummaryCell("Nap(s)", durationText(napMin), Modifier.weight(1f))
                     NapSummaryCell("Total", durationText(mainMin + napMin), Modifier.weight(1f))
                 }
+                naps.forEachIndexed { i, nap ->
+                    NapRow(nap, onEditNapTimes, onDeleteNap)
+                    if (i < naps.lastIndex) Box(Modifier.fillMaxWidth().height(Metrics.divider).background(Palette.hairline))
+                }
+                // Provenance (C4) and the "why this is your main sleep" explainer (C1), from the real per-day merge winner.
+                MainSleepFooter(main = main, naps = naps, habitualMidsleepSec = habitualMidsleepSec, activeIsOura = activeIsOura)
             }
-            naps.forEachIndexed { i, nap ->
-                NapRow(nap, onEditNapTimes, onDeleteNap)
-                if (i < naps.lastIndex) Box(Modifier.fillMaxWidth().height(Metrics.divider).background(Palette.hairline))
-            }
-            // Provenance (C4) + the "why this is your main sleep" explainer (C1). The badge names the REAL
-            // per-day merge winner; the info affordance reveals the foundation reason for the pick. Mirrors
-            // iOS SleepView.mainSleepFooter. (spec 2026-06-20 C1/C4)
-            if (naps.isNotEmpty()) MainSleepFooter(main = main, naps = naps, habitualMidsleepSec = habitualMidsleepSec, activeIsOura = activeIsOura)
+            AuraCta(uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f), Modifier.fillMaxWidth(), Icons.Filled.Add) { adding = true }
         }
     }
 }
@@ -1856,7 +1849,7 @@ private fun NapRow(
                     editingStart = false
                     editingEnd = true
                 },
-                startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), true,
+                startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), ClockPrefs.uses24Hour(context),
             ).apply { setTitle("Nap started") }
             dialog.setOnDismissListener { editingStart = false }
             dialog.show()
@@ -1882,7 +1875,7 @@ private fun NapRow(
                     editingEnd = false
                     pendingStart = 0L
                 },
-                endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), true,
+                endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), ClockPrefs.uses24Hour(context),
             ).apply { setTitle("Nap ended") }
             dialog.setOnDismissListener { editingEnd = false }
             dialog.show()

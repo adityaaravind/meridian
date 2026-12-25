@@ -24,7 +24,6 @@ import com.noop.analytics.DayCycleIntelligenceIntegration
 import com.noop.analytics.CircadianEngine
 import com.noop.analytics.V5HealthSignals
 import com.noop.analytics.RegistryDayOwnerSource
-import com.noop.analytics.RestScorer
 import com.noop.analytics.RouteMath
 import com.noop.analytics.Sport
 import com.noop.analytics.Calories
@@ -52,7 +51,6 @@ import com.noop.ingest.LiftingImporter
 import com.noop.notif.IllnessAlertNotifier
 import com.noop.notif.ScheduledReportNotifier
 import com.noop.notif.StrainTargetNotifier
-import com.noop.notif.ScheduledReportPolicy
 import com.noop.notif.scorePctOrNull
 import com.noop.widget.WidgetSnapshot
 import com.noop.widget.WidgetSnapshotStore
@@ -61,6 +59,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,12 +70,16 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.TimeZone
 import kotlin.math.roundToInt
+
+/** The sport a strength session is saved under. */
+internal const val STRENGTH_SPORT = "Strength"
 
 /**
  * The single app-wide view model. Holds the BLE client and the Room-backed
@@ -745,6 +748,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var todayVitalityCache: Double? = null
     var todayVo2maxCache: Double? = null
 
+    /** Whether [recentDays] has answered yet, so an empty list can be told from one that is still being read. */
+    @Volatile
+    var daysRead = false
+        private set
+
     /**
      * Recent daily metrics (newest last), backing the Today grid + illness watch.
      * MERGED: imported "my-whoop" rows win per day; on-device computed "my-whoop-noop"
@@ -758,6 +766,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // the merge stays bounded while every current surface (deepest Trends range, 7-day Fitness Age /
         // Vitality windows) keeps its data. Same oldest-first ordering as before.
         repository.recentDaysMergedFlow(deviceId)
+            .onEach { daysRead = true }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
@@ -878,6 +887,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val salvageProbeLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: android.app.Activity) {
             ble.salvageProbeIfBondLoopPaused()
+            ble.tryNow("app opened")
             // #386 self-heal: nudge the analyze loop so a night the killed overnight tick never scored is
             // caught up now. Gated + coalesced downstream, so a healthy resume costs one fingerprint read.
             analyzeKick.trySend(Unit)
@@ -901,6 +911,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // export can answer "what ran when". Idempotent — the stored last-seen version only advances
         // once the transition is recorded, so a background-only launch is caught on the next UI open.
         viewModelScope.launch { recordAppVersionChange() }
+        // What the strap recorded by itself after a sync shows without opening the list again.
+        viewModelScope.launch { com.noop.analytics.AutoRecorder.recorded.collect { if (it > 0) loadWorkouts() } }
         // #1121: re-arm the opt-in detailed-capture rolling log on launch, so a capture the user started
         // keeps going across the process being killed (this phone class is not battery-exempt and Android
         // kills the background BLE overnight — the very window a battery capture needs to span).
@@ -1046,10 +1058,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // the persisted edge replaced, and reinstating it would bring the cold start back.
                 // A loading/error emission with fewer than 14 days cannot establish a real clear.
                 if (days.size >= 14) IllnessAlertNotifier.onEvaluated(appContext, _healthAlert.value)
-                // Morning recap (#517) — opt-in, default OFF. Once today's row carries a banked night
+                // Morning note (#517). Once today's row carries a banked night
                 // (totalSleepMin != null), post a one-per-day Charge + Rest recap. recovery == Charge;
-                // Rest is recomputed from the night's totals via RestScorer (the same single source of
-                // truth Trends/Insights use). The notifier's persisted day gate makes this safe to call
+                // Rest is the score the Now page shows, an imported one included. The notifier's persisted day gate makes this safe to call
                 // on every republish. Honest: a night with only one of the two scores omits the other.
                 _today.value?.let { todayRow ->
                     if (todayRow.totalSleepMin != null) {
@@ -1059,7 +1070,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             // otherwise the midnight rollover re-fires last night's recap for late-nighters (#567).
                             reportDay = todayRow.day,
                             chargePct = todayRow.recovery.scorePctOrNull(),
-                            restPct = RestScorer.restFromDaily(todayRow).scorePctOrNull(),
+                            restPct = repo.restScore(todayRow, activeStrapId).scorePctOrNull(),
+                            plain = _healthAlert.value != null,
                         )
                     }
                     // #593: once-a-day optimal-strain-reached nudge. Convert the stored 0-100 Effort to the
@@ -1122,7 +1134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             recoveryPct = anchorRow?.recovery?.roundToInt(),
                             // Rest = the sleep_performance composite from THIS row's banked stage figures
                             // (pure, honest-null until last night is scored); Effort = the 0–100 strain. (#516)
-                            restPct = anchorRow?.let { RestScorer.restFromDaily(it)?.roundToInt() },
+                            restPct = anchorRow?.let { repo.restScore(it, activeStrapId)?.roundToInt() },
                             effortPct = anchorRow?.strain?.roundToInt(),
                             heartRate = live.heartRate,
                             // The ACTIVE device's charge (#2075): a ring reports its own and does not
@@ -1597,6 +1609,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The strength log. A set done by a double tap is felt on the strap, and so is the end of the rest after it. */
+    val strength: StrengthLog by lazy {
+        StrengthLog(com.noop.data.WhoopDatabase.get(appContext).liftDao(), viewModelScope, { deviceId }, StrapTouch::rest, { StrapTouch.play(BuzzEvent.Reply) }).also { log ->
+            val prefs = NoopPrefs.of(appContext)
+            log.restSec = prefs.getInt("strength.restSec", log.restSec)
+            log.onRest = { prefs.edit().putInt("strength.restSec", it).apply() }
+            viewModelScope.launch { log.run.collect { r -> StrapTouch.set = if (r?.exercise != null) log::setDone else null } }
+        }
+    }
+
+    init {
+        // A strength session that outlived the app has to be read before a double tap or the card on Now asks for it.
+        viewModelScope.launch { _activeWorkout.first { it?.sport?.name == STRENGTH_SPORT }; strength }
+    }
+
+    /** A strength session is a workout with its sets written down, so the heart rate is recorded the usual way. */
+    fun startStrength(plan: List<Exercise> = emptyList()) {
+        if (_activeWorkout.value == null) startWorkout(WorkoutSport.all.first { it.name == STRENGTH_SPORT })
+        val w = _activeWorkout.value ?: return
+        strength.start(w.startMs / 1000, w.sport.name, plan)
+    }
+
+    fun finishStrength(effort: Int?) {
+        strength.finish(effort)
+        saveWorkout()
+    }
+
     /** What a double tap on the strap does to a workout: starts one, or ends and saves the one that runs. */
     private fun tapWorkout() = if (_activeWorkout.value == null) startWorkout() else endWorkout()
 
@@ -1715,6 +1754,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Abort the active workout and discard all in-flight data. */
     fun discardWorkout() {
         val w = _activeWorkout.value ?: return
+        strength.run.value?.let { strength.finish(null); strength.delete(it.session.id) }
         _activeWorkout.value = null
         gpsJob?.cancel(); gpsJob = null
         activeWorkoutStore.clear()
@@ -1726,9 +1766,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Finish the active workout: score the captured HR window + finalize the GPS route, save a
-     *  WorkoutRow, and (opt-in) write it to Health Connect. A session with no HR AND no track is
-     *  discarded quietly. Double-buzz confirms the save. */
-    fun endWorkout() {
+     *  WorkoutRow, and (opt-in) write it to Health Connect. A session with no HR AND no track
+     *  keeps its time. Double-buzz confirms the save. */
+    fun endWorkout() = if (strength.run.value != null) finishStrength(null) else saveWorkout()
+
+    private fun saveWorkout() {
         val w = _activeWorkout.value ?: return
         _activeWorkout.value = null
         gpsJob?.cancel(); gpsJob = null
@@ -1759,6 +1801,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             _lastWorkout.value = null
+            // No pulse came in, but the time was real: kept as if typed in, and the strap's own record fills in the rest.
+            val start = w.startMs / 1000
+            val end = System.currentTimeMillis() / 1000
+            val active = ActiveWorkoutClock.activeElapsedSeconds(w.startMs, w.pausedAtMs, w.pausedDurationMs, end * 1000)
+            if (end - start >= WorkoutEditing.MIN_MANUAL_SPAN_SECONDS) {
+                saveManualWorkout(WorkoutRow(deviceId = deviceId, startTs = start, endTs = end, sport = w.sport.name, source = "manual", durationS = active.toDouble()))
+            }
             return
         }
         val endMs = System.currentTimeMillis()
@@ -1979,7 +2028,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- On-device short-nap detection (PR #569 reimpl under NoopApp). Candidates are detected on the
     // offload hook (WhoopBleClient.maybeDetectNaps) and queued in NapStore; this is the review surface. ---
 
-    /** Whether on-device nap detection is enabled (opt-in, default OFF). */
+    /** Whether on-device nap detection is enabled. */
     val napDetectionEnabled: StateFlow<Boolean> get() = _napDetectionEnabled
     private val _napDetectionEnabled = MutableStateFlow(com.noop.analytics.NapPrefs.enabled(appContext))
 
@@ -2121,8 +2170,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _workouts.value = sorted
             // Post-workout summary (#517) — opt-in, default OFF. The newest session (by start) drives a
             // one-shot Effort + duration + avg-HR notification when it's strictly newer than the last one
-            // summarised, so a re-sync of the same backlog never re-fires. Honest timing: a strap-only
-            // workout only surfaces on the next history offload, so the copy says "after your strap synced".
+            // summarised, so a re-sync of the same backlog never re-fires. A strap-only workout only surfaces on
+            // the next history offload, so the note comes then.
             sorted.firstOrNull()?.let { maybeNotifyWorkout(it) }
         }
     }
@@ -2142,23 +2191,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A session with no scored strain still gets a summary (duration + HR), but without an Effort line.
         val scale = UnitPrefs.effortScale(appContext)
         val durMin = ((row.durationS ?: (row.endTs - row.startTs).toDouble()) / 60.0).roundToInt()
-        val (title, body) = if (row.strain != null) {
-            ScheduledReportPolicy.workoutCopy(
-                sportLabel = WorkoutEditing.displaySport(row.sport),
-                effortDisplay = UnitFormatter.effortDisplay(row.strain, scale),
-                effortMaxLabel = UnitFormatter.effortScaleMax(scale),
-                durationLabel = ScheduledReportPolicy.durationLabel(durMin),
-                avgHr = row.avgHr,
-            )
-        } else {
-            // No strain: a leaner summary that still tells the user the session landed.
-            val pieces = buildList {
-                add(ScheduledReportPolicy.durationLabel(durMin))
-                row.avgHr?.let { add("avg $it bpm") }
-            }
-            "Workout logged: ${WorkoutEditing.displaySport(row.sport)}" to
-                (pieces.joinToString(" · ") + ". Summarised after your strap synced.")
-        }
+        val facts = listOfNotNull(
+            row.strain?.let { uiString(R.string.say_workout_effort, UnitFormatter.effortDisplay(it, scale), UnitFormatter.effortScaleMax(scale)) },
+            durationText(durMin.toDouble()),
+            row.avgHr?.let { uiString(R.string.say_workout_hr, it) },
+        )
+        val title = uiString(R.string.say_workout_saved, WorkoutEditing.displaySport(row.sport))
+        val body = facts.joinToString(" · ")
         ScheduledReportNotifier.onWorkout(appContext, row.startTs, title, body)
     }
 
@@ -2783,6 +2822,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _phoneAlarmEnabled.value = enabled
         rearmPhoneAlarm()
         if (!enabled) SmartAlarmScheduler.cancel(appContext, phoneAlarmStore)
+        reconcileStrapAlarm()
         return true
     }
 
@@ -2807,7 +2847,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The same for the strap's own alarm. */
-    fun skipStrapAlarm() = setStrapSkip(nextStrapWakeSec()?.times(1000) ?: 0L)
+    fun skipStrapAlarm() = setStrapSkip(strapAlarmEpochSec(appContext)?.times(1000) ?: 0L)
     fun unskipStrapAlarm() = setStrapSkip(0L)
 
     private fun setStrapSkip(ms: Long) {
@@ -2819,10 +2859,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         NoopPrefs.of(appContext).edit().putLong(KEY_STRAP_SKIP, ms).apply()
         _strapAlarmSkipUntilMs.value = ms
     }
-
-    private fun nextStrapWakeSec(): Long? = nextSmartAlarmEpochSec(
-        _smartAlarmMinutes.value, _smartAlarmWeekdays.value, nowMs = strapAlarmSearchFromMs(appContext), dayOverrides = _smartAlarmDayOverrides.value,
-    )
 
     /** Change the earliest wake time (minutes since midnight). Re-arms while enabled so the new
      *  window takes effect immediately. */
@@ -3074,44 +3110,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *
      *  The "Strap wake-alarm" (_smartAlarmEnabled) and the "Buzz WHOOP 4/5" companion (_buzzWhoop4Enabled)
      *  both target the ONE firmware slot. Previously each armed/disarmed it independently, so turning one
-     *  off disarmed a slot the other still wanted, and whichever ran last won the time. This is now the
-     *  SOLE caller of ble.armStrapAlarm / ble.disableStrapAlarm: it computes each feature's requested wake
-     *  epoch (null when that feature is off or has no valid firing day) and arms the slot to the EARLIEST
-     *  of the two, or disarms when neither wants it.
+     *  off disarmed a slot the other still wanted, and whichever ran last won the time. Now
+     *  [com.noop.touch.StrapTouch.armStrap] is the SOLE caller of ble.armStrapAlarm / ble.disableStrapAlarm:
+     *  it arms the slot to the EARLIEST time either feature asks for, or disarms when neither does.
      *
      *  Needs the strap connected (if it isn't, send() logs "ignored, not connected" and the reconcile
      *  takes effect next time you connect + change a setting; the bond-edge re-arm also calls this). */
     private fun reconcileStrapAlarm() {
-        // Smart wake-alarm's requested time (honours weekdays + per-day overrides), or null when off /
-        // no valid firing day.
-        val smartEpoch = if (_smartAlarmEnabled.value) nextStrapWakeSec() else null
-        // Buzz-WHOOP-4 companion's requested time: the phone alarm's EARLIEST wake time, next occurrence
-        // ON A DAY THAT ALARM ACTUALLY FIRES. This routes through the same weekday-aware resolver the
-        // smart alarm uses rather than an unconditionally daily schedule: leaving it daily
-        // would buzz the strap on a morning the phone alarm is switched off, which is precisely the day the
-        // user asked to sleep in. An empty weekday set still means every day.
-        //
-        // #1858: the per-day overrides go through TOO. This companion exists to buzz the strap at the phone
-        // alarm's earliest wake time, so a day whose wake time was moved must move the buzz with it — the
-        // comment here used to say "the phone alarm has none", which stopped being true the moment it got
-        // them, and a strap buzzing at the old time is worse than one not buzzing at all.
-        val buzzEpoch = if (_buzzWhoop4Enabled.value) {
-            nextSmartAlarmEpochSec(
-                phoneAlarmStore.targetMinutes,
-                phoneAlarmStore.weekdays,
-                nowMs = phoneAlarmStore.searchFromMs(),
-                dayOverrides = phoneAlarmStore.targetOverrides,
-            )
-        } else null
-
-        val epochSec = earliestStrapAlarmEpochSec(smartEpoch, buzzEpoch)
-        if (epochSec == null) {
-            // Neither feature wants the slot (both off, or the smart set is corrupted), so disarm. Mirrors
-            // macOS's disarm-rather-than-arm-a-misleading-time stance.
-            ble.disableStrapAlarm()
-            return
-        }
-        ble.armStrapAlarm(epochSec)
+        // A 5/MG does not take the firmware alarm, so the phone sends its buzz at the same times.
+        com.noop.touch.StrapTouch.armWake()
+        com.noop.touch.StrapTouch.armStrap()
     }
 
     /** Fire a haptic buzz on the strap (requires a bonded connection). Scheduled cues only; for a
@@ -3165,7 +3173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val zone = zoneSetCache.zones(maxHR, profileStore.hrZoneThresholds?.map(Int::toDouble))
             .zoneNumber(hr.toDouble())
         val previous = lastZone
-        lastZone = zone
+        lastZone = zoneCoachHold(previous, zone)
         val loops = zoneCoachBuzzLoops(previous, zone, _zoneCoachRecovery.value)
         if (loops == 3) StrapTouch.play(BuzzEvent.TopZone) else if (loops > 0) ble.buzz(loops)
     }
@@ -3173,6 +3181,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         super.onCleared()
         StrapTouch.workout = null
+        StrapTouch.set = null
         // #78 hole-4: drop the app-foreground salvage-probe hook with this ViewModel (the next Activity's
         // ViewModel re-registers its own), so a cleared VM can never leak resume callbacks.
         noopApp.unregisterActivityLifecycleCallbacks(salvageProbeLifecycleCallbacks)
@@ -3215,7 +3224,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
  * HR-zone coaching buzz decision (pure; mirrors macOS AppModel.coachZone). Returns how many haptic
  * loops to fire on a zone change, or 0 for none:
  *  - Climbing into the top zone (5) from below → 3 loops ("ease off").
- *  - Dropping back to Zone 1 or below from above → 1 loop, only when [recoveryEnabled].
+ *  - Dropping back to Zone 1 or below from Zone 3 or above → 1 loop, only when [recoveryEnabled].
  * No buzz on the first observation ([previousZone] == -1) or when the zone is unchanged.
  * Reimplemented from @cbarrado's PR #350.
  */
@@ -3223,16 +3232,37 @@ internal fun zoneCoachBuzzLoops(previousZone: Int, zone: Int, recoveryEnabled: B
     if (previousZone == -1 || zone == previousZone) return 0
     return when {
         zone == 5 && previousZone < 5 -> 3
-        zone <= 1 && previousZone > 1 && recoveryEnabled -> 1
+        zone <= 1 && previousZone > 2 && recoveryEnabled -> 1
         else -> 0
     }
 }
+
+/** The zone to compare the next one with. A pulse at an edge crosses it again and again, so one step down is not a change yet. */
+internal fun zoneCoachHold(held: Int, zone: Int): Int = if ((zone == 2 && held > 2) || (zone == 4 && held == 5)) held else zone
 
 private const val KEY_STRAP_SKIP = "noop.strapAlarmSkipUntilMs"
 
 /** The moment to look for the strap's next alarm from: now, or the skipped one while it is still ahead. */
 internal fun strapAlarmSearchFromMs(context: android.content.Context): Long =
     maxOf(System.currentTimeMillis(), NoopPrefs.of(context).getLong(KEY_STRAP_SKIP, 0L))
+
+/** When the strap's own alarm wakes next, or null while it is off. Read from what is stored, so it answers with no screen open. */
+internal fun strapAlarmEpochSec(context: android.content.Context): Long? =
+    if (!NoopPrefs.smartAlarmEnabled(context)) null
+    else nextSmartAlarmEpochSec(
+        NoopPrefs.smartAlarmMinutes(context), NoopPrefs.smartAlarmWeekdays(context),
+        nowMs = strapAlarmSearchFromMs(context), dayOverrides = NoopPrefs.smartAlarmDayOverrides(context),
+    )
+
+/**
+ * When the strap buzzes ahead of the phone alarm, or null while either is off. By the phone alarm's own weekdays
+ * and per-day times (#1858): a buzz on a morning it is switched off, or at a time that was moved, is worse than none.
+ */
+internal fun phoneAlarmBuzzEpochSec(context: android.content.Context): Long? {
+    val alarm = SmartAlarmStore.from(context)
+    if (!alarm.enabled || !NoopPrefs.buzzWhoop4WithAlarm(context)) return null
+    return nextSmartAlarmEpochSec(alarm.targetMinutes, alarm.weekdays, nowMs = alarm.searchFromMs(), dayOverrides = alarm.targetOverrides)
+}
 
 /**
  * Next strap-alarm fire time as absolute UTC seconds, honouring the weekday selection (#539). Pure +

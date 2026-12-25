@@ -160,11 +160,7 @@ internal fun NightNavHeader(
     // coverage parks here awaiting an explicit confirm; committing it silently fabricated an
     // all-awake phantom night that hid the tab's history. null = nothing pending.
     var pendingDisjointTimes by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    // Manual nap add (#508): pick a start time, then an end time; both anchored to THIS night's wake day
-    // so the new nap lands on the right day. napStartTs holds the chosen start between the two pickers.
-    var addingNapStart by remember { mutableStateOf(false) }
-    var addingNapEnd by remember { mutableStateOf(false) }
-    var napStartTs by remember { mutableStateOf(0L) }
+    var addingNap by remember { mutableStateOf(false) }
 
     // Commit funnel for the COMPLETE drafted window (#515/#940). Neither picker writes by itself:
     // only Save reaches this function, so an edited bedtime can never be persisted against the old
@@ -303,7 +299,7 @@ internal fun NightNavHeader(
                                 nowTs = System.currentTimeMillis() / 1000L,
                             )
                         },
-                        startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), true,
+                        startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), ClockPrefs.uses24Hour(context),
                     ).apply {
                         setTitle("Bedtime")
                         setOnDismissListener {
@@ -357,7 +353,7 @@ internal fun NightNavHeader(
                                 ),
                             )
                         },
-                        endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), true,
+                        endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), ClockPrefs.uses24Hour(context),
                     ).apply {
                         setTitle("Wake-up time")
                         setOnDismissListener {
@@ -388,8 +384,7 @@ internal fun NightNavHeader(
 
     // Date jump — capped at today so a future night can't be selected.
     if (showDatePicker && onPickNightDate != null) {
-        val cal = session?.let { Calendar.getInstance().apply { timeInMillis = it.effectiveStartTs * 1000L } }
-            ?: Calendar.getInstance()
+        val shown = nightDate(session?.endTs ?: (System.currentTimeMillis() / 1000L))
         DisposableEffect(Unit) {
             val dialog = DatePickerDialog(
                 context,
@@ -397,9 +392,9 @@ internal fun NightNavHeader(
                     onPickNightDate(LocalDate.of(year, month + 1, day))
                     showDatePicker = false
                 },
-                cal.get(Calendar.YEAR),
-                cal.get(Calendar.MONTH),
-                cal.get(Calendar.DAY_OF_MONTH),
+                shown.year,
+                shown.monthValue - 1,
+                shown.dayOfMonth,
             ).apply {
                 datePicker.maxDate = System.currentTimeMillis()
                 setOnDismissListener { showDatePicker = false }
@@ -409,72 +404,7 @@ internal fun NightNavHeader(
         }
     }
 
-    // Manual nap (#508) step 1: pick the nap's START time, anchored to the night's wake DAY (a natural
-    // place to look for a missed daytime nap). Defaults to ~1h after the night's wake.
-    if (addingNapStart && session != null) {
-        val anchorTs = session.endTs + 3_600L
-        val startCal = Calendar.getInstance().apply { timeInMillis = anchorTs * 1000L }
-        DisposableEffect(Unit) {
-            val dialog = TimePickerDialog(
-                context,
-                { _, h, m ->
-                    val cal = Calendar.getInstance().apply {
-                        timeInMillis = anchorTs * 1000L
-                        set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m)
-                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                    }
-                    // #940: a nap being logged already happened. The anchor day is the night's wake
-                    // day (usually today), so a picked time later than the clock means the most
-                    // recent PAST occurrence: snap back a day (no wake rule here; a nap after the
-                    // night's wake is normal).
-                    napStartTs = SleepEditGuard.autoCorrectedBed(
-                        previousBedTs = anchorTs,
-                        candidateBedTs = cal.timeInMillis / 1000L,
-                        originalWakeTs = null,
-                        nowTs = System.currentTimeMillis() / 1000L,
-                    )
-                    addingNapStart = false
-                    addingNapEnd = true
-                },
-                startCal.get(Calendar.HOUR_OF_DAY),
-                startCal.get(Calendar.MINUTE),
-                true,
-            ).apply { setTitle("Nap started") }
-            dialog.setOnDismissListener { addingNapStart = false }
-            dialog.show()
-            onDispose { runCatching { dialog.dismiss() } }
-        }
-    }
-
-    // Manual nap (#508) step 2: pick the nap's END time — TIME-ONLY, its day DERIVED from the chosen start
-    // (first instant strictly after start, within 24h), mirroring the wake-edit cross-day constraint so a
-    // nap can't be re-bucketed onto the wrong day. Then hand (start, end) to onAddNap.
-    if (addingNapEnd && napStartTs > 0L) {
-        val endCal = Calendar.getInstance().apply { timeInMillis = (napStartTs + 30 * 60L) * 1000L }
-        DisposableEffect(Unit) {
-            val dialog = TimePickerDialog(
-                context,
-                { _, h, m ->
-                    val startTs = napStartTs
-                    val cal = Calendar.getInstance().apply {
-                        timeInMillis = startTs * 1000L
-                        set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m)
-                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                        if (timeInMillis / 1000L <= startTs) add(Calendar.DAY_OF_MONTH, 1)
-                    }
-                    onAddNap(startTs, cal.timeInMillis / 1000L)
-                    addingNapEnd = false
-                    napStartTs = 0L
-                },
-                endCal.get(Calendar.HOUR_OF_DAY),
-                endCal.get(Calendar.MINUTE),
-                true,
-            ).apply { setTitle("Nap ended") }
-            dialog.setOnDismissListener { addingNapEnd = false }
-            dialog.show()
-            onDispose { runCatching { dialog.dismiss() } }
-        }
-    }
+    if (addingNap && session != null) AddNapPickers(session.endTs + 3_600L, onAddNap) { addingNap = false }
 
     // #940 guard 2's consent step: the corrected window no longer touches the night's recorded
     // coverage, so there is nothing to stage it from. Same wording as the iOS SleepTimeEditor alert.
@@ -506,7 +436,7 @@ internal fun NightNavHeader(
         )
     }
 
-    // #1311: nightLabel is now the calendar-aware label passed in (was nightRelativeLabel(offset)).
+    // #1311: nightLabel is now the calendar-aware label passed in.
     val dateLabel = clock?.substringBefore(" · ")
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
@@ -528,7 +458,7 @@ internal fun NightNavHeader(
                 }
                 NavDisc(Icons.Filled.DeleteOutline, uiString(R.string.l10n_sleep_screen_delete_this_sleep_session_6932e931)) { showDeleteConfirm = true }
                 // Adds a missed nap as its own session (#508), never folded into this night's sleep.
-                NavDisc(Icons.Filled.Add, uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f)) { addingNapStart = true }
+                NavDisc(Icons.Filled.Add, uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f)) { addingNap = true }
             }
         }
         // When the older-night arrow is disabled because no earlier night is banked yet, the chevron
@@ -588,3 +518,71 @@ internal fun NightNavHeader(
 @Composable
 private fun NavDisc(icon: androidx.compose.ui.graphics.vector.ImageVector, spoken: String, enabled: Boolean = true, onClick: () -> Unit) =
     RoundButton(icon, spoken, Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.35f }, size = 44.dp) { if (enabled) onClick() }
+
+/** Asks when a missed nap began and then when it ended (#508), and hands both to [onAddNap]. [anchorTs] sets the day. */
+@Composable
+internal fun AddNapPickers(anchorTs: Long, onAddNap: (Long, Long) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var napStartTs by remember { mutableStateOf(0L) }
+    // Manual nap (#508) step 1: pick the nap's START time, anchored to the night's wake DAY (a natural
+    // place to look for a missed daytime nap). Defaults to ~1h after the night's wake.
+    if (napStartTs == 0L) {
+        val startCal = Calendar.getInstance().apply { timeInMillis = anchorTs * 1000L }
+        DisposableEffect(Unit) {
+            val dialog = TimePickerDialog(
+                context,
+                { _, h, m ->
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = anchorTs * 1000L
+                        set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m)
+                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                    }
+                    // #940: a nap being logged already happened. The anchor day is the night's wake
+                    // day (usually today), so a picked time later than the clock means the most
+                    // recent PAST occurrence: snap back a day (no wake rule here; a nap after the
+                    // night's wake is normal).
+                    napStartTs = SleepEditGuard.autoCorrectedBed(
+                        previousBedTs = anchorTs,
+                        candidateBedTs = cal.timeInMillis / 1000L,
+                        originalWakeTs = null,
+                        nowTs = System.currentTimeMillis() / 1000L,
+                    )
+                },
+                startCal.get(Calendar.HOUR_OF_DAY),
+                startCal.get(Calendar.MINUTE),
+                ClockPrefs.uses24Hour(context),
+            ).apply { setTitle("Nap started") }
+            dialog.setOnDismissListener { if (napStartTs == 0L) onClose() }
+            dialog.show()
+            onDispose { runCatching { dialog.dismiss() } }
+        }
+    }
+
+    // Manual nap (#508) step 2: pick the nap's END time — TIME-ONLY, its day DERIVED from the chosen start
+    // (first instant strictly after start, within 24h), mirroring the wake-edit cross-day constraint so a
+    // nap can't be re-bucketed onto the wrong day. Then hand (start, end) to onAddNap.
+    if (napStartTs > 0L) {
+        val endCal = Calendar.getInstance().apply { timeInMillis = (napStartTs + 30 * 60L) * 1000L }
+        DisposableEffect(Unit) {
+            val dialog = TimePickerDialog(
+                context,
+                { _, h, m ->
+                    val startTs = napStartTs
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = startTs * 1000L
+                        set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m)
+                        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        if (timeInMillis / 1000L <= startTs) add(Calendar.DAY_OF_MONTH, 1)
+                    }
+                    onAddNap(startTs, cal.timeInMillis / 1000L)
+                },
+                endCal.get(Calendar.HOUR_OF_DAY),
+                endCal.get(Calendar.MINUTE),
+                ClockPrefs.uses24Hour(context),
+            ).apply { setTitle("Nap ended") }
+            dialog.setOnDismissListener { onClose() }
+            dialog.show()
+            onDispose { runCatching { dialog.dismiss() } }
+        }
+    }
+}

@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import com.noop.R
+import androidx.annotation.StringRes
 import android.content.Context
 import com.noop.analytics.LiveSessionEngine
 import com.noop.data.LiveSessionRow
@@ -257,19 +259,19 @@ object LiveSessionPrefs {
 // MARK: - Pure summary helpers (verdict + streak), Context-free so they are JVM-testable
 
 /**
- * One-line plain-English verdict for the summary, from the three accrued buckets. Honest tiers: under a
- * scoreable minute it refuses to judge; ~70%+ in-band is a clean match; then the dominant miss names
- * itself. Never a number dressed up as praise.
+ * One sentence on how the session went, from the three accrued buckets. Honest tiers: under a scoreable
+ * minute it refuses to judge; ~70%+ in range is a clean match; then the dominant miss names itself.
  */
-internal fun liveSessionVerdict(inBandSec: Double, belowSec: Double, aboveSec: Double): String {
+@StringRes
+internal fun liveSessionVerdict(inBandSec: Double, belowSec: Double, aboveSec: Double): Int {
     val total = inBandSec + belowSec + aboveSec
-    if (total < 60.0) return "Too short to judge."
+    if (total < 60.0) return R.string.pace_v_short
     val share = inBandSec / total
     return when {
-        share >= 0.70 -> "On track. You matched what today could pay for."
-        share >= 0.45 -> "Mixed. In the band about half the time."
-        belowSec >= aboveSec -> "Easy day. You sat under the band most of the way."
-        else -> "Hot. You ran above today's ceiling most of the way."
+        share >= 0.70 -> R.string.pace_v_good
+        share >= 0.45 -> R.string.pace_v_mixed
+        belowSec >= aboveSec -> R.string.pace_v_easy
+        else -> R.string.pace_v_hot
     }
 }
 

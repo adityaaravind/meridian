@@ -41,6 +41,7 @@ class StressLensCacheTest {
             "countHrInWindow" -> windowCount
             "maxHrTsInWindow" -> windowMaxTs
             "hrSamples" -> { dayReads++; emptyList<Any>() }
+            "sleepSessions" -> emptyList<Any>()
             else -> throw UnsupportedOperationException("resolver touched $name")
         }
     }

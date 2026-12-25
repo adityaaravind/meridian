@@ -36,5 +36,5 @@ object ClockPrefs {
     /** Minutes since midnight as a time on the reader's clock: "14:30" or "2:30 PM". */
     fun timeLabel(context: Context, minutesOfDay: Int): String =
         LocalTime.MIDNIGHT.plusMinutes(minutesOfDay.toLong())
-            .format(DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(uses24Hour(context)), Locale.getDefault()))
+            .format(DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(uses24Hour(context)), Locale.US))
 }

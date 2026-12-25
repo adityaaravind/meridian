@@ -56,24 +56,24 @@ internal fun NightDetailHostCard(m: SleepModel, onMetricClick: (String) -> Unit 
 /** The night's other numbers. A percentage fills towards 100; the rest show where they sit among recent nights. */
 @Composable
 private fun MetricGrid(m: SleepModel, onMetricClick: (String) -> Unit = {}) {
-    fun tile(key: String, label: String, metric: Metric, preset: AuraPreset, value: String, unit: String, goal: Boolean) = BentoTile(
+    fun tile(key: String, label: String, metric: Metric, value: String, unit: String, goal: Boolean) = BentoTile(
         key = key, label = label, value = value, unit = unit, fraction = metric.latest?.let { (it / 100).coerceIn(0.0, 1.0) },
-        caption = null, spark = metric.series, preset = preset, tint = Color.White, hasValue = metric.latest != null, goal = goal,
+        caption = null, spark = metric.series, tint = Color.White, hasValue = metric.latest != null, goal = goal,
         spoken = "$label, $value $unit", onClick = { onMetricClick(key) },
     )
-    fun percent(key: String, label: String, metric: Metric, preset: AuraPreset) =
-        tile(key, label, metric, preset, metric.latest?.roundToInt()?.toString() ?: "--", "%", goal = true)
+    fun percent(key: String, label: String, metric: Metric) =
+        tile(key, label, metric, metric.latest?.roundToInt()?.toString() ?: "--", "%", goal = true)
     BentoGrid(
         listOf(
-            tile("sleep_debt", uiString(R.string.rest_short), m.sleepDebt, Aura.Heart, m.sleepDebt.latest?.let { durationText(it) } ?: "--", "", goal = false),
-            percent("efficiency", uiString(R.string.rest_efficiency), m.efficiency, Aura.Moss),
-            percent("consistency", uiString(R.string.rest_consistency), m.consistency, Aura.Indigo),
+            tile("sleep_debt", uiString(R.string.rest_short), m.sleepDebt, m.sleepDebt.latest?.let { durationText(it) } ?: "--", "", goal = false),
+            percent("efficiency", uiString(R.string.rest_efficiency), m.efficiency),
+            percent("consistency", uiString(R.string.rest_consistency), m.consistency),
             tile(
-                "hours_vs_needed", uiString(R.string.rest_slept_of, durationText((m.trendNeedHours.lastOrNull() ?: 8.0) * 60)), m.hoursVsNeeded, Aura.Rest,
+                "hours_vs_needed", uiString(R.string.rest_slept_of, durationText((m.trendNeedHours.lastOrNull() ?: 8.0) * 60)), m.hoursVsNeeded,
                 m.trendHours.lastOrNull()?.let { durationText(it * 60) } ?: "--", "", goal = true,
             ),
-            percent("restorative", uiString(R.string.rest_restorative), m.restorative, Aura.Hrv),
-            tile("respiratory", uiString(R.string.rest_breaths), m.respiratory, Aura.Resp, m.respiratory.latest?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "--", "", goal = false),
+            percent("restorative", uiString(R.string.rest_restorative), m.restorative),
+            tile("respiratory", uiString(R.string.rest_breaths), m.respiratory, m.respiratory.latest?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "--", "", goal = false),
         ),
         detailed = false,
     )
@@ -94,8 +94,9 @@ private fun MetricGrid(m: SleepModel, onMetricClick: (String) -> Unit = {}) {
 internal fun SleepDebtLedgerHostCard(m: SleepModel) {
     val ledger = m.sleepDebtLedger
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(uiString(R.string.rest_debt))
-        NoopCard(padding = Metrics.cardPadding, tint = Palette.restColor) {
+        NoopCard(tint = Palette.restColor) {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
+            CardHead(uiString(R.string.rest_debt))
             if (ledger.nightCount == 0) {
                 Text(
                     uiString(R.string.l10n_sleep_screen_no_nights_with_sleep_data_yet_fa71b6b3),
@@ -113,6 +114,7 @@ internal fun SleepDebtLedgerHostCard(m: SleepModel) {
                         fromZero = true, usual = ledger.needMin / 60, usualNote = R.string.debt_rule,
                     )
                 }
+            }
             }
         }
     }
@@ -140,7 +142,6 @@ internal fun StagesHostCard(m: SleepModel) {
     val s = m.stages
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         // Read-only header: the night's span label in the trailing slot — NO ◀/▶ nav controls.
-        SectionHeader("Stages", overline = "Last night", trailing = m.clockLabel)
         // Verbatim of the Sleep tab Hero's stage-chart block, read from the shared model with a null
         // session window (no clock axis) and no motion strip — the fractions/segments are identical.
         val subtitle = "${durationText(s.total)} in bed · ${m.efficiencyText} efficiency" +
@@ -224,9 +225,9 @@ internal fun StagesHostCard(m: SleepModel) {
 internal fun StagesVsTypicalHostCard(m: SleepModel) {
     val s = m.stages
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(uiString(R.string.rest_vs_usual))
         NoopCard(tint = Palette.restColor) {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
+                CardHead(uiString(R.string.rest_vs_usual))
                 StageRow("Deep", last = s.deep, typical = m.typicalDeepMin, color = Palette.sleepDeep)
                 StageRow("REM", last = s.rem, typical = m.typicalRemMin, color = Palette.sleepREM)
                 StageRow("Light", last = s.light, typical = m.typicalLightMin, color = Palette.sleepLight)
@@ -383,17 +384,6 @@ private fun SleepChartFooter(items: List<Pair<String, String>>) {
             }
         }
     }
-}
-
-// MARK: - Empty state
-
-@Composable
-internal fun SleepEmptyState() {
-    DataPendingNote(
-        title = uiString(R.string.l10n_sleep_screen_no_nights_here_yet_607248f5),
-        body = "No nights here yet. Import your WHOOP export in Data Sources to see " +
-            "every night, your sleep stages and trends straight away.",
-    )
 }
 
 // MARK: - Model + derivation (faithful to SleepView.swift)

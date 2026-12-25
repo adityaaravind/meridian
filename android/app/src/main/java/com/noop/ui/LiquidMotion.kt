@@ -5,6 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
@@ -48,13 +51,23 @@ object LiquidMotion : SensorEventListener {
     private val rotationMatrix = FloatArray(9)
     private val orientation = FloatArray(3)
 
+    /** The sensor runs while the calling view is on screen and the app is open: a composition also lives on in the background. */
+    @Composable
+    fun WhileVisible() {
+        val context = LocalContext.current
+        LifecycleStartEffect(context) {
+            acquire(context)
+            onStopOrDispose { release() }
+        }
+    }
+
     /**
      * Ref-counted start. Registers the rotation-vector listener on first acquire. A Context is required
      * on Android (unlike iOS); only the applicationContext is retained, so there is no Activity/Composable
-     * leak. Callers pair this with [release] from a DisposableEffect (iOS .onAppear/.onDisappear).
+     * leak. [WhileVisible] pairs it with [release].
      */
     @Synchronized
-    fun acquire(context: Context) {
+    private fun acquire(context: Context) {
         refCount += 1
         if (started) return
         val sm = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
@@ -71,7 +84,7 @@ object LiquidMotion : SensorEventListener {
 
     /** Ref-counted stop. Unregisters and resets tilt to level once the last liquid view leaves. */
     @Synchronized
-    fun release() {
+    private fun release() {
         refCount = max(0, refCount - 1)
         if (refCount != 0 || !started) return
         started = false

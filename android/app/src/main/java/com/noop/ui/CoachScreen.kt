@@ -264,7 +264,7 @@ private fun ProviderTile(name: String, chosen: Boolean, modifier: Modifier, onCl
     val shape = RoundedCornerShape(26.dp)
     Box(
         modifier.height(64.dp).liquidPress(press)
-            .then(if (chosen) Modifier.aura(Aura.Orchid, radius = 40.dp) else Modifier.matteGlass(shape))
+            .then(if (chosen) Modifier.aura(Aura.Orchid, radius = Metrics.cardRadius) else Modifier.matteGlass(shape))
             .selectable(chosen, press, indication = null, role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) { Text(name, style = NoopType.headline, color = if (chosen) Color.White else Palette.textSecondary, textAlign = TextAlign.Center, maxLines = 2) }

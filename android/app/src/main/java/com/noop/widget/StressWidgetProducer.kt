@@ -2,8 +2,11 @@ package com.noop.widget
 
 import com.noop.analytics.DaytimeStress
 import com.noop.data.WhoopRepository
+import com.noop.ui.StressPeak
 import com.noop.ui.selectedDaytimeStressMode
+import com.noop.ui.sleepWindows
 import com.noop.ui.stressLocalDayWindowContaining
+import com.noop.ui.stressPeak
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,8 @@ internal object StressWidgetProducer {
         val points: List<StressPoint>,
         val epochDay: Long,
         val activityMaskedHours: Int,
+        val scoredHours: Int = 0,
+        val tensest: StressPeak? = null,
     )
 
     /** What the last computation saw and produced, swapped in as ONE value.
@@ -47,8 +52,7 @@ internal object StressWidgetProducer {
         val fingerprint: String,
         val day: Long,
         val personalBaseline: Boolean,
-        val points: List<StressPoint>,
-        val activityMaskedHours: Int,
+        val curve: Curve,
     )
 
     /**
@@ -162,7 +166,9 @@ internal object StressWidgetProducer {
             val day = window.day.toEpochDay()
             val from = window.fromEpochSecond
 
-            val fingerprint = repo.hrUnionFingerprint(deviceId, from, nowSeconds)
+            // Sleep is left out of the day, and a night usually arrives after the heart rate it covers.
+            val asleep = sleepWindows(repo, deviceId, from, nowSeconds)
+            val fingerprint = repo.hrUnionFingerprint(deviceId, from, nowSeconds) + "|" + asleep.hashCode()
             // Fingerprint the same source union that hrSamplesUnion reads: a backfill under an archived
             // strap or canonical import must invalidate the curve even when the active strap is idle.
             // The source ids are part of the witness, so switching active sources cannot replay a
@@ -176,7 +182,7 @@ internal object StressWidgetProducer {
                 it.day == day && it.fingerprint == fingerprint
             }
             if (memoHit != null) {
-                return@runCatching Curve(memoHit.points, day, memoHit.activityMaskedHours)
+                return@runCatching memoHit.curve
             }
 
             val hr = repo.hrSamplesUnion(deviceId, from, nowSeconds, limit = 200_000)
@@ -198,6 +204,7 @@ internal object StressWidgetProducer {
                 DaytimeStress.analyze(
                     hr, rr, gravity, tzOffsetSeconds, mode,
                     includeTimeline = true,
+                    asleep = asleep,
                     // The half-step display series rather than the bare hours: same scored window,
                     // same reference, read twice as often, so the curve tracks the day instead of
                     // stepping through it. Coverage copy reads `activityMaskedHours` from the
@@ -211,12 +218,9 @@ internal object StressWidgetProducer {
                 StressPoint(ts = it.startTs, level = it.level, moving = it.maskedForActivity)
             }
 
-            memos = memos + (
-                personalBaseline to Memo(
-                    fingerprint, day, personalBaseline, points, result.activityMaskedHours,
-                )
-            )
-            Curve(points, day, result.activityMaskedHours)
+            val curve = Curve(points, day, result.activityMaskedHours, result.scored.size, stressPeak(result))
+            memos = memos + (personalBaseline to Memo(fingerprint, day, personalBaseline, curve))
+            curve
         }.getOrNull()
     }
 

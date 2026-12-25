@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
@@ -202,15 +201,14 @@ fun NoopButton(
                 modifier = Modifier.height(18.dp),
             )
         }
-        Text(
+        // A long label shrinks to fit: a button never cuts its own name off.
+        AutoSizeValue(
             text = text,
             style = NoopType.headline.copy(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.2.sp, // a hair of openness on the semibold face (iOS tracking 0.2)
             ),
             color = appearance.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

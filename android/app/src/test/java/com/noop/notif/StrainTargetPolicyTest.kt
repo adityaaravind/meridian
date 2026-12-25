@@ -66,13 +66,4 @@ class StrainTargetPolicyTest {
             ),
         )
     }
-
-    @Test fun copyUsesNoopWordingAndTheTarget() {
-        val (title, body) = StrainTargetPolicy.copy(target = 14)
-        // NOOP's own copy — must NOT reproduce WHOOP's decompiled strings.
-        assertTrue(title.contains("Optimal strain"))
-        assertFalse(title.contains("Target Strain Reached"))
-        assertTrue(body.contains("14"))
-        assertFalse(body.contains("for this activity"))
-    }
 }

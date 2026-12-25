@@ -45,16 +45,15 @@ object SleepGroupEdit {
      * Stage arrays are reclipped per fragment through the same [SleepWindowReclip] the single-row edit
      * uses, so a shortened fragment's hypnogram matches its new bounds instead of overhanging them.
      *
-     * Returns an empty plan when the window clears every fragment: that is a window disjoint from the whole
-     * night, which the editor's own confirm gate is there to catch, and silently deleting a night is never
-     * the right reading of a bed/wake correction.
+     * A window that clears every fragment moves the sleep there: the longest fragment takes the drawn bounds.
+     * The editor asks before it sends such a window for a night, and a nap is simply where the user puts it.
      */
     fun plan(group: List<SleepSession>, newStartTs: Long, newEndTs: Long): Plan {
         if (group.isEmpty() || newEndTs <= newStartTs) return Plan(emptyList(), emptyList())
         val ordered = group.sortedBy { it.effectiveStartTs }
-        val kept = ordered.filter { minOf(it.endTs, newEndTs) > maxOf(it.effectiveStartTs, newStartTs) }
         // Never let a bed/wake correction empty the night — see the doc above.
-        if (kept.isEmpty()) return Plan(emptyList(), emptyList())
+        val kept = ordered.filter { minOf(it.endTs, newEndTs) > maxOf(it.effectiveStartTs, newStartTs) }
+            .ifEmpty { listOf(ordered.maxBy { it.endTs - it.effectiveStartTs }) }
         val dropped = ordered - kept.toSet()
 
         val clipped = kept.mapIndexed { i, frag ->

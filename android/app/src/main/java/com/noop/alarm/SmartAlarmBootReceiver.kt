@@ -11,7 +11,7 @@ import android.content.Intent
  * would silently drop the alarm — exactly the failure the safety guarantee exists to prevent. On
  * BOOT_COMPLETED (and the OEM "quick boot" variant) we re-schedule the SAME persisted hard deadline
  * via [SmartAlarmScheduler.rearmPersisted], which no-ops if the alarm is disabled and moves on
- * to the next wake if that deadline passed while the phone was off.
+ * to the next wake if that deadline passed while the phone was off. A new time zone or clock re-schedules too.
  */
 class SmartAlarmBootReceiver : BroadcastReceiver() {
 
@@ -19,10 +19,16 @@ class SmartAlarmBootReceiver : BroadcastReceiver() {
         when (intent?.action) {
             Intent.ACTION_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
-            "com.htc.intent.action.QUICKBOOT_POWERON" -> {
+            "com.htc.intent.action.QUICKBOOT_POWERON",
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED -> {
+                val moved = intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED
                 runCatching {
-                    SmartAlarmScheduler.rearmPersisted(context, SmartAlarmStore.from(context))
+                    val store = SmartAlarmStore.from(context)
+                    // An alarm is a moment, not a time of day: after a flight 07:00 is another moment.
+                    if (!moved) SmartAlarmScheduler.rearmPersisted(context, store) else if (store.enabled) SmartAlarmScheduler.arm(context, store)
                 }
+                if (moved) runCatching { com.noop.touch.StrapTouch.arm() }
                 // Re-schedule the (non-critical) wind-down nudge too — inexact repeating alarms are
                 // cleared by a reboot on many OEMs, so re-arm from the user's earliest wake time.
                 runCatching {

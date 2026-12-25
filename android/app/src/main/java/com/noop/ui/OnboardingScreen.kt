@@ -1,5 +1,8 @@
 package com.noop.ui
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.noop.R
 import android.Manifest
 import android.content.pm.PackageManager
@@ -278,8 +281,11 @@ private fun StrapPage(viewModel: AppViewModel, allowed: Boolean) {
     // Setup connects without the foreground service. OnboardingScreen starts it at the end.
     val scan = rememberRequestScan { viewModel.connect(promoteService = false) }
     var started by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(allowed) {
-        val granted = blePermissions().all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+    // Read again on return, since the answer may have been changed on Android's own settings page.
+    val resumes by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val granted = remember(allowed, resumes, live) { blePermissions().all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
+    val refused = allowed && !granted
+    LaunchedEffect(granted) {
         if (granted && !started && !live.bonded && !live.connected && !live.scanning) {
             started = true
             viewModel.connect(promoteService = false)
@@ -290,12 +296,13 @@ private fun StrapPage(viewModel: AppViewModel, allowed: Boolean) {
         live.bonded -> uiString(R.string.onboarding_state_live_hr_unpaired)
         live.connected -> uiString(R.string.onboarding_state_connected_pairing)
         live.scanning -> uiString(R.string.onboarding_state_searching)
+        refused -> uiString(R.string.setup_not_allowed)
         else -> uiString(R.string.onboarding_state_ready_scan)
     }
     val lit by animateFloatAsState(if (live.bonded) 1f else 0f, tween(900), label = "bond")
     Box(Modifier.fillMaxWidth().aura(Aura.Azure, radius = 64.dp).padding(vertical = 26.dp), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(248.dp).drawBehind {
+            Modifier.size(if (LocalConfiguration.current.screenHeightDp < 760) 190.dp else 248.dp).drawBehind {
                 val r = size.minDimension / 2
                 val sweep = AuraClock.time * 26f
                 tickRing(center, r * 0.80f, r * 0.94f, 80) { i ->
@@ -337,7 +344,7 @@ private fun StrapPage(viewModel: AppViewModel, allowed: Boolean) {
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            uiString(if (live.scanning || live.connected) R.string.l10n_onboarding_screen_stop_9e253470 else R.string.onboarding_rescan),
+            uiString(if (refused) R.string.setup_allow_bluetooth else if (live.scanning || live.connected) R.string.l10n_onboarding_screen_stop_9e253470 else R.string.onboarding_rescan),
             style = NoopType.subhead, color = Palette.textPrimary,
         )
     }
@@ -356,28 +363,37 @@ private fun YouPage() {
     var age by remember { mutableIntStateOf(profile.age) }
     var weight by remember { mutableStateOf(profile.weightKg) }
     var height by remember { mutableStateOf(profile.heightCm) }
-    var sex by remember { mutableStateOf(profile.sex) }
+    var sex by remember { mutableStateOf(profile.sex.takeIf { profile.sexKnown }) }
+    // A preset is shown in grey until it is dragged or tapped, and stays unset if it never is.
+    var ageSet by rememberSaveable { mutableStateOf(false) }
+    var weightSet by remember { mutableStateOf(profile.weightKnown) }
+    var heightSet by remember { mutableStateOf(profile.heightKnown) }
+
+    Text(uiString(R.string.setup_grey_numbers), style = NoopType.subhead, color = Palette.textPrimary.copy(alpha = 0.85f), modifier = Modifier.padding(horizontal = 10.dp))
 
     val ageName = uiString(R.string.l10n_onboarding_screen_age_ff9f1ff3)
-    MeasureCard(ageName, "$age", uiString(R.string.onboarding_years)) {
-        RulerPicker(age - 13, 88, { age = it + 13; profile.setAge(age) }, ageName, uiString(R.string.onboarding_age_accessibility, age), longEvery = 10)
+    fun setAge(v: Int) { age = v; ageSet = true; profile.setAge(v) }
+    MeasureCard(ageName, "$age", uiString(R.string.onboarding_years), ageSet, { setAge(age) }) {
+        RulerPicker(age - 13, 88, { setAge(it + 13) }, ageName, uiString(R.string.onboarding_age_accessibility, age), longEvery = 10)
     }
     val weightName = uiString(R.string.l10n_onboarding_screen_weight_69c0b815)
     val weightText = UnitFormatter.massFromKilograms(weight, units)
-    MeasureCard(weightName, weightText.substringBefore(' '), weightText.substringAfter(' ', "")) {
+    fun setWeight(v: Double) { weight = v; weightSet = true; profile.weightKg = v }
+    MeasureCard(weightName, weightText.substringBefore(' '), weightText.substringAfter(' ', ""), weightSet, { setWeight(weight) }) {
         RulerPicker(
-            ((weight - 30.0) * 2).roundToInt().coerceIn(0, 440), 441, { weight = 30.0 + it / 2.0; profile.weightKg = weight },
+            ((weight - 30.0) * 2).roundToInt().coerceIn(0, 440), 441, { setWeight(30.0 + it / 2.0) },
             weightName, weightText, longEvery = 10, stepWidth = 8.dp,
         )
     }
     val heightName = uiString(R.string.l10n_onboarding_screen_height_3f608b49)
     val heightText = UnitFormatter.heightFromCentimeters(height, units)
-    MeasureCard(heightName, if (units == UnitSystem.METRIC) heightText.substringBefore(' ') else heightText, if (units == UnitSystem.METRIC) "cm" else "") {
-        RulerPicker((height.roundToInt() - 120).coerceIn(0, 110), 111, { height = (it + 120).toDouble(); profile.heightCm = height }, heightName, heightText, longEvery = 10)
+    fun setHeight(v: Double) { height = v; heightSet = true; profile.heightCm = v }
+    MeasureCard(heightName, if (units == UnitSystem.METRIC) heightText.substringBefore(' ') else heightText, if (units == UnitSystem.METRIC) "cm" else "", heightSet, { setHeight(height) }) {
+        RulerPicker((height.roundToInt() - 120).coerceIn(0, 110), 111, { setHeight((it + 120).toDouble()) }, heightName, heightText, longEvery = 10)
     }
     BeadChoice(
-        ONBOARDING_SEX_OPTIONS, ONBOARDING_SEX_OPTIONS.firstOrNull { it.tag == sex } ?: ONBOARDING_SEX_OPTIONS[0], { uiString(it.labelRes) },
-        { sex = it.tag; profile.sex = it.tag }, Modifier.fillMaxWidth().semantics { contentDescription = uiString(R.string.onboarding_sex) }, tint = YOU_TINT,
+        SEX_OPTIONS.map { it.tag }, sex, { tag -> uiString(SEX_OPTIONS.first { it.tag == tag }.labelRes) },
+        { sex = it; profile.sex = it }, Modifier.fillMaxWidth().semantics { contentDescription = uiString(R.string.onboarding_sex) }, tint = YOU_TINT,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val both = listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)
@@ -390,13 +406,14 @@ private fun YouPage() {
     }
 }
 
-/** A measurement: its name, the figure in dots and the ruler that sets it. */
+/** A measurement: its name, the figure in dots and the ruler that sets it. A tap keeps the figure as it stands. */
 @Composable
-private fun MeasureCard(name: String, figure: String, unit: String, ruler: @Composable () -> Unit) {
+private fun MeasureCard(name: String, figure: String, unit: String, set: Boolean, onKeep: () -> Unit, ruler: @Composable () -> Unit) {
+    val ink = Color.White.copy(alpha = if (set) 1f else 0.4f)
     Column(Modifier.fillMaxWidth().aura(Aura.Orchid, radius = 44.dp).padding(top = 14.dp, bottom = 6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onKeep).padding(horizontal = 24.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = AuraType.cardTitle, color = Color.White, modifier = Modifier.weight(1f))
-            Text(figure, style = AuraType.dot(40f), color = Color.White, maxLines = 1)
+            Text(figure, style = AuraType.dot(40f), color = ink, maxLines = 1)
             if (unit.isNotEmpty()) Text(unit, style = NoopType.subhead, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 6.dp, top = 12.dp))
         }
         ruler()
@@ -572,10 +589,3 @@ private fun LookCard(name: String, tokens: PaletteTokens, chosen: Boolean, modif
     }
 }
 
-private data class OnboardingSexOption(val tag: String, val labelRes: Int)
-
-private val ONBOARDING_SEX_OPTIONS = listOf(
-    OnboardingSexOption("male", R.string.onboarding_male),
-    OnboardingSexOption("female", R.string.onboarding_female),
-    OnboardingSexOption("nonbinary", R.string.onboarding_other),
-)

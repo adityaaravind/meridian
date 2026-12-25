@@ -89,14 +89,14 @@ class SleepGroupEditTest {
         assertEquals(only.startTs, plan.clipped[0].startTs)
     }
 
-    /**
-     * A window that clears the whole night is refused outright. A bed/wake correction should never be read
-     * as "delete this night", and the editor's own confirm gate exists to catch a disjoint window first.
-     */
-    @Test fun aWindowMissingTheNightEntirelyChangesNothing() {
-        val plan = SleepGroupEdit.plan(splitNight(), t0 + 20 * h, t0 + 22 * h)
-        assertTrue(plan.clipped.isEmpty())
-        assertTrue(plan.dropped.isEmpty())
+    /** "Move anyway": the longest part goes to the new window and nothing is left behind twice. */
+    @Test fun aWindowMissingTheNightEntirelyMovesIt() {
+        val night = splitNight()
+        val plan = SleepGroupEdit.plan(night, t0 + 20 * h, t0 + 22 * h)
+        val moved = plan.clipped.single()
+        assertEquals(night.maxOf { it.endTs - it.startTs }, night.single { it.startTs == moved.startTs }.let { it.endTs - it.startTs })
+        assertEquals(t0 + 20 * h to t0 + 22 * h, moved.effectiveStartTs to moved.endTs)
+        assertEquals(night.size - 1, plan.dropped.size)
     }
 
     /** An inverted window is refused rather than persisted as a phantom night. */

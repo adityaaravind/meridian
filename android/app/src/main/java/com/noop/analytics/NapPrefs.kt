@@ -4,8 +4,7 @@ import android.content.Context
 
 /**
  * NapPrefs — the small on-device pref surface for on-device short-nap detection (reimplemented from
- * @cbarrado's PR #569 under NoopApp identity). Single toggle plus the conservative thresholds, all
- * opt-in / manual-first (the feature defaults OFF). SharedPreferences-backed via the shared "noop_prefs"
+ * @cbarrado's PR #569 under NoopApp identity). Single toggle plus the conservative thresholds. SharedPreferences-backed via the shared "noop_prefs"
  * store, single-user, on-device — nothing here leaves the device.
  *
  * Kept tiny and dependency-free (Context only) so the BLE-layer hook can read [config] without pulling in
@@ -21,8 +20,8 @@ object NapPrefs {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Feature toggle (default OFF — opt-in, manual-first). */
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
+    /** Feature toggle, on until switched off. */
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(context: Context, on: Boolean) =
         prefs(context).edit().putBoolean(KEY_ENABLED, on).apply()

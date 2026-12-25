@@ -1,0 +1,183 @@
+# What Meridian says in its notifications, one line each, grouped by moment. English only.
+# Rules: 8 to 42 characters, so the whole line fits on a closed notification. No numbers. No links or @names. Nothing about illness, weight or looks. No guilt.
+# The joke is only the title. The facts stand in the text below it and come from the app.
+
+[good_night]
+Slept like a phone on a charger.
+Your pillow is asking for a raise.
+Well rested. Suspiciously well rested.
+Gold medal in lying down.
+You and the bed. A love story.
+Fully rested. Nobody is safe today.
+That was sleep. The premium kind.
+Your blanket did excellent work.
+Even your alarm was impressed.
+Whatever you did last night, do it again.
+You slept. The world waited. Fair deal.
+Good news from the horizontal department.
+Your bed left a five star review.
+Sleep like that should come with a trophy.
+Morning. You look like someone who slept.
+Dreams delivered. No signature needed.
+Your mattress wants to be friends.
+Bed one, stress nil.
+
+[okay_night]
+Not your best night. Not your worst.
+Half hero, half zombie.
+Coffee will cover the rest.
+Decent sleep. We have seen you do better.
+A solid maybe of a night.
+Your sleep did the group project alone.
+The night was fine. Fine is a word.
+You slept like a cat. Often, but briefly.
+Average sleep. Above average excuses.
+The bed did its part. Just saying.
+That night was a rough draft.
+Good enough for emails. Barely.
+Sleep loaded. Some files are missing.
+Not bad. The pillow says it can do more.
+You closed your eyes. It is a start.
+The night gets a nod. Not applause.
+Battery says medium. So do we.
+Somewhere between a nap and a night.
+
+[rough_night]
+We need to talk about last night.
+Your pillow filed a complaint.
+That was not a night. That was a blink.
+Sleep called. You let it ring.
+The ceiling is well studied by now.
+Your bed says you barely stopped by.
+That was the trailer. Where is the film?
+You and sleep are on a break, apparently.
+Today, coffee is a colleague.
+The night left without saying goodbye.
+The night was there. You were not.
+Your blanket feels underused.
+Sleep: seen, not answered.
+Be nice to the coffee machine today.
+The moon says hi. You two talked a lot.
+A short night. A long list of excuses.
+Your dreams are still buffering.
+Easy does it today. Heroes nap too.
+
+[walk]
+Your shoes think you moved out.
+The fridge is not a destination.
+Your legs called. They miss you.
+Somewhere a dog out-walks you.
+The chair has you surrounded.
+Outside still exists. We checked.
+Your sofa needs some alone time.
+Walking: scrolling, but with your legs.
+Take the stairs. The lift needs a break.
+A tiny walk. Tell no one. Come back smug.
+Your steps are on strike. Negotiate.
+The door is not only for deliveries.
+Your shoes collect dust and opinions.
+Go outside. The graphics are amazing.
+Even your chair wants you to stand up.
+Lost: two legs. Last seen under a desk.
+Good ideas live around the block.
+Walk now, thank yourself on the sofa.
+
+[water]
+Coffee is made of water. Nice try.
+Your plant drank more than you today.
+A glass of water will not drink itself.
+The glass on your desk feels ignored.
+Be like a cactus. But drink more.
+Water: the original energy drink.
+Your glass is empty. It noticed.
+The tap works. Just so you know.
+Ice cubes count. Eventually.
+You are mostly water. Top up.
+The kitchen is close. The water is closer.
+Hydrate. The plot needs you.
+Somewhere a camel is judging you.
+Tea is water with a job. That counts.
+One sip for you, one sip for the road.
+Your water bottle feels like decoration.
+Rain got more water in today than you did.
+Free refill. At home. Right now.
+
+[calm]
+Your thoughts have too many tabs open.
+Shoulders down. They are not earrings.
+Do nothing. Professionally.
+Your inbox will survive without you.
+Unclench your jaw. Yes, right now.
+Breathe in. Meetings out.
+Try turning yourself off and on again.
+A coffee break. But without the coffee.
+Sit down. Close your eyes. Look busy.
+The world can hold its own bag for once.
+A pause. The one button nobody presses.
+You breathe anyway. Now do it in style.
+Nothing is urgent for a few breaths.
+Your mind is a browser. Close a window.
+Be a potato. But a mindful one.
+Quiet time. The group chat can wait.
+Thoughts may leave. They know the door.
+Slow is a speed too.
+
+[journal]
+Today happened. Any proof?
+Dear diary, my user is ignoring me.
+The journal is empty. Suspicious.
+What ruins your sleep? Suspect one: you.
+Was it the coffee? Note it, detective.
+Your memory is not a backup.
+Tell the journal. It keeps secrets.
+A few taps. Less effort than reading this.
+Confess to the late snack. No judgement.
+The journal has questions. Only easy ones.
+Future you wants to know about today.
+Evidence needed: what did you do today?
+Log it now, forget it later.
+You know old song lyrics. But yesterday?
+History is written by those who tap.
+The journal is all ears. And buttons.
+Yes or no questions only. You can do this.
+What helps you sleep? Let us find out.
+
+[bed]
+One more episode. You said that yesterday.
+Your bed is open. No reservation needed.
+Future you is begging. Go to bed.
+Put the phone down. Yes, this one.
+The bed misses you. It said so.
+Tomorrow starts tonight. Sadly true.
+Nothing good happens in the next episode.
+Your pillow is ready. Be like your pillow.
+The internet will be there tomorrow.
+Lights down. Curtain. Good show today.
+Bedtime. The adult kind of party.
+End of the day. Please recycle.
+The sofa is not a bed. Ask your neck.
+Sleep is free. Take as much as you like.
+Close the fridge. Then close your eyes.
+Clever people are going to bed. You?
+The moon is on shift. You can go.
+You yawn. We notify. Same message.
+
+[away]
+Your strap and I talked. About you.
+Did we say something wrong?
+It is quiet here. Too quiet.
+Long time no tap.
+We kept your seat warm.
+Remember us? Dots, good intentions.
+Your strap is telling strangers about you.
+We are not mad. We are a notification.
+Still here. Looking pretty. Alone.
+You wear the strap. We draw the dots.
+Come back. The dots get lonely.
+Your days kept going. Come and look.
+We have your last days. Have a look.
+Miss us? Do not answer that.
+Come in. You can keep your shoes on.
+Your bars grew up without you.
+Knock knock. It is your wrist.
+Plot twist: you open the app.

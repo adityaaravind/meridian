@@ -52,6 +52,7 @@ enum class BreathGoal(@StringRes val title: Int, val preset: AuraPreset, val flo
 
     companion object {
         private const val KEY_LAST = "breathe.lastTechnique"
+        private const val KEY_LENGTH = "breathe.lastLength"
 
         fun of(id: String): BreathGoal = entries.first { id in it.ids }
 
@@ -68,7 +69,11 @@ enum class BreathGoal(@StringRes val title: Int, val preset: AuraPreset, val flo
             NoopPrefs.of(context).getString(KEY_LAST, null)?.takeIf { id -> entries.any { id in it.ids } && BreathProtocolCatalog.protocolById(id) != null }
                 ?: forHour(LocalTime.now().hour).let { if (it == Energy) Focus else it }.ids.first()
 
-        fun remember(context: Context, id: String) = NoopPrefs.of(context).edit().putString(KEY_LAST, id).apply()
+        /** How long the last session was set to, as the name of its choice. */
+        fun lastLength(context: Context): String? = NoopPrefs.of(context).getString(KEY_LENGTH, null)
+
+        fun remember(context: Context, id: String, length: String) =
+            NoopPrefs.of(context).edit().putString(KEY_LAST, id).putString(KEY_LENGTH, length).apply()
     }
 }
 
@@ -77,7 +82,7 @@ enum class BreathGoal(@StringRes val title: Int, val preset: AuraPreset, val flo
 internal fun TechniqueCard(p: BreathProtocol, preset: AuraPreset, chosen: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     Column(
-        modifier.liquidPress(press).height(150.dp).aura(preset, radius = 44.dp)
+        modifier.liquidPress(press).height(150.dp.forText).aura(preset, radius = Metrics.cardRadius)
             .clickable(press, indication = null, role = Role.RadioButton, onClick = onPick).semantics { selected = chosen }.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -87,7 +92,7 @@ internal fun TechniqueCard(p: BreathProtocol, preset: AuraPreset, chosen: Boolea
         Row(Modifier.fillMaxWidth()) {
             Text(
                 if (p.stages.isEmpty()) uiString(R.string.l10n_breathe_screen_guided_k9l0m1n2) else p.stages.joinToString("-") { secondsShort(it.durationMs) },
-                style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.8f), maxLines = 1, modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis,
+                style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.8f), maxLines = 2, modifier = Modifier.weight(1f),
             )
             Text(uiString(R.string.mind_minutes, p.recommendedDurationMs / 60_000), style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
         }

@@ -27,15 +27,49 @@ class StrapTouchTest {
         assertEquals(at("2026-12-25T22:00"), next("2026-12-25T02:00", 60, 22, 2))
     }
 
+    /** The strap drops a buzz that arrives while the last one still runs. */
+    private fun noneIsSwallowed(steps: List<Pair<Int, Int>>) = steps.zipWithNext().all { (a, b) -> b.first - a.first >= TouchTalk.busyMs(a.second) }
+
     @Test
     fun everyPatternCanBeToldApartOnTheWrist() {
-        BuzzPattern.entries.forEach { p -> assertTrue(p.name, p.steps.zipWithNext().all { (a, b) -> b.first - a.first >= 600 }) }
+        BuzzPattern.entries.forEach { p -> assertTrue(p.name, noneIsSwallowed(p.steps)) }
+        assertTrue(noneIsSwallowed(TouchTalk.breathe))
         assertEquals(BuzzPattern.entries.size, BuzzPattern.entries.map { it.steps }.toSet().size)
+    }
+
+    @Test
+    fun theWakeAlarmNeverBuzzesIntoItsOwnLastBuzz() {
+        val (start, loops) = BuzzPattern.Rising.steps.last()
+        assertTrue(start + TouchTalk.busyMs(loops) < StrapTouch.WAKE_EVERY_MS)
     }
 
     @Test
     fun aChoiceFromAnOlderVersionStillCounts() {
         listOf("NONE", "BUZZ_BACK", "MARK_MOMENT", "SLEEP_MARK", "HAPTIC_CLOCK").forEach { assertEquals(it, DoubleTapAction.fromRaw(it).name) }
         assertEquals(DoubleTapAction.NONE, DoubleTapAction.fromRaw("gone"))
+    }
+
+    @Test
+    fun aNumberIsLongFivesThenShortOnes() {
+        fun loops(vararg n: Int) = TouchTalk.steps(n.toList()).map { it.second }
+        assertEquals(listOf(4, 1, 1), loops(7))
+        assertEquals(listOf(4, 1, 1, 1, 1), loops(6, 3))
+        assertEquals(listOf(4, 4), loops(10))
+        assertEquals(listOf(TouchTalk.NOTHING), loops(0))
+        for (n in 1..20) assertTrue("$n", noneIsSwallowed(TouchTalk.steps(listOf(n, 3))))
+    }
+
+    @Test
+    fun hoursAndTheClockComeInQuarters() {
+        assertEquals(listOf(6, 3), TouchTalk.hours(6 * 60 + 43))
+        assertEquals(listOf(7, 0), TouchTalk.hours(6 * 60 + 55))
+        assertEquals(listOf(12, 1), TouchTalk.clock(12))
+        assertEquals(listOf(3, 0), TouchTalk.clock(14 * 60 + 55))
+        assertEquals(listOf(12, 0), TouchTalk.clock(23 * 60 + 58))
+    }
+
+    @Test
+    fun practiceAlwaysOffersTheRightNumberOnce() = (1..10).forEach { n ->
+        TouchTalk.choices(n).let { assertEquals(3, it.toSet().size); assertTrue(n in it) }
     }
 }

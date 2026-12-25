@@ -495,4 +495,27 @@ class DaytimeStressTest {
             suppressed > normal,
         )
     }
+
+    /** A late sleeper: asleep until eleven at 52 bpm, then an even day at 80. Without the sleep windows every waking hour reads high. */
+    @Test
+    fun hoursAsleepAreNeitherScoredNorTheDaysCalm() {
+        fun hour(h: Int, bpm: Int) = (0 until 360).map { HrSample("t", h * 3600L + it * 10L, bpm + it % 3) }
+        val hr = (6..10).flatMap { hour(it, 52) } + (11..18).flatMap { hour(it, 80 + it % 2 * 4) }
+        val before = DaytimeStress.analyze(hr, emptyList())
+        val after = DaytimeStress.analyze(hr, emptyList(), asleep = listOf(3 * 3600L..11 * 3600L - 1))
+        assertEquals(13, before.scored.size)
+        assertEquals((11..18).toList(), after.scored.map { it.hour })
+        assertTrue("an even day has calm hours in it", after.scored.count { it.level!! < 2.0 } >= 4)
+        assertTrue("before, every hour awake read as high", before.scored.filter { it.hour >= 11 }.all { it.level!! > 2.0 })
+    }
+
+    /** Awake for the last twelve minutes of the hour from seven: too little of it to put a level on seven o'clock. */
+    @Test
+    fun anHourMostlySleptThroughIsLeftOut() {
+        fun hour(h: Int, bpm: Int) = (0 until 360).map { HrSample("t", h * 3600L + it * 10L, bpm + it % 3) }
+        val hr = hour(6, 52) + hour(7, 60) + (8..16).flatMap { hour(it, 80 + it % 2 * 4) }
+        val day = DaytimeStress.analyze(hr, emptyList(), asleep = listOf(3 * 3600L..7 * 3600L + 48 * 60), includeTimeline = true)
+        assertEquals((8..16).toList(), day.scored.map { it.hour })
+        assertTrue(day.timeline.all { it.startTs >= 7 * 3600L + 1800 })
+    }
 }

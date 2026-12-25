@@ -571,8 +571,12 @@ object WorkoutMerge {
         WorkoutSource.WHOOP, WorkoutSource.APPLE, WorkoutSource.LIFTING, WorkoutSource.ACTIVITY_FILE -> false
     }
 
-    /** True when a set of selected rows can be merged: two or more, and every one is mergeable. */
-    fun canMerge(rows: List<WorkoutRow>): Boolean = rows.size >= 2 && rows.all { isMergeable(it) }
+    /** A longer break than this makes two workouts, not one that was split. */
+    private const val MAX_BREAK_S = 3_600L
+
+    /** True when a set of selected rows can be merged: two or more, every one mergeable, and no long break between them. */
+    fun canMerge(rows: List<WorkoutRow>): Boolean = rows.size >= 2 && rows.all { isMergeable(it) } &&
+        rows.sortedBy { it.startTs }.zipWithNext().all { (a, b) -> b.startTs - a.endTs <= MAX_BREAK_S }
 
     /**
      * The sport the merge should carry: the most-frequent non-"detected" sport across the inputs (ties

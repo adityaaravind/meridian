@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Alarm
@@ -169,7 +170,8 @@ internal enum class Destination(
     MindPlayer(PLAYER_ROUTE, R.string.nav_meditate, Icons.Filled.SelfImprovement),
 
     // Group: Activity
-    Workouts("workouts", R.string.nav_workouts, Icons.Filled.FitnessCenter),
+    Workouts("workouts", R.string.nav_workouts, Icons.AutoMirrored.Filled.DirectionsRun),
+    Strength("strength", R.string.nav_strength, Icons.Filled.FitnessCenter),
     Trends("trends", R.string.nav_trends, Icons.AutoMirrored.Filled.TrendingUp),
     // Opened from a card on Trends, or on Home on a Monday; {week} counts back from this week (0, -1, ...).
     WeeklyStory("weekly_story/{week}", R.string.story_title, Icons.Filled.AutoAwesome),
@@ -230,8 +232,6 @@ internal enum class Destination(
     // The strap, the data and the app's own settings. Opened from the picture at the top of Now.
     More("more", R.string.room_you, Icons.Filled.Tune);
 
-    /** A page with its own way out, which leaves no room for the bottom bar. */
-    val fillsScreen: Boolean get() = this == WeeklyStory || this == MindPlayer
 
     companion object {
         /** Resolve the destination owning the current back-stack route (defaults to Today). */
@@ -512,6 +512,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
     // and on a foldable unfolding. The Scaffold slot used to measure it for us; a constant here would put
     // content behind the bar on exactly the devices the report came from. One extra layout pass at
     // startup, then stable.
+    // Only in the rooms: every other page has Back, and often a button of its own where the bar would float.
+    val barHere = BottomBarStyleStore.previewPinned || BottomBarStyleStore.rooms.any { it.dest == current }
     var barHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val barHeight = with(density) { barHeightPx.toDp() }
@@ -561,7 +563,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                 // destination is lost without the drawer.
                 // DEFAULT path: the shipped reserved slot, unchanged. Empty only when the overlay is
                 // on, where the bar is drawn below as a sibling and the slot must reserve nothing.
-                if (!BottomBarStyleStore.overlay && !current.fillsScreen) {
+                if (!BottomBarStyleStore.overlay && barHere) {
                     RoomBar(
                         current = room,
                         onPlayer = { nav.navigate(PLAYER_ROUTE) { launchSingleTop = true } },
@@ -622,6 +624,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                         updateStore = updateStore,
                         // The picture at the top opens You, the page about the app; the photo is set in Settings there.
                         onOpenSettings = { nav.navigate(Destination.More.route) },
+                        onOpenProfile = { nav.navigate(Destination.Settings.route) },
                         // The opt-in Hydration card (only shown when Hydration tracking is on) pushes its
                         // detail. A normal push so the back-stack returns to Today.
                         onOpenHydration = { nav.openFromCard(Destination.Hydration.route) },
@@ -629,6 +632,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                         // matching iOS. Stress + the vitals are pushes; Sleep is a top-level tab switch.
                         onOpenStress = { nav.openFromCard(Destination.Stress.route) },
                         onOpenStory = { nav.openFromCard("weekly_story/$it") },
+                        onOpenLive = { nav.navigate(Destination.Live.route) },
                         onOpenPractice = { nav.openFromCard((if (it == com.noop.mind.Practice.Breathe) Destination.Breathe else Destination.Meditate).route) },
                         onOpenHealth = { nav.openFromCard(Destination.Health.route) },
                         // Every metric/vital card opens its OWN focused detail trend (vital_detail/<key>),
@@ -707,6 +711,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                 composable(Destination.Explore.route) { TrendsExploreScreen(viewModel) }
                 composable(Destination.Automations.route) { AutomationsScreen(viewModel) }
                 composable(Destination.SmartAlarm.route) { SmartAlarmScreen(viewModel) }
+                composable(Destination.Strength.route) { StrengthScreen(viewModel) }
                 composable(Destination.Workouts.route) { WorkoutsScreen(viewModel) }
                 composable(Destination.Intelligence.route) { IntelligenceScreen(viewModel) }
 
@@ -861,7 +866,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
         // TalkBack could focus a bar nobody can see and a tap could land on a control that is not there.
         // Dropping it at the end of the animation removes both. Safe precisely because it is an overlay —
         // it reserves no space, so composing or not composing it never reflows content.
-        if (BottomBarStyleStore.overlay && barPresent && !current.fillsScreen) RoomBar(
+        if (BottomBarStyleStore.overlay && barPresent && barHere) RoomBar(
             current = room,
             onPlayer = { nav.navigate(PLAYER_ROUTE) { launchSingleTop = true } },
             onPick = { room ->
@@ -1048,6 +1053,13 @@ private fun NavBackStackEntry.openedRoute(): String? = destination.route?.let { 
 
 private val LocalNav = staticCompositionLocalOf<NavHostController> { error("no nav") }
 private val LocalTopInset = compositionLocalOf { 0.dp }
+
+/** The way on from a page that is empty because nothing was imported. */
+@Composable
+internal fun OpenDataSources() {
+    val nav = LocalNav.current
+    QuietButton(uiString(R.string.nav_data_sources)) { nav.navigate(Destination.DataSources.route) }
+}
 
 /** Every screen of the app: below the status bar, in the colours of its own group, able to grow out of a card. */
 private fun NavGraphBuilder.composable(

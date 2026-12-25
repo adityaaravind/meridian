@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Slept like a phone on a charger.</item>
+        <item>Your pillow is asking for a raise.</item>
+        <item>Well rested. Suspiciously well rested.</item>
+        <item>Gold medal in lying down.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Not your best night. Not your worst.</item>
+        <item>Half hero, half zombie.</item>
+        <item>Coffee will cover the rest.</item>
+        <item>Decent sleep. We have seen you do better.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>We need to talk about last night.</item>
+        <item>Your pillow filed a complaint.</item>
+        <item>That was not a night. That was a blink.</item>
+        <item>Sleep called. You let it ring.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Your shoes think you moved out.</item>
+        <item>The fridge is not a destination.</item>
+        <item>Your legs called. They miss you.</item>
+        <item>Somewhere a dog out-walks you.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>Coffee is made of water. Nice try.</item>
+        <item>Your plant drank more than you today.</item>
+        <item>A glass of water will not drink itself.</item>
+        <item>The glass on your desk feels ignored.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>Your thoughts have too many tabs open.</item>
+        <item>Shoulders down. They are not earrings.</item>
+        <item>Do nothing. Professionally.</item>
+        <item>Your inbox will survive without you.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>Today happened. Any proof?</item>
+        <item>Dear diary, my user is ignoring me.</item>
+        <item>The journal is empty. Suspicious.</item>
+        <item>What ruins your sleep? Suspect one: you.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>One more episode. You said that yesterday.</item>
+        <item>Your bed is open. No reservation needed.</item>
+        <item>Future you is begging. Go to bed.</item>
+        <item>Put the phone down. Yes, this one.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Your strap and I talked. About you.</item>
+        <item>Did we say something wrong?</item>
+        <item>It is quiet here. Too quiet.</item>
+        <item>Long time no tap.</item>
+    </string-array>
+</resources>

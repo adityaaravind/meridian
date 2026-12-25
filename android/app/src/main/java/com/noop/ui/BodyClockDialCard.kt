@@ -108,6 +108,7 @@ fun BodyClockDialCard(
                 }
             }
 
+            val turn = pointerTurn(1f, key = actualBedHour to actualWakeHour).toDouble()
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -222,7 +223,13 @@ fun BodyClockDialCard(
                 // the card exists for. A dash also reads without relying on colour at all.
                 arc(reference, ideal.bedHour, ideal.wakeHour,
                     hue.copy(alpha = 0.55f), 7.dp.toPx(), dashed = true)
-                arc(night, actualBedHour, actualWakeHour, hue, 9.dp.toPx(), dashed = false)
+                val hand = actualBedHour + sweepHours(actualBedHour, actualWakeHour) * turn
+                arc(night, actualBedHour, hand % 24.0, hue, 9.dp.toPx(), dashed = false)
+                // The pointer runs through the night and stops at the wake time. It stays inside the night's
+                // band, clear of the numerals and the reference arc.
+                val turned = Math.toRadians(hourAngleDegrees(hand))
+                fun onHand(r: Float) = Offset(centre.x + (cos(turned) * r).toFloat(), centre.y + (sin(turned) * r).toFloat())
+                drawLine(Aura.Lime, onHand(night - 8.dp.toPx() * scale), onHand(night + 8.dp.toPx() * scale), 3.2.dp.toPx(), StrokeCap.Round)
 
                 // A marker at sleep ONSET. Without it the night arc has two indistinguishable ends and
                 // the reader has to work out which way round the day runs before the picture means

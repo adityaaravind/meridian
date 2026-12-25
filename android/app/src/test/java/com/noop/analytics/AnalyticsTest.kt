@@ -41,11 +41,14 @@ class AnalyticsTest {
     /** One missed beat doubles an interval. The live figure must stay near the real beat-to-beat change. */
     @Test
     fun liveRmssd_ignoresAMissedBeat() {
-        val steady = listOf(840, 860, 840, 860, 840, 860, 840, 860)
+        val steady = List(24) { if (it % 2 == 0) 840 else 860 }
         val withGap = steady.take(4) + 1700 + steady.drop(4)
         assertEquals(20.0, HrvAnalyzer.liveRmssd(steady)!!, 1e-9)
         assertEquals(20.0, HrvAnalyzer.liveRmssd(withGap)!!, 1e-9)
-        assertEquals(null, HrvAnalyzer.liveRmssd(listOf(840, 860)))
+        // Too few beats, or a wrist that moves: no number instead of a wrong one.
+        assertEquals(null, HrvAnalyzer.liveRmssd(steady.take(19)))
+        assertEquals(null, HrvAnalyzer.liveRmssd(steady.flatMap { listOf(it, 1700) }))
+        assertEquals(null, HrvAnalyzer.liveRmssd(emptyList()))
     }
 
     /** The strap can send the same beats on two channels. Only one of them may feed the live reading. */

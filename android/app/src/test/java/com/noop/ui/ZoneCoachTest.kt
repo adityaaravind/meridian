@@ -51,4 +51,16 @@ class ZoneCoachTest {
         assertEquals(0, zoneCoachBuzzLoops(previousZone = 1, zone = 0, recoveryEnabled = true))
         assertEquals(0, zoneCoachBuzzLoops(previousZone = 0, zone = 1, recoveryEnabled = true))
     }
+
+    private fun buzzes(vararg zones: Int): List<Int> {
+        var held = -1
+        return zones.map { z -> zoneCoachBuzzLoops(held, z, recoveryEnabled = true).also { held = zoneCoachHold(held, z) } }.filter { it > 0 }
+    }
+
+    @Test
+    fun aPulseAtAnEdgeDoesNotBuzzAgainAndAgain() {
+        assertEquals(emptyList<Int>(), buzzes(1, 2, 1, 2, 1, 2, 1))
+        assertEquals(listOf(3), buzzes(3, 4, 5, 4, 5, 4, 5))
+        assertEquals(listOf(3, 3, 1), buzzes(1, 2, 3, 4, 5, 4, 3, 4, 5, 4, 3, 2, 3, 2, 1, 2, 1))
+    }
 }

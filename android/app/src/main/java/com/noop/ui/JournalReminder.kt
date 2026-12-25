@@ -3,22 +3,12 @@ package com.noop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.data.DailyMetric
@@ -49,10 +45,9 @@ private const val JOURNAL_STRIP_DAYS = 7
  * Opt-out via [NoopPrefs.journalReminderEnabled] (default ON — the same toggle also gates the morning
  * sleep sheet, so one switch silences both). Renders only for today (the call site gates
  * `selectedDayOffset == 0`) once the completion read returns. Read-only: it never writes a journal entry.
- * The whole card taps through to the journal; when today isn't logged yet the subtitle nudges in accent.
+ * The whole card taps through to the journal; when today isn't logged yet the last line says so.
  *
- * iOS twin `JournalReminderCard.swift` is a fast-follow. Design-Reset compliant — a flat accent-tinted
- * [NoopCard], NoopType/Palette tokens, matching the other Today cards.
+ * iOS twin `JournalReminderCard.swift` is a fast-follow.
  */
 @Composable
 fun JournalReminderCard(
@@ -85,89 +80,35 @@ fun JournalReminderCard(
     val todayLogged = todayKey in logged
     val openLabel = uiString(R.string.l10n_journal_reminder_open_journal_bbd88cc1)
 
-    NoopCard(
-        tint = Palette.accent,
-        // Tapping anywhere but a specific bar opens the journal at TODAY (#656). Deliberately does NOT
-        // set a pending day: `pendingJournalDayOffset` is cleared on every Insights open, so "no pending"
-        // already means today — and NOT touching it here means a bar's tap (which sets its own day) still
-        // wins even in the edge case where a nested-click delivers both taps.
-        modifier = Modifier.clickable(onClickLabel = openLabel) { onOpenJournal() },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = null,
-                    tint = Palette.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    uiString(R.string.l10n_journal_reminder_journal_57d7f743),
-                    style = NoopType.headline,
-                    color = Palette.textPrimary,
-                )
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = Palette.textTertiary,
-                    modifier = Modifier.size(18.dp),
-                )
+    val hasMissed = dayKeys.any { it != todayKey && it !in logged }
+    val ink = inkOn(Aura.Dawn)
+    // A tap beside the days opens today: no day is asked for, and none pending already means today (#656).
+    AuraCard(Aura.Dawn, onOpen = onOpenJournal, openLabel = openLabel) {
+        CardHead(uiString(R.string.l10n_journal_reminder_journal_57d7f743), Aura.Dawn, trailing = uiString(R.string.jr_count, dayKeys.count { it in logged }, JOURNAL_STRIP_DAYS))
+        // Every day is its own button, so a missed one can still be filled in (#656).
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            dayKeys.forEachIndexed { i, key ->
+                val off = (JOURNAL_STRIP_DAYS - 1 - i).toLong()
+                val isLogged = key in logged
+                val name = journalDayName(off)
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(Squircle(16.dp)).background(if (isLogged) ink.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.24f))
+                        .then(if (off == 0L && !isLogged) Modifier.border(1.5.dp, ink, Squircle(16.dp)) else Modifier)
+                        .clickable(role = Role.Button, onClickLabel = openLabel) { viewModel.requestJournalDay(off); onOpenJournal() }
+                        .semantics { contentDescription = name; selected = isLogged },
+                    contentAlignment = Alignment.Center,
+                ) { Text(key.takeLast(2).toInt().toString(), style = NoopType.subhead, color = if (isLogged) Color.Black else ink) }
             }
-            // The last-N-days strip: one equal-width bar per day. Filled = logged; today is ringed so the
-            // orientation is unambiguous even when nothing is logged yet. Each bar is its own tap target
-            // (#656): tapping a day deep-links the journal to THAT day (requestJournalDay) instead of always
-            // today. The bar sits in a taller invisible Box so the tap target isn't a 10dp sliver.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val shape = RoundedCornerShape(3.dp)
-                dayKeys.forEachIndexed { i, key ->
-                    val off = (JOURNAL_STRIP_DAYS - 1 - i).toLong()   // dayKeys[0] = 6 days ago … [last] = today
-                    val isLogged = key in logged
-                    val isToday = off == 0L
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(22.dp)
-                            .clickable(onClickLabel = openLabel) {
-                                viewModel.requestJournalDay(off)
-                                onOpenJournal()
-                            }
-                            // Each bar is otherwise an identical sliver to a screen reader; name its day
-                            // (from the shared label helper — not a literal, so no i18n regression) so the
-                            // deep-link target is announced (#656). Logged state is conveyed visually.
-                            .semantics { contentDescription = journalDayChipLabel(off) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        var bar = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .background(
-                                if (isLogged) Palette.accent else Palette.textTertiary.copy(alpha = 0.22f),
-                                shape,
-                            )
-                        if (isToday && !isLogged) bar = bar.border(1.dp, Palette.accent, shape)
-                        Spacer(bar)
-                    }
-                }
-            }
-            // A recent PAST day with no entry — surfaces the (otherwise invisible) tap-a-bar-to-backfill
-            // interaction once today is done. #656.
-            val hasMissed = dayKeys.any { it != todayKey && it !in logged }
-            Text(
-                when {
-                    !todayLogged -> uiString(R.string.l10n_journal_reminder_log_today_s_journal_cb33be3e)
-                    hasMissed -> uiString(R.string.l10n_journal_reminder_tap_a_day_to_catch_up_10d16728)
-                    else -> uiString(R.string.l10n_journal_reminder_logged_today_0071a46c)
-                },
-                style = NoopType.footnote,
-                // Accent while there's something actionable (log today, or catch up a missed day);
-                // calm secondary once fully caught up.
-                color = if (!todayLogged || hasMissed) Palette.accent else Palette.textSecondary,
-            )
         }
+        Text(
+            uiString(
+                when {
+                    !todayLogged -> R.string.l10n_journal_reminder_log_today_s_journal_cb33be3e
+                    hasMissed -> R.string.l10n_journal_reminder_tap_a_day_to_catch_up_10d16728
+                    else -> R.string.l10n_journal_reminder_logged_today_0071a46c
+                },
+            ),
+            style = NoopType.subhead, color = ink.copy(alpha = 0.85f), modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }

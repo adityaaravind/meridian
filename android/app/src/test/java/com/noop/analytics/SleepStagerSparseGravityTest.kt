@@ -145,6 +145,22 @@ class SleepStagerSparseGravityTest {
     }
 
     @Test
+    fun strapTakenOffInTheAfternoonIsNotThinMotion() {
+        // A night and a morning worn, 35 minutes off the wrist, then worn again: pulse and motion stop together.
+        val start = startAtHour(0)
+        val off = start + 9 * 3600L
+        val on = off + 35 * 60L
+        val grav = stillGravity(start, 9 * 3600) + stillGravity(on, 3600)
+        val hr = hrStream(start, 9 * 3600, 50) + hrStream(on, 3600, 70)
+        assertFalse(SleepStager.isGravitySparse(grav, hr))
+        // The same hole with the pulse still running is motion that went missing.
+        assertTrue(SleepStager.isGravitySparse(grav, hrStream(start, 10 * 3600, 50)))
+        // Nothing the wearer does in the afternoon may change the night before.
+        val night = { g: List<com.noop.data.GravitySample>, h: List<com.noop.data.HrSample> -> SleepStager.detectSleep(hr = h, gravity = g).first() }
+        assertEquals(night(grav.filter { it.ts < off }, hr.filter { it.ts < off }).end, night(grav, hr).end)
+    }
+
+    @Test
     fun clumpedGravityWithLongDropoutBridged() {
         // #28: WHOOP 4.0 motion arrives CLUMPED — two dense 40-min still blocks split by a 30-min
         // dropout, the gravity spanning the whole HR window. The block-internal gaps are ~1 s so the

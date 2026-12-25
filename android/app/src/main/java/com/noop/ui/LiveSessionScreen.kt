@@ -2,9 +2,7 @@ package com.noop.ui
 
 import androidx.compose.ui.graphics.Brush
 import com.noop.R
-import androidx.compose.ui.res.stringResource
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,66 +10,44 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.noop.analytics.LiveSessionEngine
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// MARK: - LiveSessionScreen — the Live Session ("silent guardian") surface + end-of-session summary
-//
-// The deliberately NEAR-EMPTY session screen the design contract asks for
-// (docs/superpowers/specs/2026-07-04-live-sessions-design.md): one breathing ring, one guarding line, a
-// Charge sentence that fades after ~6s, and an End button. No live numbers by default — silence (and an
-// empty screen) means you're on track; a long-press on the ring reveals the live bpm briefly for the
-// curious. The ring encodes the engine state: in-band = lit teal breathing slowly, below = dim teal,
-// above = hot orange, STALE = grey with coaching honestly declared paused (never a fabricated read).
-// A thin outer arc fills with accrued in-band time toward a 60-minute session.
+// The pace coach: a heart rate range for today, the heart rate now, and where it stands in between. The strap
+// buzzes when it leaves the range, so the screen does not have to be watched.
 //
 // Presented from Today as a full-screen Dialog (the same idiom the live-workout overlay and the Charge
 // breakdown sheet use). Dismissing the dialog does NOT end the session — [LiveSessionRunner.active] keeps
@@ -81,11 +57,13 @@ import kotlin.math.roundToInt
 /** Session goal the outer in-band arc fills toward (display-only; nothing ends at the hour). */
 private const val IN_BAND_GOAL_SEC: Double = 3600.0
 
-/** How long the long-press bpm reveal stays up before the screen returns to silence. */
-private const val BPM_REVEAL_MS: Long = 4_000L
-
-/** How long the Charge sentence holds before fading out (design contract: ~6s). */
-private const val CHARGE_SENTENCE_MS: Long = 6_000L
+/** What today's range is made from: Charge, resting heart rate (the latest known one, else 60) and maximum heart rate. */
+internal fun liveSessionConfig(vm: AppViewModel, context: Context): LiveSessionEngine.Config {
+    val today = vm.today.value
+    // recentDays runs from oldest to newest.
+    val restingHr = today?.restingHr ?: vm.recentDays.value.lastOrNull { it.restingHr != null }?.restingHr ?: 60
+    return LiveSessionEngine.Config(restingHr.toDouble(), ProfileStore.from(context.applicationContext).hrMax.toDouble(), today?.recovery)
+}
 
 /**
  * Begin a Live Session (or return the one already running). Builds the recovery-gated
@@ -97,19 +75,8 @@ private const val CHARGE_SENTENCE_MS: Long = 6_000L
  * app-wide [AppViewModel]'s viewModelScope, so navigating away never kills the guardian.
  */
 fun startOrResumeLiveSession(vm: AppViewModel, context: Context): LiveSessionRunner {
-    val today = vm.today.value
-    // Latest known resting HR: today's row first, else the most recent scored day (recentDays is
-    // oldest → newest). 60 bpm is the same neutral default AutoWorkoutDetector uses when nothing is known.
-    val restingHr = today?.restingHr
-        ?: vm.recentDays.value.lastOrNull { it.restingHr != null }?.restingHr
-        ?: 60
-    val profile = ProfileStore.from(context.applicationContext)
     val runner = LiveSessionRunner(
-        config = LiveSessionEngine.Config(
-            restingHR = restingHr.toDouble(),
-            hrMax = profile.hrMax.toDouble(),
-            charge = today?.recovery,
-        ),
+        config = liveSessionConfig(vm, context),
         deviceId = vm.activeStrapId,
         scope = vm.viewModelScope,
         readBpm = { vm.live.value.heartRate },
@@ -153,168 +120,70 @@ fun LiveSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
-// MARK: - The live session body (ring + guarding line + Charge sentence + End)
+// MARK: - The session under way
 
 @Composable
-private fun LiveSessionBody(
-    runner: LiveSessionRunner,
-    snap: LiveSessionRunner.Snapshot,
-    onEnd: () -> Unit,
-) {
+private fun LiveSessionBody(runner: LiveSessionRunner, snap: LiveSessionRunner.Snapshot, onEnd: () -> Unit) {
     val out = snap.output
     val stale = out?.status == LiveSessionEngine.Status.STALE
-
-    // Long-press bpm reveal: a one-shot timestamp so repeated long-presses re-arm the 4s window. The
-    // reveal shows ONLY a real smoothed read — a stale stream reveals nothing (never fabricate).
-    var revealTick by remember { mutableLongStateOf(0L) }
-    var revealBpm by remember { mutableStateOf(false) }
-    LaunchedEffect(revealTick) {
-        if (revealTick > 0L) {
-            revealBpm = true
-            delay(BPM_REVEAL_MS)
-            revealBpm = false
-        }
-    }
-
-    // The Charge sentence: shown on entry, then fades away (~6s) so the screen settles to near-empty.
-    var chargeSentenceVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(CHARGE_SENTENCE_MS)
-        chargeSentenceVisible = false
-    }
-
+    val band = out?.band ?: runner.band
+    val line = uiString(
+        when {
+            out == null || out.status == LiveSessionEngine.Status.WARMUP -> R.string.pace_warm
+            stale -> R.string.pace_lost
+            out.position == LiveSessionEngine.Position.ABOVE -> R.string.pace_above
+            out.position == LiveSessionEngine.Position.BELOW -> R.string.pace_below
+            else -> R.string.pace_in
+        },
+    )
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-            .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Header — title + BETA pill (the contract labels the feature BETA at every surface).
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(uiString(R.string.l10n_live_session_screen_live_session_73c925a5), style = NoopType.title1, color = Palette.textPrimary)
-            StatePill("BETA", tone = StrandTone.Accent, showsDot = false)
+        Text(uiString(R.string.train_guided), style = NoopType.title1, color = Palette.textPrimary, modifier = Modifier.fillMaxWidth())
+        PaceRing(out?.position, stale, out != null, ((out?.inBandSeconds ?: 0.0) / IN_BAND_GOAL_SEC).coerceIn(0.0, 1.0).toFloat(), out?.smoothedBpm?.roundToInt()?.takeIf { !stale })
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(uiString(R.string.pace_stay, band.floorBpm.roundToInt(), band.ceilingBpm.roundToInt()), style = NoopType.title2, color = Palette.textPrimary, textAlign = TextAlign.Center)
+            Text(line, style = NoopType.subhead, color = Palette.textSecondary, textAlign = TextAlign.Center)
         }
-
-        Spacer(Modifier.weight(1f))
-
-        GuardianRing(
-            position = out?.position,
-            stale = stale,
-            settled = out != null,
-            inBandFraction = ((out?.inBandSeconds ?: 0.0) / IN_BAND_GOAL_SEC).coerceIn(0.0, 1.0).toFloat(),
-            revealedBpm = if (revealBpm && !stale) out?.smoothedBpm?.roundToInt() else null,
-            onLongPress = { revealTick = System.currentTimeMillis() },
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        // The one line of copy. STALE says so honestly (coaching paused, nothing accrues); otherwise the
-        // guarding promise — the whole design is that this screen has nothing to watch.
-        Text(
-            if (stale) "Signal lost — coaching paused."
-            else "Guarding your session. Silence means you're on track.",
-            style = NoopType.subhead,
-            color = if (stale) Palette.textTertiary else Palette.textSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        // The Charge sentence — flavoured off the session's opening charge/band, fading after ~6s. The
-        // fixed-height slot keeps the centred stack from jumping when it goes.
-        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-            // Fully qualified: inside this BoxScope the enclosing ColumnScope would otherwise be picked as
-            // the (illegal) implicit receiver for the ColumnScope.AnimatedVisibility extension.
-            androidx.compose.animation.AnimatedVisibility(visible = chargeSentenceVisible, exit = fadeOut(tween(900))) {
-                Text(
-                    liveSessionChargeSentence(runner.config.charge),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.pace_time), value = elapsedClock(snap.elapsedSec.toLong()), accent = Palette.textPrimary)
+            StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.pace_in_range), value = elapsedClock((out?.inBandSeconds ?: 0.0).toLong()), accent = PACE_IN)
+        }
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(uiString(R.string.pace_buzz), style = NoopType.subhead, color = Palette.textPrimary)
+                val charge = runner.config.charge
+                Text(if (charge == null) uiString(R.string.pace_charge_none) else uiString(R.string.pace_charge, charge.roundToInt()), style = NoopType.footnote, color = Palette.textSecondary)
             }
         }
-
-        Spacer(Modifier.weight(1f))
-
-        NoopButton(uiString(R.string.l10n_live_session_screen_end_session_8c0f4c33), fullWidth = true, onClick = onEnd)
+        AuraCta(uiString(R.string.l10n_live_session_screen_end_session_8c0f4c33), Modifier.fillMaxWidth(), onClick = onEnd)
     }
 }
 
-// MARK: - The guardian ring
+/** In range is lime, above is red, below is dim, no signal is grey. */
+private val PACE_IN = Aura.Lime
 
-/**
- * The breathing state ring + the thin outer in-band arc. State encoding per the design contract:
- * in-band = lit teal breathing slowly, below = dim teal, above = hot orange, STALE = grey and still.
- * The outer arc fills with accrued in-band time toward the 60-minute goal (teal — it only ever counts
- * honest in-band seconds — greying with the rest of the ring when the signal is lost). A long-press
- * anywhere on the ring fires [onLongPress] (the bpm reveal); [revealedBpm] renders centred when set.
- * The breathing transition is only composed while it actually breathes (the ConnectionDot perf idiom).
- */
+/** The heart rate in a disc that breathes while it is in range. The ring around it fills with the time spent there, up to an hour. */
 @Composable
-private fun GuardianRing(
-    position: LiveSessionEngine.Position?,
-    stale: Boolean,
-    settled: Boolean,
-    inBandFraction: Float,
-    revealedBpm: Int?,
-    onLongPress: () -> Unit,
-) {
-    val teal = Palette.metricCyan
-    // Dim teal until the first engine output lands (settled=false, the first ~1s) — not grey, which
-    // would flash "signal lost" before the stream has had a chance to say anything.
+private fun PaceRing(position: LiveSessionEngine.Position?, stale: Boolean, settled: Boolean, inBandFraction: Float, bpm: Int?) {
     val target = when {
         stale -> Palette.textTertiary
-        !settled -> teal.copy(alpha = 0.30f)
+        !settled || position == LiveSessionEngine.Position.BELOW -> PACE_IN.copy(alpha = 0.30f)
         position == LiveSessionEngine.Position.ABOVE -> Palette.statusCritical
-        position == LiveSessionEngine.Position.BELOW -> teal.copy(alpha = 0.30f)
-        else -> teal
+        else -> PACE_IN
     }
-    val ringColor by animateColorAsState(target, animationSpec = tween(600), label = uiString(R.string.l10n_live_session_screen_guardianringcolor_f20ad757))
-
-    val renderStill = rememberPoseStill()
-    val breathing = !stale && settled && position == LiveSessionEngine.Position.IN_BAND && !renderStill
-
-    val stateLabel = when {
-        stale -> "Signal lost, coaching paused"
-        position == LiveSessionEngine.Position.ABOVE -> "Above today's band"
-        position == LiveSessionEngine.Position.BELOW -> "Below today's band"
-        else -> "In today's band"
-    }
-    Box(
-        modifier = Modifier
-            .size(260.dp)
-            .pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }
-            .semantics { contentDescription = uiString(R.string.l10n_live_session_screen_session_ring_statelabel_long_press_to_42ac1b3b, stateLabel) },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (breathing) {
-            // Slow breath: ~5.2s per full cycle, composed only while in-band so an off-band or stale
-            // ring keeps zero per-frame animation work.
-            val breath by rememberInfiniteTransition(label = uiString(R.string.l10n_live_session_screen_guardianbreath_f76a0607)).animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(2_600, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse,
-                ),
-                label = uiString(R.string.l10n_live_session_screen_guardianbreathscale_38b62ee7),
-            )
-            RingCanvas(ringColor, breath, inBandFraction, arcColor = if (stale) ringColor else teal)
-        } else {
-            RingCanvas(ringColor, 0f, inBandFraction, arcColor = if (stale) ringColor else teal)
-        }
-        // Long-press reveal — the ONLY number this screen can show, and only from a live smoothed read.
-        if (revealedBpm != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(uiString(R.string.l10n_live_session_screen_revealedbpm_dbe24cbe, revealedBpm), style = NoopType.number(44f), color = Palette.textPrimary)
-                Text("bpm", style = NoopType.caption, color = Palette.textTertiary)
-            }
+    val ringColor by animateColorAsState(target, animationSpec = tween(600), label = "pace")
+    val still = rememberPoseStill()
+    Box(Modifier.size(280.dp).semantics(mergeDescendants = true) {}, contentAlignment = Alignment.Center) {
+        // The breath runs only while it shows, so a still ring costs nothing.
+        val breath = if (!stale && settled && position == LiveSessionEngine.Position.IN_BAND && !still) rememberInfiniteTransition(label = "breath").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(2_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+        ).value else 0f
+        RingCanvas(ringColor, breath, inBandFraction, arcColor = if (stale) ringColor else PACE_IN)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(bpm?.toString() ?: "--", style = AuraType.dot(72f), color = Palette.textPrimary, maxLines = 1)
+            Text("bpm", style = NoopType.subhead, color = Palette.textSecondary)
         }
     }
 }
@@ -355,122 +224,48 @@ private fun LiveSessionSummary(
     onDone: () -> Unit,
 ) {
     val inBandSec = snap.output?.inBandSeconds ?: 0.0
-    val teal = Palette.metricCyan
-
-    // The streak line, from the banked rows (this session's end row is already upserted by end()).
-    // "N sessions guarded" counts COMPLETED sessions; the day-streak rides along when it's a real run.
-    var guardedCount by remember { mutableStateOf<Int?>(null) }
-    var streakDays by remember { mutableStateOf(0) }
+    // Counted from the stored rows: end() has already saved this session. No number shows until they are read.
+    var count by remember { mutableStateOf<Int?>(null) }
+    var streak by remember { mutableStateOf(0) }
     LaunchedEffect(runner) {
-        val rows = runCatching { vm.repo.recentLiveSessions(runner.deviceId, 365) }
-            .getOrDefault(emptyList())
-            .filter { it.endTs != null }
-        guardedCount = rows.size
+        val rows = runCatching { vm.repo.recentLiveSessions(runner.deviceId, 365) }.getOrDefault(emptyList()).filter { it.endTs != null }
+        count = rows.size
         val zone = ZoneId.systemDefault()
-        streakDays = liveSessionStreakDays(
-            sessionDays = rows.map { Instant.ofEpochSecond(it.startTs).atZone(zone).toLocalDate() },
-            today = LocalDate.now(zone),
-        )
+        streak = liveSessionStreakDays(rows.map { Instant.ofEpochSecond(it.startTs).atZone(zone).toLocalDate() }, LocalDate.now(zone))
     }
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(Metrics.gap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Live Session", color = teal)
-                Text(uiString(R.string.l10n_live_session_screen_session_summary_f9418e16), style = NoopType.title1, color = Palette.textPrimary)
+        Text(uiString(R.string.train_guided), style = NoopType.title1, color = Palette.textPrimary, modifier = Modifier.padding(bottom = 8.dp))
+        val ink = inkOn(Aura.Ember)
+        AuraCard(Aura.Ember) {
+            CardHead(uiString(R.string.pace_time), Aura.Ember)
+            Text(elapsedClock(snap.elapsedSec.toLong()), style = AuraType.dot(64f), color = ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+            Text(uiString(liveSessionVerdict(inBandSec, snap.belowSec, snap.aboveSec)), style = NoopType.subhead, color = ink.copy(alpha = 0.85f))
+            // An early end nobody asked for says why.
+            if (snap.endedAutomatically) Text(uiString(R.string.l10n_live_session_screen_the_strap_signal_was_gone_for_57a2fead), style = NoopType.footnote, color = ink.copy(alpha = 0.85f), modifier = Modifier.padding(top = 10.dp))
+        }
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CardHead(uiString(R.string.pace_where))
+                val parts = listOf(snap.belowSec, inBandSec, snap.aboveSec)
+                WeekBars(
+                    parts, listOf(R.string.pace_low, R.string.pace_in_range, R.string.pace_high).map { uiString(it) }, 1, parts.max().coerceAtLeast(60.0),
+                    { elapsedClock(it.toLong()) }, Modifier.fillMaxWidth().height(170.dp), Palette.textPrimary,
+                )
+                Text(
+                    if (snap.pushCount + snap.easeCount == 0) uiString(R.string.pace_no_buzz) else uiString(R.string.pace_buzzes, snap.pushCount, snap.easeCount),
+                    style = NoopType.subhead, color = Palette.textSecondary,
+                )
             }
-            StatePill("BETA", tone = StrandTone.Accent, showsDot = false)
         }
-
-        // The stale auto-end declares itself — an unexplained early end would read as a bug.
-        if (snap.endedAutomatically) {
-            Text(
-                uiString(R.string.l10n_live_session_screen_the_strap_signal_was_gone_for_57a2fead),
-                style = NoopType.footnote,
-                color = Palette.statusWarning,
-            )
+        count?.let { n ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.pace_count), value = n.toString(), accent = Palette.textPrimary)
+                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.pace_streak), value = streak.toString(), accent = Palette.textPrimary)
+            }
         }
-
-        // The one plain-English verdict (pure helper, honest tiers — see LiveSessionRunner.kt).
-        Text(
-            liveSessionVerdict(inBandSec, snap.belowSec, snap.aboveSec),
-            style = NoopType.title2,
-            color = Palette.textPrimary,
-        )
-        Text(
-            uiString(R.string.l10n_live_session_screen_guarded_for_elapsedclock_snap_elapsedsec_tolong_a61f2d32, elapsedClock(snap.elapsedSec.toLong())),
-            style = NoopType.subhead,
-            color = Palette.textSecondary,
-        )
-
-        // Where the time went — the three accrued buckets, on the shared StatTile.
-        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
-            StatTile(
-                modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_session_screen_in_band_2c23d86e),
-                value = elapsedClock(inBandSec.toLong()), accent = teal,
-            )
-            StatTile(
-                modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_session_screen_below_5ba07a31),
-                value = elapsedClock(snap.belowSec.toLong()), accent = Palette.textSecondary,
-            )
-            StatTile(
-                modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_session_screen_above_6370c271),
-                value = elapsedClock(snap.aboveSec.toLong()), accent = Palette.statusCritical,
-            )
-        }
-
-        // What the wrist heard: the two cue counts (usually zero — that's the feature working).
-        Text(
-            liveSessionCueLine(snap.pushCount, snap.easeCount),
-            style = NoopType.subhead,
-            color = Palette.textSecondary,
-        )
-
-        // The streak line — only once the rows have loaded (no placeholder number, ever).
-        guardedCount?.let { n ->
-            val sessions = "$n session${if (n == 1) "" else "s"} guarded"
-            val run = if (streakDays >= 2) " · $streakDays days in a row" else ""
-            Text(sessions + run, style = NoopType.subhead, color = teal)
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        NoopButton(uiString(R.string.l10n_live_session_screen_done_e9b450d1), fullWidth = true, onClick = onDone)
+        AuraCta(uiString(R.string.l10n_live_session_screen_done_e9b450d1), Modifier.fillMaxWidth(), onClick = onDone)
     }
-}
-
-// MARK: - Pure copy helpers (Context-free, JVM-testable — same style as the runner's verdict/streak)
-
-/**
- * The one Charge sentence the session screen shows before settling to silence, flavoured per the
- * session's opening Charge (the same value that gated the band). Null Charge says so honestly — the
- * engine coaches to its middle-of-the-road default band, and we never invent a percentage.
- */
-internal fun liveSessionChargeSentence(charge: Double?): String {
-    if (charge == null) return "No Charge yet today — guarding a middle-of-the-road band."
-    val pct = charge.roundToInt()
-    return when {
-        pct < 34 -> "Today's ceiling is lower — Charge is $pct%."
-        pct < 67 -> "A middling day — Charge is $pct%, so the band sits mid-range."
-        else -> "Plenty in the tank — Charge is $pct%, so today's ceiling is higher."
-    }
-}
-
-/** The summary's cue-count line. Zero cues is the headline case (silence IS the coaching). */
-internal fun liveSessionCueLine(pushCount: Int, easeCount: Int): String {
-    if (pushCount == 0 && easeCount == 0) return "No buzzes sent."
-    val push = "$pushCount push nudge${if (pushCount == 1) "" else "s"}"
-    val ease = "$easeCount ease-off${if (easeCount == 1) "" else "s"}"
-    return "$push · $ease"
 }

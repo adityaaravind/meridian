@@ -146,7 +146,7 @@ fun IntelligenceScreen(vm: AppViewModel) {
 
             if (filtered.isEmpty()) {
                 item {
-                    NoopCard(padding = 18.dp) {
+                    AuraCard {
                         Text(
                             uiString(R.string.l10n_intelligence_screen_no_scored_days_in_this_window_03f1165b),
                             style = NoopType.subhead,
@@ -178,50 +178,49 @@ fun IntelligenceScreen(vm: AppViewModel) {
 private fun ForecastCard(f: RecoveryForecast) {
     val charge = f.charge.roundToInt()
     val band = f.band.roundToInt()
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Tomorrow's Charge", overline = "Evening forecast", trailing = "Estimate")
-        NoopCard(padding = 20.dp) {
+    AuraCard(gap = 14.dp) {
+        CardHead("Tomorrow's Charge", trailing = "Estimate")
+        Overline("Evening forecast")
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                GlowRing(
+                    fraction = (f.charge / 100.0).coerceIn(0.0, 1.0).toFloat(),
+                    value = f.charge,
+                    color = Palette.recoveryColor(f.charge),
+                    diameter = 168.dp,
+                    lineWidth = 168.dp * 0.10f,
+                )
+                Text(
+                    uiString(R.string.l10n_intelligence_screen_band_ec8a8993, band),
+                    style = NoopType.captionNumber,
+                    color = Palette.textTertiary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    Palette.recoveryState(f.charge),
+                    style = NoopType.overline,
+                    color = Palette.recoveryColor(f.charge),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    GlowRing(
-                        fraction = (f.charge / 100.0).coerceIn(0.0, 1.0).toFloat(),
-                        value = f.charge,
-                        color = Palette.recoveryColor(f.charge),
-                        diameter = 168.dp,
-                        lineWidth = 168.dp * 0.10f,
-                    )
-                    Text(
-                        uiString(R.string.l10n_intelligence_screen_band_ec8a8993, band),
-                        style = NoopType.captionNumber,
-                        color = Palette.textTertiary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        Palette.recoveryState(f.charge),
-                        style = NoopType.overline,
-                        color = Palette.recoveryColor(f.charge),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        uiString(R.string.l10n_intelligence_screen_you_ll_likely_wake_around_charge_ed3abe2e, charge, band, sleepHoursLabel(f.plannedSleepHours)),
-                        style = NoopType.subhead,
-                        color = Palette.textSecondary,
-                    )
-                    Text(
-                        uiString(R.string.l10n_intelligence_screen_estimate_from_today_s_effort_your_667d7560, f.nights),
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                    )
-                }
+                Text(
+                    uiString(R.string.l10n_intelligence_screen_you_ll_likely_wake_around_charge_ed3abe2e, charge, band, sleepHoursLabel(f.plannedSleepHours)),
+                    style = NoopType.subhead,
+                    color = Palette.textSecondary,
+                )
+                Text(
+                    uiString(R.string.l10n_intelligence_screen_estimate_from_today_s_effort_your_667d7560, f.nights),
+                    style = NoopType.footnote,
+                    color = Palette.textTertiary,
+                )
             }
         }
     }
@@ -239,20 +238,9 @@ private fun sleepHoursLabel(hours: Double): String {
 
 @Composable
 private fun ExplainerCard(effortScale: EffortScale) {
-    NoopCard(padding = 20.dp, tint = Palette.chargeColor) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = Palette.chargeColor,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(uiString(R.string.l10n_intelligence_screen_how_this_works_b895a8c3), style = NoopType.headline, color = Palette.textPrimary)
-            }
+            CardHead(uiString(R.string.l10n_intelligence_screen_how_this_works_b895a8c3))
             Text(
                 uiString(R.string.l10n_intelligence_screen_charge_weighs_your_heart_rate_variability_026745e6, UnitFormatter.effortScaleMax(effortScale)),
                 style = NoopType.subhead,
@@ -266,7 +254,7 @@ private fun ExplainerCard(effortScale: EffortScale) {
 
 @Composable
 private fun EmptyNote() {
-    NoopCard(padding = 20.dp, tint = Palette.chargeColor) {
+    AuraCard {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top,
@@ -294,9 +282,9 @@ private fun EmptyNote() {
 
 @Composable
 private fun ModelBreakdownCard(effortScale: EffortScale) {
-    NoopCard(padding = 20.dp, tint = Palette.chargeColor) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Overline("Charge model")
+            CardHead("Charge model")
             WeightRow("Heart-rate variability", "~55%", 0.55f, Palette.metricPurple)
             WeightRow("Resting heart rate", "~20%", 0.20f, Palette.metricRose)
             WeightRow("Rest quality", "~15%", 0.15f, Palette.metricCyan)
@@ -368,7 +356,7 @@ private fun Meter(fraction: Float, color: Color) {
 
 @Composable
 private fun DayCard(d: DailyMetric, effortScale: EffortScale) {
-    NoopCard(padding = 18.dp, tint = Palette.chargeColor) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

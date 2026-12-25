@@ -61,7 +61,7 @@ object UpdateCheck {
      * True iff [latest] is a strictly newer version than [current]. Compares dot-separated numeric
      * segments left to right — so `1.40 > 1.39` and `1.9 < 1.10`, both of which a plain string compare
      * gets WRONG. Tolerant of a leading "v" and any non-numeric suffix (e.g. the demo flavour's
-     * "1.39-demo", or build metadata). Pure + unit-tested.
+     * "1.39-demo", or build metadata). A finished version is newer than its own beta. Pure + unit-tested.
      */
     fun isNewer(latest: String, current: String): Boolean {
         val a = segments(latest)
@@ -71,8 +71,10 @@ object UpdateCheck {
             val y = b.getOrElse(i) { 0 }
             if (x != y) return x > y
         }
-        return false
+        return isBeta(current) && !isBeta(latest) && a.isNotEmpty()
     }
+
+    private fun isBeta(s: String) = "beta" in s.lowercase()
 
     private fun segments(s: String): List<Int> =
         s.trim().removePrefix("v").removePrefix("V")

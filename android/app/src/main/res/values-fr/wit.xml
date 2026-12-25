@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Tu as dormi comme un téléphone en charge.</item>
+        <item>Ton oreiller demande une augmentation.</item>
+        <item>En pleine forme. C’en est suspect.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Ni ta meilleure nuit, ni la pire.</item>
+        <item>Moitié héros, moitié zombie.</item>
+        <item>Le café fera le reste.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Il faut qu’on parle de cette nuit.</item>
+        <item>Ton oreiller a déposé une plainte.</item>
+        <item>Une nuit ? Plutôt un clin d’œil.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Tes chaussures pensent que tu as déménagé.</item>
+        <item>Le frigo ne compte pas comme destination.</item>
+        <item>Un chien quelque part marche plus que toi.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>Le café contient de l’eau. Bien essayé.</item>
+        <item>Ta plante a plus bu que toi aujourd’hui.</item>
+        <item>Le verre sur ton bureau se sent ignoré.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>Trop d’onglets ouverts dans ta tête.</item>
+        <item>Baisse les épaules. Respire. Souris.</item>
+        <item>Ne rien faire. Mais avec sérieux.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>La journée a eu lieu. Des preuves ?</item>
+        <item>Cher journal, on m’ignore.</item>
+        <item>Le journal est vide. Suspect.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Encore un épisode, tu l’as déjà dit hier.</item>
+        <item>Ton lit est ouvert. Sans réservation.</item>
+        <item>Ton toi de demain te supplie : au lit.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Ton bracelet et moi, on a parlé. De toi.</item>
+        <item>On a dit quelque chose de mal ?</item>
+        <item>C’est calme ici. Trop calme.</item>
+    </string-array>
+</resources>

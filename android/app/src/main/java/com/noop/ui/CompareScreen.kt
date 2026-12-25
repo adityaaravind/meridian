@@ -175,7 +175,7 @@ private object CompareCatalog {
         // motion volume scaled by a personal calibration, stored under the computed "-noop" source.
         // Distinct from the real "steps" above — labelled "(estimated)" so it never reads as measured.
         CompareMetric("steps_est", "Steps (estimated)", "Effort", "steps", "my-whoop", 0),
-        CompareMetric("active_kcal", "Active Energy", "Effort", "kcal", "apple-health", 0),
+        CompareMetric("active_kcal", "Calories", "Effort", "kcal", "apple-health", 0),
         // Health / Body
         CompareMetric("weight", "Weight", "Health", "kg", "apple-health", 1),
         CompareMetric("body_fat", "Body Fat", "Health", "%", "apple-health", 1),
@@ -468,72 +468,68 @@ fun CompareScreen(vm: AppViewModel) {
 
         // ── Metric picker section (chips + range control)
         item {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            SectionHeader("Metrics", overline = "Pick 2 to 4")
-            NoopCard {
-                Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                    SegmentedPillControl(
-                        items = CompareRange.entries.toList(),
-                        selection = range,
-                        label = { it.label },
-                        onSelect = {
-                            range = it
-                            ComparePrefs.writeRange(context, it)
-                        },
-                    )
+        AuraCard(gap = Metrics.gap) {
+            CardHead("Metrics", trailing = "Pick 2 to 4")
+            SegmentedPillControl(
+                items = CompareRange.entries.toList(),
+                selection = range,
+                label = { it.label },
+                onSelect = {
+                    range = it
+                    ComparePrefs.writeRange(context, it)
+                },
+            )
 
-                    // #492: this used to share a row with the segmented range picker. On narrow
-                    // screens the picker consumed the width and collapsed "Add metric" into a
-                    // one-character-wide column. Give the action its own trailing-aligned row so
-                    // both controls retain their intended intrinsic width.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        AddMetricMenu(
-                            selectedCount = selected.size,
-                            maxSelection = maxSelection,
-                            isSelected = { m -> selected.any { it.id == m.id } },
-                            onToggle = { m ->
-                                val existing = selected.firstOrNull { it.id == m.id }
-                                if (existing != null) {
-                                    selected.remove(existing)
-                                } else if (selected.size < maxSelection) {
-                                    selected.add(m)
-                                }
-                                ComparePrefs.writeSelection(context, selected)
-                            },
-                        )
-                    }
+            // #492: this used to share a row with the segmented range picker. On narrow
+            // screens the picker consumed the width and collapsed "Add metric" into a
+            // one-character-wide column. Give the action its own trailing-aligned row so
+            // both controls retain their intended intrinsic width.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AddMetricMenu(
+                    selectedCount = selected.size,
+                    maxSelection = maxSelection,
+                    isSelected = { m -> selected.any { it.id == m.id } },
+                    onToggle = { m ->
+                        val existing = selected.firstOrNull { it.id == m.id }
+                        if (existing != null) {
+                            selected.remove(existing)
+                        } else if (selected.size < maxSelection) {
+                            selected.add(m)
+                        }
+                        ComparePrefs.writeSelection(context, selected)
+                    },
+                )
+            }
 
-                    if (selected.size >= minSelection) {
-                        Text(
-                            rangeCaption,
-                            style = NoopType.footnote,
-                            color = if (anyWidened) Palette.statusWarning else Palette.textTertiary,
-                        )
-                    }
+            if (selected.size >= minSelection) {
+                Text(
+                    rangeCaption,
+                    style = NoopType.footnote,
+                    color = if (anyWidened) Palette.statusWarning else Palette.textTertiary,
+                )
+            }
 
-                    if (selected.isEmpty()) {
-                        Text(
-                            uiString(R.string.l10n_compare_screen_nothing_selected_yet_60968db6),
-                            style = NoopType.subhead,
-                            color = Palette.textTertiary,
-                        )
-                    } else {
-                        FlowChips(
-                            metrics = selected.toList(),
-                            colorFor = { m ->
-                                val i = selected.indexOfFirst { it.id == m.id }
-                                if (i < 0) Palette.textSecondary else seriesPalette[i % seriesPalette.size]
-                            },
-                            onRemove = { m ->
-                                selected.removeAll { it.id == m.id }
-                                ComparePrefs.writeSelection(context, selected)
-                            },
-                        )
-                    }
-                }
+            if (selected.isEmpty()) {
+                Text(
+                    uiString(R.string.l10n_compare_screen_nothing_selected_yet_60968db6),
+                    style = NoopType.subhead,
+                    color = Palette.textTertiary,
+                )
+            } else {
+                FlowChips(
+                    metrics = selected.toList(),
+                    colorFor = { m ->
+                        val i = selected.indexOfFirst { it.id == m.id }
+                        if (i < 0) Palette.textSecondary else seriesPalette[i % seriesPalette.size]
+                    },
+                    onRemove = { m ->
+                        selected.removeAll { it.id == m.id }
+                        ComparePrefs.writeSelection(context, selected)
+                    },
+                )
             }
         }
         }
@@ -789,10 +785,10 @@ private fun OverlaySection(series: List<CompareSeries>, range: CompareRange, any
     val pick = Modifier.pointerInput(rows) {
         detectTapGestures { at -> (at.x / size.width * count).toInt().coerceIn(0, count - 1).let { picked = if (it == picked) -1 else it } }
     }
-    NoopCard(tint = Palette.accent) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Column {
-                Text(uiString(R.string.compare_side_by_side), style = AuraType.cardTitle, color = Palette.textPrimary)
+                CardHead(uiString(R.string.compare_side_by_side))
                 val shown = rows.firstNotNullOfOrNull { it.getOrNull(picked) }
                 Text(if (shown != null) barDates(shown) else uiString(period.note), style = NoopType.footnote, color = quiet)
             }
@@ -867,21 +863,22 @@ private fun CorrelationSection(series: List<CompareSeries>, range: CompareRange)
     val pairs = remember(key) { computePairResults(series) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(
-            "How They Move Together",
-            overline = "Pearson r · ${range.phrase}",
-            trailing = if (pairs.isEmpty()) null else "${pairs.size} pairs",
-        )
-
         if (pairs.isEmpty()) {
-            NoopCard {
+            // Nothing to group yet: the one card carries the section name itself.
+            AuraCard(gap = 12.dp) {
+                CardHead("How They Move Together", trailing = "Pearson r · ${range.phrase}")
                 Text(
                     uiString(R.string.l10n_compare_screen_not_enough_overlapping_days_between_these_44563110, range.phrase),
                     style = NoopType.subhead,
-                    color = Palette.textTertiary,
+                    color = Palette.textSecondary,
                 )
             }
         } else {
+            SectionHeader(
+                "How They Move Together",
+                overline = "Pearson r · ${range.phrase}",
+                trailing = "${pairs.size} pairs",
+            )
             pairs.forEach { PairCard(it) }
         }
     }
@@ -890,9 +887,9 @@ private fun CorrelationSection(series: List<CompareSeries>, range: CompareRange)
 @Composable
 private fun PairCard(p: PairResult) {
     val tint = correlationColor(p.r)
-    // Frosted card washed by the relationship's own colour (green positive / rose negative), with a
-    // TrendChip surfacing the signed direction at a glance — Today's delta idiom, applied to r.
-    NoopCard(tint = tint) {
+    // Quiet card; the relationship's own colour (green positive / rose negative) shows in the dots, the
+    // vessel and the chip, with a TrendChip surfacing the signed direction at a glance — Today's delta idiom, applied to r.
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -991,11 +988,11 @@ private fun correlationColor(r: Double): Color {
 
 @Composable
 private fun EmptyNote(text: String) {
-    NoopCard {
+    AuraCard {
         Text(
             text,
             style = NoopType.subhead,
-            color = Palette.textTertiary,
+            color = Palette.textSecondary,
             modifier = Modifier.fillMaxWidth(),
         )
     }

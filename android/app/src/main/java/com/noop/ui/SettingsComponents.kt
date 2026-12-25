@@ -81,7 +81,7 @@ internal fun SettingsToggleRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(title, style = NoopType.subhead, color = Palette.textPrimary)
-            Text(detail, style = NoopType.footnote, color = Palette.textTertiary, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = NoopType.footnote, color = Palette.textTertiary, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
         }
         BeadSwitch(checked, title, onCheckedChange)
     }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Has dormido como un móvil enchufado.</item>
+        <item>Tu almohada pide un aumento.</item>
+        <item>Descansaste. Sospechosamente bien.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Ni tu mejor noche ni la peor.</item>
+        <item>Mitad héroe, mitad zombi.</item>
+        <item>Del resto se encarga el café.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Tenemos que hablar de anoche.</item>
+        <item>Tu almohada ha puesto una reclamación.</item>
+        <item>Eso no fue una noche, fue un parpadeo.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Tus zapatos creen que te has mudado.</item>
+        <item>La nevera no cuenta como destino.</item>
+        <item>Algún perro lleva hoy más pasos que tú.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>El café lleva agua. Buen intento.</item>
+        <item>Tu planta ha bebido más que tú hoy.</item>
+        <item>El vaso de tu mesa se siente ignorado.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>Demasiadas pestañas abiertas en la cabeza.</item>
+        <item>Baja los hombros. No son pendientes.</item>
+        <item>No hagas nada. Pero con profesionalidad.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>Hoy ha pasado. ¿Hay pruebas?</item>
+        <item>Querido diario: me ignoran.</item>
+        <item>El diario está vacío. Sospechoso.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Un capítulo más, dijiste ayer también.</item>
+        <item>Tu cama está abierta. Sin reserva.</item>
+        <item>Tu yo de mañana suplica: a la cama.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Tu correa y yo hemos hablado. De ti.</item>
+        <item>¿Hemos dicho algo malo?</item>
+        <item>Esto está tranquilo. Demasiado.</item>
+    </string-array>
+</resources>

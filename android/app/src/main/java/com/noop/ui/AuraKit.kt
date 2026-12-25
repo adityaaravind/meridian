@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -213,7 +212,7 @@ fun DrawScope.tickRing(center: Offset, inner: Float, outer: Float, n: Int, tick:
 val heroText: Color get() = if (Palette.isLight) Palette.textSecondary else Color.White.copy(alpha = 0.78f)
 
 /** The big coloured card at the top of a screen. The light theme keeps its plain frosted surface. */
-fun Modifier.heroSurface(preset: AuraPreset, radius: Dp = 52.dp): Modifier = composed {
+fun Modifier.heroSurface(preset: AuraPreset, radius: Dp = Metrics.cardRadius): Modifier = composed {
     val op = CardAppearance.opacity
     if (!Palette.isLight) return@composed aura(preset, radius = radius, alpha = op)
     val shape = RoundedCornerShape(radius)
@@ -224,7 +223,7 @@ fun Modifier.heroSurface(preset: AuraPreset, radius: Dp = 52.dp): Modifier = com
 /** A ring of ticks filled to [value] (0..1), with a lime marker at the reading. Null draws it unlit. */
 @Composable
 fun AuraDial(value: Double?, modifier: Modifier = Modifier, onTap: (() -> Unit)? = null) {
-    val f = animatedValue((value ?: 0.0).coerceIn(0.0, 1.0)).toFloat()
+    val f = pointerTurn(value?.coerceIn(0.0, 1.0)?.toFloat())
     val ink = Palette.textPrimary
     Canvas(modifier.then(if (onTap != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap) else Modifier)) {
         val r = size.minDimension / 2

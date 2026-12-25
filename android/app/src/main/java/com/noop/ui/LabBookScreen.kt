@@ -160,13 +160,13 @@ fun LabBookScreen(vm: AppViewModel) {
     ) {
         // Header card: count + scope + add action.
         item {
-        NoopCard(padding = 18.dp, tint = Palette.metricCyan) {
+        AuraCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(Squircle(Metrics.innerRadius))
                             .background(Palette.metricCyan.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -183,7 +183,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(Squircle(Metrics.innerRadius))
                             .clickable { showDisclaimer = true }
                             .semantics { contentDescription = uiString(R.string.l10n_lab_book_screen_what_lab_book_is_and_isn_f28686df) },
                         contentAlignment = Alignment.Center,
@@ -196,7 +196,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                 )
-                PrimaryActionButton("Add a reading", Icons.Filled.Add) { showEditor = true }
+                AuraCta("Add a reading", Modifier.fillMaxWidth(), icon = Icons.Filled.Add) { showEditor = true }
             }
         }
         }
@@ -205,13 +205,13 @@ fun LabBookScreen(vm: AppViewModel) {
         // value, unit) rows with tolerant headers, catalog + custom marker mapping, and
         // skip-and-count on anything unreadable. Twin of LabBookView's importCard.
         item {
-        NoopCard(padding = 18.dp, tint = Palette.metricAmber) {
+        AuraCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier
                             .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(Squircle(Metrics.innerRadius))
                             .background(Palette.metricAmber.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -246,15 +246,13 @@ fun LabBookScreen(vm: AppViewModel) {
                 Text(uiString(R.string.l10n_lab_book_screen_reading_your_logbook_e31992b0), style = NoopType.subhead, color = Palette.textTertiary)
             }
             markers.isEmpty() -> {
-                NoopCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(uiString(R.string.l10n_lab_book_screen_keep_your_own_numbers_here_1ca6c8ed), style = NoopType.headline, color = Palette.textPrimary)
-                        Text(
-                            uiString(R.string.l10n_lab_book_screen_type_in_a_blood_pressure_reading_c276d418),
-                            style = NoopType.subhead,
-                            color = Palette.textSecondary,
-                        )
-                    }
+                AuraCard(gap = 10.dp) {
+                    CardHead(uiString(R.string.l10n_lab_book_screen_keep_your_own_numbers_here_1ca6c8ed))
+                    Text(
+                        uiString(R.string.l10n_lab_book_screen_type_in_a_blood_pressure_reading_c276d418),
+                        style = NoopType.subhead,
+                        color = Palette.textSecondary,
+                    )
                 }
             }
             else -> {
@@ -332,7 +330,7 @@ fun LabBookScreen(vm: AppViewModel) {
 private fun MarkerRow(key: String, readings: List<LabMarkerRow>, onClick: () -> Unit) {
     val numeric = readings.mapNotNull { it.value }
     val latest = readings.lastOrNull()
-    NoopCard(modifier = Modifier.clickable(onClick = onClick)) {
+    AuraCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(displayName(key), style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -398,8 +396,8 @@ private fun MarkerDetailSheet(
             )
 
             // Trend (descriptive arithmetic, never interpretation).
-            SectionHeader("Trend", overline = "your readings over time")
-            NoopCard(tint = Palette.metricCyan) {
+            AuraCard(gap = 10.dp) {
+                CardHead("Trend", trailing = "your readings over time")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val nums = numeric.mapNotNull { it.value }
                     if (nums.size > 1) {
@@ -417,8 +415,8 @@ private fun MarkerDetailSheet(
 
             // Compare with a signal (reuses the Pearson idiom + restrained copy).
             if (numeric.isNotEmpty()) {
-                SectionHeader("Compare with a signal", overline = "side by side · ${window.phrase} before each reading")
-                NoopCard {
+                AuraCard(gap = 12.dp) {
+                    CardHead("Compare with a signal", trailing = "side by side · ${window.phrase} before each reading")
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SignalPicker(selected = signal) { signal = it }
@@ -443,8 +441,8 @@ private fun MarkerDetailSheet(
             }
 
             // History table.
-            SectionHeader("History", overline = "every reading you've entered")
-            NoopCard {
+            AuraCard(gap = 12.dp) {
+                CardHead("History", trailing = "every reading you've entered")
                 Column {
                     val reversed = readings.reversed()
                     reversed.forEachIndexed { idx, row ->
@@ -479,9 +477,9 @@ private fun CorrelationResult(
         signal == null -> Text(
             uiString(R.string.l10n_lab_book_screen_pick_a_wearable_signal_resting_hr_8d8b01a2, window.phrase),
             style = NoopType.subhead,
-            color = Palette.textTertiary,
+            color = Palette.textSecondary,
         )
-        computing -> Text(uiString(R.string.l10n_lab_book_screen_lining_them_up_c59ee297), style = NoopType.subhead, color = Palette.textTertiary)
+        computing -> Text(uiString(R.string.l10n_lab_book_screen_lining_them_up_c59ee297), style = NoopType.subhead, color = Palette.textSecondary)
         n < LAB_FLOOR -> Text(
             if (n == 0) {
                 "No overlap yet between this marker and ${signal.title.lowercase()}. Log a few more readings " +
@@ -491,7 +489,7 @@ private fun CorrelationResult(
                     "(Meridian waits for $LAB_FLOOR)."
             },
             style = NoopType.subhead,
-            color = Palette.textTertiary,
+            color = Palette.textSecondary,
         )
         correlation != null -> {
             val r = correlation.r
@@ -507,14 +505,14 @@ private fun CorrelationResult(
                 Text(
                     uiString(R.string.l10n_lab_book_screen_n_readings_used_strengthword_r_directionword_298baf9e, n, strengthWord(r), directionWord(r)),
                     style = NoopType.footnote,
-                    color = Palette.textTertiary,
+                    color = Palette.textSecondary,
                 )
             }
         }
         else -> Text(
             uiString(R.string.l10n_lab_book_screen_n_readings_line_up_but_there_27bfb506, n),
             style = NoopType.subhead,
-            color = Palette.textTertiary,
+            color = Palette.textSecondary,
         )
     }
 }
@@ -570,7 +568,7 @@ private fun HistoryRow(markerKey: String, row: LabMarkerRow, onDelete: (String) 
         Box(
             modifier = Modifier
                 .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(Squircle(Metrics.innerRadius))
                 .clickable { onDelete(row.id) }
                 .semantics { contentDescription = uiString(R.string.l10n_lab_book_screen_delete_this_reading_b5c92bda) },
             contentAlignment = Alignment.Center,

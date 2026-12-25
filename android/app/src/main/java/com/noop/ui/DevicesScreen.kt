@@ -801,7 +801,7 @@ private fun DeviceCard(
                     StatePill("Beta", tone = StrandTone.Warning, showsDot = false)
                     Spacer(Modifier.width(6.dp))
                 }
-                StatePill(device, isActive, isLiveConnected, bondRefused, isReconnecting)
+                if (isLiveConnected || !device.neverSeen) StatePill(device, isActive, isLiveConnected, bondRefused, isReconnecting)
             }
     }
     val body: @Composable () -> Unit = {
@@ -887,7 +887,7 @@ private fun DeviceCard(
 
     if (isActive) {
         Column(modifier = cardModifier, verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            Column(Modifier.fillMaxWidth().heroSurface(Aura.Sage, 60.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().heroSurface(Aura.Sage).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 header()
                 BatteryDial(liveBatteryPct, device)
             }
@@ -1839,12 +1839,16 @@ private fun OuraLocalStateNote() {
     }
 }
 
+/** The strap every install is created with, which no connection has touched yet. */
+private val PairedDeviceRow.neverSeen: Boolean get() = id == "my-whoop" && lastSeenAt == addedAt
+
 private fun lastSeenLine(device: PairedDeviceRow, isLiveConnected: Boolean, bondRefused: Boolean = false): String = when {
     device.status == DeviceStatus.archived.name -> "Removed · data kept"
     // No "tap ⋯" pointer here (#221 review) — the full how-to-fix guidance is already inline on the card
     // just below, so pointing at the menu would send the user looking for help that's already on screen.
     bondRefused -> "Connected, but not paired"
     isLiveConnected -> "Connected now"
+    device.neverSeen -> uiString(R.string.devices_never)
     else -> "Last seen ${relativeAgo(device.lastSeenAt)}"
 }
 

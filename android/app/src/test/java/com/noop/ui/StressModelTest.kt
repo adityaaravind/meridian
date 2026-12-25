@@ -42,6 +42,13 @@ class StressModelTest {
     }
 
     @Test
+    fun aFewNightsAreNotEnoughToCompareWith() {
+        fun nights(n: Int) = StressModel.build((1..n).map { day("2026-07-0$it", rhr = 54 + it, hrv = 60.0 - it) }, emptyMap())
+        assertNull(nights(STRESS_NIGHTS_NEEDED - 1))
+        assertNotNull(nights(STRESS_NIGHTS_NEEDED))
+    }
+
+    @Test
     fun storedStressOnLatestVitalsLessDayIsUsedNotSkipped() {
         // An imported latest day carries a STORED stress value but no RHR/HRV (e.g. a Xiaomi / Garmin /
         // WHOOP export). The original gate honoured it; the carry must NOT skip it back to an older vitals

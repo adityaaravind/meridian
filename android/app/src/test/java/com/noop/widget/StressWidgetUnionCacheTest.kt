@@ -2,6 +2,7 @@ package com.noop.widget
 
 import com.noop.data.HrSample
 import com.noop.data.PairedDeviceRow
+import com.noop.data.SleepSession
 import com.noop.data.WhoopDao
 import com.noop.data.WhoopRepository
 import java.lang.reflect.Proxy
@@ -25,6 +26,7 @@ class StressWidgetUnionCacheTest {
         val rows = mutableMapOf<String, List<HrSample>>()
         val registered = mutableListOf<String>()
         val rowReads = mutableListOf<String>()
+        val nights = mutableListOf<SleepSession>()
 
         private fun device(id: String) = PairedDeviceRow(
             id = id, brand = "WHOOP", model = "4.0", nickname = null,
@@ -38,6 +40,7 @@ class StressWidgetUnionCacheTest {
             ) { _, method, args ->
                 when (method.name) {
                     "pairedDevices" -> registered.map(::device)
+                    "sleepSessions" -> nights.filter { it.deviceId == args[0] }
                     "countHrInWindow", "maxHrTsInWindow", "hrSamples" -> {
                         val id = args[0] as String
                         val from = args[1] as Long
@@ -92,6 +95,15 @@ class StressWidgetUnionCacheTest {
         data.rows[alias] = data.rows.getValue(alias) + HrSample(alias, now - 120, 64)
         assertNotNull(curve(data))
         assertEquals(listOf(active, alias, "my-whoop"), data.rowReads)
+    }
+
+    @Test fun aNightThatArrivesLaterInvalidatesTheCurve() {
+        val data = Data()
+        assertNotNull(curve(data))
+        data.rowReads.clear()
+        data.nights += SleepSession(deviceId = active, startTs = now - 40_000, endTs = now - 10_000)
+        assertNotNull(curve(data))
+        assertEquals(listOf(active, "my-whoop"), data.rowReads)
     }
 
     @Test fun newlyRegisteredSourceInvalidatesThePreviouslyEmptyCurve() {

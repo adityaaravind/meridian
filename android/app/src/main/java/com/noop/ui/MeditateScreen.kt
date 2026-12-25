@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.noop.R
 import com.noop.mind.Bed
@@ -152,7 +153,7 @@ private fun LazyListScope.tiles(sessions: List<Session>, done: List<String>, ope
 
 /** A card that grows into the page it opens. */
 @Composable
-private fun MorphCard(preset: AuraPreset, modifier: Modifier, radius: Int = 44, label: String? = null, onOpen: () -> Unit, content: @Composable () -> Unit) {
+private fun MorphCard(preset: AuraPreset, modifier: Modifier, radius: Int = Metrics.cardRadius.value.toInt(), label: String? = null, onOpen: () -> Unit, content: @Composable () -> Unit) {
     val press = remember { MutableInteractionSource() }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Box(
@@ -163,7 +164,7 @@ private fun MorphCard(preset: AuraPreset, modifier: Modifier, radius: Int = 44, 
 
 @Composable
 private fun SessionTile(s: Session, done: Boolean, number: Int?, modifier: Modifier, onOpen: () -> Unit) {
-    MorphCard(topicPreset(s.topic), modifier.height(186.dp), onOpen = onOpen) {
+    MorphCard(topicPreset(s.topic), modifier.height(Metrics.halfCardHeight), onOpen = onOpen) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Canvas(Modifier.size(58.dp)) { techniqueArt(s.technique, center, size.minDimension / 2.1f) }
@@ -172,7 +173,7 @@ private fun SessionTile(s: Session, done: Boolean, number: Int?, modifier: Modif
                 else if (number != null) Text(number.toString(), style = AuraType.dot(22f), color = Color.White.copy(alpha = 0.7f))
             }
             Spacer(Modifier.weight(1f))
-            Text(s.title, style = NoopType.headline, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(s.title, style = NoopType.headline, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(uiString(R.string.mind_minutes, s.usual), style = NoopType.footnote, color = Color.White.copy(alpha = 0.72f))
         }
     }
@@ -187,7 +188,7 @@ private fun TodayCard(s: Session, onOpen: () -> Unit) {
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(28.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(s.title, style = AuraType.screenTitle, color = Color.White, maxLines = 2)
-                    Text(uiString(techniqueName(s.technique)) + "  " + uiString(R.string.mind_minutes, s.usual), style = NoopType.subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                    Text(uiString(techniqueName(s.technique)) + "  " + uiString(R.string.mind_minutes, s.usual), style = NoopType.subhead, color = Color.White.copy(alpha = 0.75f))
                 }
                 Box(Modifier.size(56.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Filled.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(28.dp)) }
             }
@@ -225,10 +226,10 @@ private fun TechniqueGrid(open: (String) -> Unit) {
         Technique.entries.filter { it != Technique.Story }.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                 pair.forEach { t ->
-                    MorphCard(Aura.Indigo, Modifier.weight(1f).height(92.dp), radius = 38, onOpen = { open(listRoute(t.name)) }) {
-                        Row(Modifier.fillMaxWidth().height(92.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MorphCard(Aura.Indigo, Modifier.weight(1f).height(92.dp.forText), radius = 38, onOpen = { open(listRoute(t.name)) }) {
+                        Row(Modifier.fillMaxWidth().height(92.dp.forText).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Canvas(Modifier.size(42.dp)) { techniqueArt(t, center, size.minDimension / 2.1f) }
-                            Text(uiString(techniqueName(t)), style = NoopType.headline, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(uiString(techniqueName(t)), style = NoopType.subhead, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -250,7 +251,7 @@ private fun SoundGrid(beds: List<Bed>, minutes: List<Int>, onPlay: () -> Unit) {
                 pair.forEach { b ->
                     MorphCard(if (b == Bed.Fire) Aura.Ember else if (b.sleep) Aura.Navy else Aura.Azure, Modifier.weight(1f).height(140.dp), onOpen = { MindPlayer.sound(context, uiString(bedName(b)), b, length); onPlay() }) {
                         Box(Modifier.fillMaxWidth().height(140.dp).drawBehind { soundArt(b, Offset(center.x, 52 * density), 52 * density, AuraClock.time) }) {
-                            Text(uiString(bedName(b)), style = NoopType.headline, color = Color.White, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
+                            Text(uiString(bedName(b)), style = NoopType.headline, color = Color.White, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
                         }
                     }
                 }
@@ -270,13 +271,13 @@ internal fun BedChoice(selected: Bed, onSelect: (Bed) -> Unit) {
 }
 
 @Composable
-internal fun Pill(text: String, on: Boolean, onPick: () -> Unit) {
+internal fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit) {
     val tint = LocalGroup.current.tint
-    Text(
-        text, style = NoopType.subhead, color = if (on) Color.White else Palette.textSecondary, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(50))
+    AutoSizeValue(
+        text, style = NoopType.subhead, color = if (on) Color.White else Palette.textSecondary, textAlign = TextAlign.Center,
+        modifier = modifier.clip(RoundedCornerShape(50))
             .then(if (on) Modifier.bead(tint) else Modifier.background(Palette.textPrimary.copy(alpha = 0.09f)))
-            .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = 18.dp, vertical = 13.dp),
+            .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = if (modifier == Modifier) 18.dp else 2.dp, vertical = 13.dp),
     )
 }
 

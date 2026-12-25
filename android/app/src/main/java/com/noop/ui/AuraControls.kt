@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +59,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -130,14 +128,15 @@ fun RulerPicker(
 
 /** A row of choices with a coloured glass bead that slides to the chosen one. Every option is the same width. */
 @Composable
-fun <T> BeadChoice(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, tint: Color = LocalGroup.current.tint, height: Dp = 48.dp) {
+fun <T> BeadChoice(items: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, tint: Color = LocalGroup.current.tint, height: Dp = 48.dp) {
     val shape = RoundedCornerShape(50)
     val ink = Palette.textPrimary
     BoxWithConstraints(modifier.height(height).clip(shape).background(ink.copy(alpha = 0.09f)).padding(4.dp).selectableGroup()) {
         val slot = maxWidth / items.size
-        val at = items.indexOf(selected).coerceAtLeast(0)
-        val x by animateDpAsState(slot * at, spring(dampingRatio = 0.75f, stiffness = 420f), label = "bead")
-        Box(Modifier.offset(x = x).width(slot).fillMaxHeight().bead(tint))
+        val at = items.indexOfFirst { it == selected }
+        val x by animateDpAsState(slot * at.coerceAtLeast(0), spring(dampingRatio = 0.75f, stiffness = 420f), label = "bead")
+        // Nothing chosen yet: no bead.
+        if (at >= 0) Box(Modifier.offset(x = x).width(slot).fillMaxHeight().bead(tint))
         Row {
             items.forEach { item ->
                 val on = item == selected
@@ -146,9 +145,9 @@ fun <T> BeadChoice(items: List<T>, selected: T, label: (T) -> String, onSelect: 
                         .selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(item) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    AutoSizeValue(
                         label(item), style = NoopType.subhead, color = if (on) Color.White else ink.copy(alpha = 0.6f),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp),
                     )
                 }
             }

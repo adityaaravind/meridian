@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -25,7 +24,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import android.view.HapticFeedbackConstants
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -103,11 +101,7 @@ fun LiquidVessel(
 
         // One shared tilt source per visible liquid screen — acquire on enter, release on leave (iOS
         // .onAppear/.onDisappear). Keyed on the context so it re-runs if the composition's context changes.
-        val context = LocalContext.current
-        DisposableEffect(context) {
-            LiquidMotion.shared.acquire(context)
-            onDispose { LiquidMotion.shared.release() }
-        }
+        LiquidMotion.WhileVisible()
 
         // Monotonic seconds clock (from-zero accumulator; only the sinusoid phase matters — same as
         // LiquidSky.kt). Drives sim.step + render.

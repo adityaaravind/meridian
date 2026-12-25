@@ -1,8 +1,6 @@
 package com.noop.ui
 
 import android.graphics.Paint
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,14 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noop.R
-import com.noop.analytics.ClockFormat
 import com.noop.data.DailyMetric
 import com.noop.data.HrBucket
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -78,10 +72,14 @@ internal const val SLOTS = 96
 /** What one quarter of an hour was. [Before] is sleep from the evening before, shown where the clock puts it. */
 internal enum class SlotKind { Ahead, Awake, Asleep, Before, Workout }
 
-/** One day around the clock, from midnight at the top. [now] is null on a day that is over. */
-internal class DayMarks(val start: Long, val now: Long?, val sleep: LongRange?, val workouts: List<LongRange>, val heart: List<HrBucket>) {
+/** One day around the clock, from midnight at the top. [now] is null on a day that is over. [read] is false until the stored day is in. */
+internal class DayMarks(val start: Long, val now: Long?, val sleep: LongRange?, val workouts: List<LongRange>, val heart: List<HrBucket>, val read: Boolean = true) {
+    private val zone = ZoneId.systemDefault()
+    private val midnight = Instant.ofEpochSecond(start).atZone(zone).toLocalDate().atStartOfDay()
+
     val slots: List<SlotKind> = List(SLOTS) { i ->
-        val from = start + i * SLOT_SEC
+        // By the clock on the wall, as the hand goes: a day that changes to summer time has 23 hours.
+        val from = midnight.plusSeconds(i * SLOT_SEC).atZone(zone).toEpochSecond()
         val slot = from until from + SLOT_SEC
         fun LongRange.meets(r: LongRange) = first <= r.last && last >= r.first
         when {
@@ -95,7 +93,7 @@ internal class DayMarks(val start: Long, val now: Long?, val sleep: LongRange?, 
 
     /** Heart rate per slot, from 0 at the day's lowest to 1 at its highest. Null where nothing was measured. */
     val pulse: List<Float?> = run {
-        val by = heart.associateBy { ((it.bucket - start) / SLOT_SEC).toInt() }
+        val by = heart.associateBy { (Instant.ofEpochSecond(it.bucket).atZone(zone).toLocalTime().toSecondOfDay() / SLOT_SEC).toInt() }
         val low = heart.minOfOrNull { it.avgBpm } ?: 0.0
         val span = ((heart.maxOfOrNull { it.avgBpm } ?: 0.0) - low).coerceAtLeast(1.0)
         List(SLOTS) { i -> by[i]?.let { ((it.avgBpm - low) / span).toFloat() } }
@@ -112,9 +110,9 @@ internal fun rememberDayMarks(vm: AppViewModel, days: List<DailyMetric>, day: Lo
     val start = remember(day) { day.atStartOfDay(zone).toEpochSecond() }
     val next = remember(day) { day.plusDays(1).atStartOfDay(zone).toEpochSecond() }
     fun clock() = (System.currentTimeMillis() / 1000).takeIf { it in start until next }
-    return produceState(DayMarks(start, clock(), null, emptyList(), emptyList()), days, day, synced) {
+    return produceState(DayMarks(start, clock(), null, emptyList(), emptyList(), read = false), days, day, synced) {
         // Another day starts empty; the old day's marks must not stand under the new date.
-        if (value.start != start) value = DayMarks(start, clock(), null, emptyList(), emptyList())
+        if (value.start != start) value = DayMarks(start, clock(), null, emptyList(), emptyList(), read = false)
         while (true) {
             val now = clock()
             val end = now ?: (next - 1)
@@ -149,7 +147,12 @@ internal fun DayDial(scores: List<ScoreCardModel>, marks: DayMarks, bedtime: Lon
     val m = scores[focus.coerceIn(scores.indices)]
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BoxWithConstraints(Modifier.widthIn(max = 336.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { Dial(m, marks, bedtime, maxWidth) }
+            BoxWithConstraints(Modifier.widthIn(max = 336.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val side = maxWidth
+                // The scores stand in the order of the beads, so pulling the dial left brings the one on the right.
+                val last = scores.lastIndex
+                DaySwipe(m, last - focus.coerceIn(scores.indices), last, { focus = last - it }) { Dial(it, marks, bedtime, side) }
+            }
             if (onCoach != null) RoundButton(Icons.Filled.AutoAwesome, uiString(R.string.nav_coach), Modifier.align(Alignment.TopStart), onClick = onCoach)
             m.onInfo?.let { RoundButton(Icons.Outlined.Info, m.infoLabel, Modifier.align(Alignment.TopEnd), onClick = it) }
             RoundButton(Icons.Filled.FavoriteBorder, uiString(R.string.action_live_hr), Modifier.align(Alignment.BottomStart), onClick = onLive)
@@ -164,9 +167,7 @@ internal fun DayDial(scores: List<ScoreCardModel>, marks: DayMarks, bedtime: Lon
 
 @Composable
 private fun Dial(m: ScoreCardModel, marks: DayMarks, bedtime: Long?, side: androidx.compose.ui.unit.Dp) {
-    var counted by rememberSaveable { mutableStateOf(false) }
-    val sweep = animatedValue(1.0, instant = counted).toFloat()
-    LaunchedEffect(Unit) { delay(1000); counted = true }
+    val turn = pointerTurn(if (marks.read) 1f else null, key = marks.start)
     val press = remember { MutableInteractionSource() }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val context = LocalContext.current
@@ -183,11 +184,11 @@ private fun Dial(m: ScoreCardModel, marks: DayMarks, bedtime: Long?, side: andro
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(m.preset, animationSpec = tween(500), label = "dial") { Box(Modifier.fillMaxSize().aura(it, radius = side / 2)) }
-        Canvas(Modifier.fillMaxSize()) { clock(marks, bedtime, sweep, label) }
+        Box(Modifier.fillMaxSize().aura(m.preset, radius = side / 2))
+        Canvas(Modifier.fillMaxSize()) { clock(marks, bedtime, turn, label) }
         Column(Modifier.size(side * 0.5f).graphicsLayer { alpha = if (m.dimmed) 0.8f else 1f }, Arrangement.Center, Alignment.CenterHorizontally) {
             if (m.value != null) {
-                val text = m.format(animatedValue(m.value, instant = counted))
+                val text = m.format(animatedValue(m.value))
                 Text(m.title, style = AuraType.cardTitle, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
                 Text(text, style = AuraType.dot(if (text.length > 2) 58f else 76f), color = Color.White, maxLines = 1, softWrap = false)
                 Text(m.status, style = NoopType.headline, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -201,7 +202,8 @@ private fun Dial(m: ScoreCardModel, marks: DayMarks, bedtime: Long?, side: andro
     }
 }
 
-private fun DrawScope.clock(marks: DayMarks, bedtime: Long?, sweep: Float, label: Paint) {
+/** [turn] runs from 0 to 1 while the hand goes from midnight to its place. The day appears behind it. */
+private fun DrawScope.clock(marks: DayMarks, bedtime: Long?, turn: Float, label: Paint) {
     val d = density
     val ring = size.minDimension / 2 - 17 * d
     val floor = ring - 40 * d
@@ -209,8 +211,12 @@ private fun DrawScope.clock(marks: DayMarks, bedtime: Long?, sweep: Float, label
         val a = 2 * PI * slot / SLOTS - PI / 2
         return Offset(center.x + r * cos(a).toFloat(), center.y + r * sin(a).toFloat())
     }
-    marks.slots.forEachIndexed { i, kind ->
-        if (i > sweep * SLOTS) return@forEachIndexed
+    val zone = ZoneId.systemDefault()
+    fun slotOf(sec: Long) = Instant.ofEpochSecond(sec).atZone(zone).toLocalTime().toSecondOfDay() / SLOT_SEC.toFloat()
+    val hand = (marks.now?.let(::slotOf) ?: SLOTS.toFloat()) * turn
+    marks.slots.forEachIndexed { i, real ->
+        val passed = turn >= 1f || i < hand
+        val kind = if (passed) real else SlotKind.Ahead
         val (r, alpha) = when (kind) {
             SlotKind.Asleep -> 4.2f to 1f
             SlotKind.Before -> 4.2f to 0.45f
@@ -219,17 +225,13 @@ private fun DrawScope.clock(marks: DayMarks, bedtime: Long?, sweep: Float, label
             SlotKind.Ahead -> 1.3f to 0.35f
         }
         drawCircle(if (kind == SlotKind.Workout) dialWorkout else Color.White, r * d, at(i + 0.5f, ring), alpha = alpha)
-        val p = marks.pulse[i] ?: return@forEachIndexed
+        val p = marks.pulse[i]?.takeIf { passed } ?: return@forEachIndexed
         drawLine(Color.White, at(i + 0.5f, floor), at(i + 0.5f, floor + (2 + 24 * p) * d), 2.2f * d, StrokeCap.Round, alpha = 0.45f + 0.5f * p)
     }
     for (h in 0 until 24 step 6) at(h * 4f, floor - 15 * d).let { drawContext.canvas.nativeCanvas.drawText(h.toString(), it.x, it.y + label.textSize * 0.35f, label) }
-    val zone = ZoneId.systemDefault()
-    fun hand(sec: Long, inner: Float) {
-        val t = Instant.ofEpochSecond(sec).atZone(zone).toLocalTime().toSecondOfDay() / SLOT_SEC.toFloat()
-        drawLine(Aura.Lime, at(t, ring - inner * d), at(t, ring + 9 * d), 3.2f * d, StrokeCap.Round)
-    }
-    marks.now?.let { hand(it, 40f) }
-    bedtime?.let { hand(it, 7f) }
+    fun pointer(slot: Float, inner: Float) = drawLine(Aura.Lime, at(slot, ring - inner * d), at(slot, ring + 9 * d), 3.2f * d, StrokeCap.Round)
+    if (marks.now != null || turn < 1f) pointer(hand, 40f)
+    bedtime?.let { pointer(slotOf(it), 7f) }
 }
 
 /** What the dots mean, for the kinds that are on the dial today. */
@@ -240,8 +242,7 @@ private fun Legend(marks: DayMarks, bedtime: Long?) {
         if (marks.sleep != null) Color.White to uiString(R.string.dial_asleep) else null,
         if (marks.workouts.isNotEmpty()) dialWorkout to uiString(R.string.dial_workout) else null,
         bedtime?.let {
-            val time = DateTimeFormatter.ofPattern(ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(context)), Locale.getDefault()).format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()))
-            Aura.Lime to uiString(R.string.dial_bed, time)
+            Aura.Lime to uiString(R.string.dial_bed, clockTimeLabel(it, ClockPrefs.uses24Hour(context)))
         },
     )
     if (items.isEmpty()) return
@@ -280,7 +281,7 @@ internal fun PracticeTile(m: ScoreCardModel, modifier: Modifier) {
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val f = animatedValue(m.fraction).toFloat()
     Column(
-        modifier.height(196.dp).trackBounds { bounds = it }.liquidPress(press).aura(m.preset, radius = 52.dp)
+        modifier.height(Metrics.halfCardHeight).trackBounds { bounds = it }.liquidPress(press).aura(m.preset, radius = Metrics.cardRadius)
             .clickable(press, indication = null, onClickLabel = m.openLabel, role = Role.Button) { CardMorph.tap(bounds, m.preset, m.value?.let(m.format)); m.onOpen?.invoke() }
             .drawBehind { practiceArt(m.art, f) }.padding(horizontal = 22.dp, vertical = 20.dp).semantics(mergeDescendants = true) {},
     ) {

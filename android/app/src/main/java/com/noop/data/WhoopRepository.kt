@@ -1849,6 +1849,13 @@ class WhoopRepository(
         return com.noop.analytics.SleepStageTotals.habitualMidsleepSec(blocks, offsetSec)
     }
 
+    /** Pulse seconds and bpm sum for the active WHOOP's raw sources, over epoch seconds [from, to). */
+    suspend fun heartSecondsBpm(activeId: String, from: Long, to: Long): HeartSumRow =
+        dao.heartSecondsBpm(rawWhoopSourceIds(activeId), from, to)
+
+    /** Epoch seconds of the first pulse reading for the active WHOOP's raw sources, or null when there is none. */
+    suspend fun firstHeartTs(activeId: String): Long? = dao.firstHeartTs(rawWhoopSourceIds(activeId))
+
     suspend fun metricSeries(deviceId: String, key: String, from: String, to: String) =
         dao.metricSeries(deviceId, key, from, to)
 
@@ -2343,6 +2350,11 @@ class WhoopRepository(
         }
         return MetricSeriesResolution(preferredSource, candidates, points)
     }
+
+    /** The Rest score of one day as the Now page shows it: the stored one, or worked out from the night's totals. */
+    suspend fun restScore(day: DailyMetric, strapDeviceId: String): Double? =
+        resolvedSeries("sleep_performance", "my-whoop", day.day, day.day, strapDeviceId).values.lastOrNull()?.second
+            ?: com.noop.analytics.RestScorer.restFromDaily(day)
 
     /**
      * Read one candidate's rows for the window: its metricSeries, plus the matching DailyMetric column
@@ -3137,7 +3149,8 @@ class WhoopRepository(
                 // REAL scored night (non-bare). A bare-vs-bare day keeps imports-win, that is the #547
                 // guarantee (Apple's asleep 414 must correct a stage-less computed 721 in-bed total).
                 byDay[d.day] = if (c != null &&
-                    (d.day in userEditedDays ||
+                    // A computed row without sleep (an imported night the strap never saw) has nothing to say.
+                    ((d.day in userEditedDays && (c.totalSleepMin ?: 0.0) > 0.0) ||
                         (bareImportedSleepTotal && c.totalSleepMin != null && !bareSleepAggregate(c)))
                 ) {
                     merged.copy(
@@ -3183,7 +3196,8 @@ class WhoopRepository(
         internal fun userEditedDays(sessions: List<SleepSession>): Set<String> {
             val days = HashSet<String>()
             for (s in sessions) {
-                if (!s.userEdited) continue
+                // A nap that was added says nothing about the night. Only a corrected session has a moved start.
+                if (!s.userEdited || s.startTsAdjusted == null) continue
                 val offsetSec = (java.util.TimeZone.getDefault().getOffset(s.endTs * 1000) / 1000).toLong()
                 days.add(com.noop.analytics.AnalyticsEngine.dayString(s.endTs, offsetSec))
             }
@@ -3238,15 +3252,27 @@ class WhoopRepository(
             val computedByDay = computed.groupBy(endDay)
             val out = ArrayList<SleepSession>(imported.size + computed.size)
             for ((day, imp) in importedByDay) {
-                val comp = computedByDay[day]
-                if (comp != null && dayRichness(comp) > dayRichness(imp)) {
-                    out.addAll(comp)   // richer computed day survives a poorer import
+                // A nap that was added is a sleep of its own: always shown, and no judge of the night's record.
+                val (naps, comp) = computedByDay[day].orEmpty().partition { c -> c.userEdited && imp.none { sameSleep(it, c) } }
+                out.addAll(naps)
+                if (dayRichness(comp) > dayRichness(imp)) {
+                    // richer computed day survives a poorer import, and a night it knows nothing of stays
+                    out.addAll(comp); out.addAll(imp.filter { i -> comp.none { sameSleep(i, it) } })
                 } else {
                     out.addAll(imp)    // imported wins its day (unchanged rule)
                 }
             }
             for ((day, comp) in computedByDay) if (day !in importedByDay) out.addAll(comp)
             return out
+        }
+
+        /** Two records of one sleep share at least half of the shorter one. A nap that starts minutes before the night's
+         *  recorded end is not the night. */
+        private fun sameSleep(a: SleepSession, b: SleepSession): Boolean = sameSleep(a, b.effectiveStartTs, b.endTs)
+
+        internal fun sameSleep(a: SleepSession, startTs: Long, endTs: Long): Boolean {
+            val shared = minOf(a.endTs, endTs) - maxOf(a.effectiveStartTs, startTs)
+            return shared * 2 >= minOf(a.endTs - a.effectiveStartTs, endTs - startTs)
         }
 
         /** How much of a night this session's stages actually describe: 2 = covers its span, 1 = present

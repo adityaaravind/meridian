@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
+import androidx.activity.viewModels
+import android.view.ViewTreeObserver
+import android.view.View
+import android.os.SystemClock
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -156,6 +160,21 @@ class MainActivity : ComponentActivity() {
                 NoopRoot()
             }
         }
+        if (NoopPrefs.of(this).getBoolean(NoopPrefs.KEY_ONBOARDED, false)) holdFirstFrame()
+    }
+
+    /** Keeps the logo until the stored days are read, or the page would first claim there are none. Three seconds at most. */
+    private fun holdFirstFrame() {
+        val vm by viewModels<AppViewModel>()
+        val content = findViewById<View>(android.R.id.content)
+        val until = SystemClock.uptimeMillis() + 3_000
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!vm.daysRead && SystemClock.uptimeMillis() < until) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
     }
 
     /** Request the BLE permissions appropriate to the running OS version. */
@@ -1199,15 +1218,12 @@ object NoopPrefs {
         else of(context).edit().putString(KEY_COACH_SYSTEM_PROMPT, prompt).apply()
     }
 
-    /** "Auto-detect workouts" (MVP, opt-in, on-device, NON-DESTRUCTIVE). When ON, NOOP scans the last
-     *  day or two of strap HR for a sustained-elevated bout and surfaces ONE dismissible Today card
-     *  suggesting you save it, it NEVER creates a workout on its own (the user taps Save). Default OFF;
-     *  when off no detection runs and no card shows, while existing workout history is retained. Mirrors
-     *  macOS/iOS @AppStorage("autoDetectWorkouts"). */
+    /** Walks, runs and workouts are recorded without a tap ([com.noop.analytics.AutoRecorder]), and an unsure one is
+     *  asked about on Now. On until switched off; workouts already in the history stay either way. */
     const val KEY_AUTO_DETECT_WORKOUTS = "noop.autoDetectWorkouts"
 
     fun autoDetectWorkouts(context: Context): Boolean =
-        of(context).getBoolean(KEY_AUTO_DETECT_WORKOUTS, false)
+        of(context).getBoolean(KEY_AUTO_DETECT_WORKOUTS, true)
 
     fun setAutoDetectWorkouts(context: Context, enabled: Boolean) {
         of(context).edit().putBoolean(KEY_AUTO_DETECT_WORKOUTS, enabled).apply()
@@ -1359,7 +1375,7 @@ object NoopPrefs {
     const val KEY_REPORT_LAST_WORKOUT_TS = "noop.report.lastWorkoutTs"
 
     fun morningReportEnabled(context: Context): Boolean =
-        of(context).getBoolean(KEY_REPORT_MORNING, false)
+        of(context).getBoolean(KEY_REPORT_MORNING, true)
 
     fun setMorningReportEnabled(context: Context, enabled: Boolean) {
         of(context).edit().putBoolean(KEY_REPORT_MORNING, enabled).apply()
@@ -1588,6 +1604,7 @@ fun NoopRoot() {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 appViewModel.ble.onForeground()
+                com.noop.notif.Nudge.opened(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

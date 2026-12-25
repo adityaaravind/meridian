@@ -662,7 +662,8 @@ private fun FitnessAgeHero(
         { "$boundSymbol${it.roundToInt()}" },
     ) {
         Text(deltaWord, style = NoopType.title2, color = Palette.textPrimary)
-        if (vo2max != null) {
+        // Without a waist size VO₂max comes from another formula than the age, and the two can contradict each other.
+        if (vo2max != null && vo2maxEstimator == Vo2MaxEstimator.NES) {
             Text(uiString(R.string.l10n_health_screen_vo_max_vo2max_roundtoint_c32a04b3, vo2max.roundToInt()), style = NoopType.subhead, color = heroText)
             if (checklistOpen) Text(uiString(vo2MaxAttributionLabelRes(vo2maxEstimator)), style = NoopType.footnote, color = heroText)
             // At a bound the age has stopped carrying information: every model output past the end of the
@@ -981,7 +982,7 @@ private fun VitalsSection(
         }
         BentoTile(
             key = v.key, label = v.label, value = v.value?.let(v.format) ?: "--", unit = v.unit, fraction = null, caption = caption,
-            spark = v.sparkline, preset = groupForMetric(v.key).hero, tint = v.accent, hasValue = v.value != null, goal = false,
+            spark = v.sparkline, tint = v.accent, hasValue = v.value != null, goal = false,
             spoken = v.accessibilityText, onClick = { onVitalClick(v.key) },
         )
     }
@@ -1683,10 +1684,11 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         }
         VitalDetailModel(
             key = key,
-            title = uiString(R.string.l10n_health_screen_active_energy_2d3288f9),
+            title = uiString(R.string.today_card_calories),
             unit = "kcal",
             color = Palette.metricAmber,
             readings = mergeReadings(imported, real),   // imported wins its day, else on-device estimate
+            fallbackNote = uiString(R.string.cal_note),
             format = { it.roundToInt().toString() },
         )
     }
@@ -1696,10 +1698,10 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
 // MARK: - Empty state
 
 @Composable
-private fun HealthEmptyState() {
-    DataPendingNote(
-        title = uiString(R.string.l10n_health_screen_no_biometrics_yet_7c594a6c),
-        body = "No biometrics yet. Import your WHOOP export (and Apple Health if you " +
-            "have it) in Data Sources to fill this in.",
-    )
+private fun HealthEmptyState() = ExampleCard(uiString(R.string.health_first_title), uiString(R.string.health_first)) {
+    val days = remember { Example.days() }
+    fun tile(label: String, unit: String, pick: (DailyMetric) -> Double?) = days.mapNotNull(pick).let { all ->
+        BentoTile(label, label, all.last().roundToInt().toString(), unit, null, null, all, Color.White, hasValue = true, goal = false, spoken = "", onClick = null)
+    }
+    BentoGrid(listOf(tile("HRV", "ms") { it.avgHrv }, tile("RHR", "bpm") { it.restingHr?.toDouble() }, tile("SpO2", "%") { it.spo2Pct }), detailed = false)
 }

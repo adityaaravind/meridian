@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -204,7 +203,7 @@ fun StressScreen(vm: AppViewModel, onBreathe: () -> Unit = {}) {
                 daytimeUsesPersonalBaseline, stressIndex, freqHrv, onBreathe,
             )
             !storedLoaded -> item { StressLoading() }
-            else -> item { StressEmpty() }
+            else -> firstStress(days, daytime, onBreathe)
         }
     }
 }
@@ -276,7 +275,9 @@ private suspend fun loadDaytimeCore(
     // It is not free, which is why it was opt-in: a second bucketing pass and one RMSSD per extra
     // window, on a screen already doing three windowed reads. Since #2144 that cost only lands when
     // today's heart rate has actually moved, which is what makes it affordable here.
-    val daytime = DaytimeStress.analyze(hr, rr, gravity, tzOffsetSeconds, mode, includeTimeline = true)
+    val daytime = DaytimeStress.analyze(
+        hr, rr, gravity, tzOffsetSeconds, mode, includeTimeline = true, asleep = sleepWindows(vm.repo, vm.activeStrapId, from, nowSeconds),
+    )
     // ADDITIVE advanced readouts from the SAME `rr`. Each engine self-gates and returns null when
     // its requirement is not met, in which case its row is simply hidden in the UI.
     DaytimeCore(
@@ -319,7 +320,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.StressContent(
         shownHours == null -> item { StressDaytimeLoading(today = back == 0) }
         shownHours.scored.isNotEmpty() -> {
             item { StressDayCard(shownHours) }
-            item { StressSplitCard(shownHours) }
         }
     }
     // These are today's readings. On an earlier day the main card already carries that day's own.
@@ -332,18 +332,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.StressContent(
 @Composable
 private fun StressSignals(model: StressModel, days: List<DailyMetric>, stressIndex: StressIndex.Components?, freqHrv: HrvFreqDomain.Bands?) {
     fun versus(delta: Double?) = delta?.let { d -> uiString(R.string.stress_vs_usual, (if (d > 0) "+" else "") + d.roundToInt()) }
-    fun tile(key: String, label: String, value: String?, unit: String, caption: String?, spark: List<Double>, preset: AuraPreset) = BentoTile(
-        key = key, label = label, value = value ?: "--", unit = unit, fraction = null, caption = caption, spark = spark, preset = preset,
+    fun tile(key: String, label: String, value: String?, unit: String, caption: String?, spark: List<Double>) = BentoTile(
+        key = key, label = label, value = value ?: "--", unit = unit, fraction = null, caption = caption, spark = spark,
         tint = Color.White, hasValue = value != null, goal = false, spoken = "$label, ${value ?: "--"} $unit ${caption.orEmpty()}", onClick = null,
     )
     val tiles = buildList {
-        add(tile("hrv", "HRV", model.hrvToday?.roundToInt()?.toString(), "ms", versus(model.hrvDelta), days.mapNotNull { it.avgHrv }.takeLast(14), Aura.Hrv))
-        add(tile("rhr", uiString(R.string.l10n_stress_screen_resting_hr_26677094), model.rhrToday?.toString(), "bpm", versus(model.rhrDelta), days.mapNotNull { it.restingHr?.toDouble() }.takeLast(14), Aura.Heart))
-        add(tile("calm", uiString(R.string.stress_calm_days), model.calmTimeValue.removeSuffix("%"), "%", null, emptyList(), Aura.Indigo))
-        if (stressIndex != null) add(tile("index", uiString(R.string.stress_index), stressIndex.si.roundToInt().toString(), "", null, emptyList(), Aura.Body))
+        add(tile("hrv", "HRV", model.hrvToday?.roundToInt()?.toString(), "ms", versus(model.hrvDelta), days.mapNotNull { it.avgHrv }.takeLast(14)))
+        add(tile("rhr", uiString(R.string.l10n_stress_screen_resting_hr_26677094), model.rhrToday?.toString(), "bpm", versus(model.rhrDelta), days.mapNotNull { it.restingHr?.toDouble() }.takeLast(14)))
+        add(tile("calm", uiString(R.string.stress_calm_days), model.calmTimeValue.removeSuffix("%"), "%", null, emptyList()))
+        if (stressIndex != null) add(tile("index", uiString(R.string.stress_index), stressIndex.si.roundToInt().toString(), "", null, emptyList()))
         val ratio = freqHrv?.lfhf
-        if (ratio != null) add(tile("balance", "LF/HF", StressTrace.formatRatio(ratio), "", null, emptyList(), Aura.Spo2))
-        else if (freqHrv != null && freqHrv.hf > 0) add(tile("hf", "HF", freqHrv.hf.roundToInt().toString(), "ms²", null, emptyList(), Aura.Spo2))
+        if (ratio != null) add(tile("balance", "LF/HF", StressTrace.formatRatio(ratio), "", null, emptyList()))
+        else if (freqHrv != null && freqHrv.hf > 0) add(tile("hf", "HF", freqHrv.hf.roundToInt().toString(), "ms²", null, emptyList()))
     }
     BentoGrid(tiles, detailed = false)
 }
@@ -382,93 +382,6 @@ private fun StressHow(day: DaytimeStress.Result?, usesPersonalBaseline: Boolean)
  */
 private const val staleTimelineSeconds: Long = 150L * 60L
 
-// MARK: - Today host: the intraday curve as a compact card (#2040 follow-up)
-
-/**
- * The stress curve as a card for the Today screen, mirroring the home-screen widget.
- *
- * READ-ONLY on purpose. The Stress tab's own timeline is the interactive one, with scrubbing, a
- * crosshair and per-hour tooltips; hosting that here would put two live charts on two screens fighting
- * over the same gestures. This is the same rule the Sleep tab's hosted "Stages" card follows, where the
- * Today host mirrors only the display.
- *
- * The scale and the peak come from [StressTrace], the helper the widget draws through, so the two agree.
- */
-@Composable
-internal fun StressTodayCard(
-    points: List<StressPoint>,
-    activityMaskedHours: Int,
-    modifier: Modifier = Modifier,
-) {
-    val stats = remember(points) { StressTrace.stats(points) }
-    val textTertiary = Palette.textTertiary
-    // #2106: the movement marks read as data, not chrome, so they take the same tone the WIDGET
-    // already uses for them rather than the tertiary one the axis labels use.
-
-    NoopCard(tint = Palette.stressColor, modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // The SAME title the Customise list offers, so what you added and what appears are
-                // recognisably one thing. "Stress" alone collided with the pinned Your Cards tile,
-                // which shows a number rather than this curve.
-                Overline(uiString(R.string.hosted_card_stress_title), modifier = Modifier.weight(1f))
-                if (stats != null) {
-                    Text(
-                        uiString(R.string.trends_complete_04771532, StressTrace.formatLevel(stats.peak.level ?: 0.0), pointTimeLabel(stats.peak.ts)),
-                        style = NoopType.footnote,
-                        color = Palette.textSecondary,
-                    )
-                }
-            }
-
-            if (stats == null) {
-                // Two states, two answers, which is the distinction the WIDGET already draws and this card
-                // did not. Outside the 06:00-22:00 scored window nothing is coming until morning, and at
-                // 1am the local day has just rolled over with no waking hour in it at all: saying
-                // "Calibrating" there claims the app is working on something it will not touch for hours.
-                // Inside the window it is the honest word, the day simply not having produced a scorable
-                // hour yet. Both strings already exist and are translated, so this borrows rather than
-                // adds. Honest blank either way, never a flat line at zero.
-                val outsideScoredWindow =
-                    !DaytimeStress.isWakingHourOfDay(java.time.LocalTime.now().hour)
-                Text(
-                    uiString(
-                        if (outsideScoredWindow) {
-                            R.string.l10n_stress_glance_widget_resumes_in_the_morning_a640b49f
-                        } else {
-                            R.string.l10n_today_screen_calibrating_37c2c9bd
-                        }
-                    ),
-                    style = NoopType.footnote,
-                    color = textTertiary,
-                )
-            } else {
-                StressField(points)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf(points.first(), points.last()).forEach { Text(pointTimeLabel(it.ts), style = NoopType.footnote, color = textTertiary) }
-                }
-
-                Text(
-                    uiString(R.string.l10n_stress_screen_avg_complete_9c906427, StressTrace.formatLevel(stats.mean)),
-                    style = NoopType.footnote,
-                    color = textTertiary,
-                )
-                if (activityMaskedHours > 0) {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.stress_hours_excluded_moving,
-                            activityMaskedHours,
-                            activityMaskedHours,
-                        ),
-                        style = NoopType.footnote,
-                        color = textTertiary,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * A point's clock time, in the device's own short format.
  *
@@ -497,28 +410,24 @@ private fun StressTrendSection(model: StressModel, modifier: Modifier = Modifier
     val values = remember(points) { points.map { it.value } }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(uiString(R.string.stress_trend))
         if (points.size >= 2) {
             val avg = values.average()
             NoopCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CardHead(uiString(R.string.stress_trend))
                     PeriodBars(points.map { it.day }, values, StressRamp.STEADY, { String.format(Locale.US, "%.1f", it) }, fromZero = true)
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TrendFooterItem(uiString(R.string.stress_lowest), String.format(Locale.US, "%.1f", values.min()))
                         TrendFooterItem(uiString(R.string.stress_average), String.format(Locale.US, "%.1f", avg))
                         TrendFooterItem(uiString(R.string.stress_highest), String.format(Locale.US, "%.1f", values.max()))
                     }
+                    SegmentedPillControl(
+                        items = StressRange.entries,
+                        selection = range,
+                        label = { it.label },
+                        onSelect = { range = it },
+                    )
                 }
-            }
-            // The one segmented control — full width, right-aligned.
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Spacer(Modifier.weight(1f))
-                SegmentedPillControl(
-                    items = StressRange.entries,
-                    selection = range,
-                    label = { it.label },
-                    onSelect = { range = it },
-                )
             }
         } else {
             NoopCard {
@@ -602,13 +511,29 @@ private fun StressLoading() {
     }
 }
 
-@Composable
-private fun StressEmpty() {
-    DataPendingNote(
-        title = uiString(R.string.l10n_stress_screen_no_stress_history_yet_ec962e3c),
-        body = "No stress history yet. Import your WHOOP export in Data Sources to see it.",
-    )
+/** Nights with a resting heart rate or an HRV reading a stress number needs: one to score and three to compare it with. */
+internal const val STRESS_NIGHTS_NEEDED = 4
+
+/** The page before there is a number for the day. Today's own hours are real as soon as there are enough; the rest shows what is coming. */
+private fun androidx.compose.foundation.lazy.LazyListScope.firstStress(days: List<DailyMetric>, daytime: DaytimeStress.Result?, onBreathe: () -> Unit) {
+    val nights = days.count { it.restingHr != null || it.avgHrv != null }.coerceAtMost(STRESS_NIGHTS_NEEDED)
+    item {
+        ExampleCard(uiString(R.string.stress_first_title), uiString(R.string.stress_first_need, STRESS_NIGHTS_NEEDED), steps = nights to STRESS_NIGHTS_NEEDED) {
+            StressHero(StressDay("", uiString(R.string.day_today), 0.9, 1.3, 62.0, 55), 0, 0) {}
+        }
+    }
+    item { StressDayCard(daytime ?: DaytimeStress.Result.EMPTY) }
+    item { AuraCta(uiString(R.string.l10n_stress_screen_start_a_breathe_session_9619e5c0), Modifier.fillMaxWidth(), onClick = onBreathe) }
+    item {
+        val example = remember { StressModel.build(Example.days(30), emptyMap()) }
+        ExampleCard(uiString(R.string.stress_trend), uiString(R.string.stress_trend_need)) { example?.let { StressTrendSection(it) } }
+    }
 }
+
+@Composable
+private fun StressDayCard(day: DaytimeStress.Result) = StressDayCard(
+    remember(day) { day.timeline.map { StressPoint(it.startTs, it.level, it.maskedForActivity) } }, day.scored.size, remember(day) { stressPeak(day) },
+)
 
 // MARK: - Stress band
 
@@ -728,7 +653,9 @@ internal class StressModel private constructor(
             val rhrT = today.restingHr?.toDouble()
             val hrvT = today.avgHrv
 
-            val derivedAvailable = (rhrT != null && meanRHR != null) || (hrvT != null && meanHRV != null)
+            // With fewer nights the spread is unknown and every day would come out as a made-up "medium".
+            val enough = maxOf(rhrBase.size, hrvBase.size) >= STRESS_NIGHTS_NEEDED - 1
+            val derivedAvailable = enough && ((rhrT != null && meanRHR != null) || (hrvT != null && meanHRV != null))
             val storedToday = stored[today.day]
             if (storedToday == null && !derivedAvailable) return null
 
@@ -764,7 +691,7 @@ internal class StressModel private constructor(
             val recent = pts.takeLast(30)
             val calmValue: String
             val calmCaption: String
-            if (recent.isEmpty()) {
+            if (recent.size < 7) {
                 calmValue = "—"
                 calmCaption = "needs history"
             } else {

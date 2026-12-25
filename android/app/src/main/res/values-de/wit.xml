@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Geschlafen wie ein Handy am Ladekabel.</item>
+        <item>Dein Kissen will eine Gehaltserhöhung.</item>
+        <item>Ausgeruht. Verdächtig ausgeruht.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Weder die beste noch die übelste Nacht.</item>
+        <item>Halb Held, halb Zombie.</item>
+        <item>Den Rest übernimmt der Kaffee.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Wir müssen über letzte Nacht reden.</item>
+        <item>Dein Kissen hat Beschwerde eingereicht.</item>
+        <item>Das war keine Nacht, das war ein Blinzeln.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Deine Schuhe glauben, du bist ausgezogen.</item>
+        <item>Der Kühlschrank zählt nicht als Reiseziel.</item>
+        <item>Irgendwo läuft ein Dackel mehr als du.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>Kaffee besteht aus Wasser. Netter Versuch.</item>
+        <item>Deine Pflanze hat mehr getrunken als du.</item>
+        <item>Dein Wasserglas fühlt sich ignoriert.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>In deinem Kopf sind zu viele Tabs offen.</item>
+        <item>Schultern runter. Das sind keine Ohrringe.</item>
+        <item>Nichts tun. Aber professionell.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>Der Tag war da. Gibt es Beweise?</item>
+        <item>Liebes Tagebuch, man ignoriert mich.</item>
+        <item>Das Tagebuch ist leer. Verdächtig.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Nur noch eine Folge? Wie gestern?</item>
+        <item>Dein Bett hat geöffnet. Ohne Reservierung.</item>
+        <item>Dein Ich von morgen bettelt: ab ins Bett.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Dein Band und ich reden. Über dich.</item>
+        <item>Haben wir etwas Falsches gesagt?</item>
+        <item>Es ist still hier. Zu still.</item>
+    </string-array>
+</resources>

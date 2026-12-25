@@ -25,7 +25,7 @@ import com.noop.R
 enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal val room: Room = Room.Body) {
     HERO("hero", R.string.today_section_hero, Room.Now),
     LIVE_SESSION("liveSession", R.string.today_section_live_session, Room.Move),
-    SYNTHESIS("synthesis", R.string.today_section_synthesis, Room.Now),
+    SYNTHESIS("synthesis", R.string.plan_title, Room.Now),
     KEY_METRICS("keyMetrics", R.string.today_section_key_metrics),
     WORKOUTS("workouts", R.string.today_section_workouts, Room.Move),
     HEART_RATE("heartRate", R.string.today_section_heart_rate),
@@ -41,6 +41,8 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal 
 
     // Cards every room had in a fixed place before each room could be arranged.
     WEEK("week", R.string.story_title, Room.Now),
+    CHECK_IN("checkIn", R.string.ck_section, Room.Now),
+    HEARTBEATS("heartbeats", R.string.hb_section, Room.Now),
     MOVE_PLAN("movePlan", R.string.section_move_plan, Room.Move),
     TREND_EFFORT("trendEffort", R.string.trends_effort, Room.Move),
     TRAINING_LOAD("trainingLoad", R.string.section_training_load, Room.Move),
@@ -63,7 +65,7 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal 
         /** The original, hard-coded section order — the default when the layout isn't customised. The
          *  journal widget (#656) is last by default, where it was first added, above the data-sources card. */
         val defaultOrder: List<TodaySection> = listOf(
-            WEEK, HERO, MOVE_PLAN, LIVE_SESSION, SYNTHESIS, KEY_METRICS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
+            WEEK, HERO, MOVE_PLAN, LIVE_SESSION, SYNTHESIS, CHECK_IN, KEY_METRICS, HEARTBEATS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
             MENSTRUAL_CYCLE, PRACTICE, ZEN, STRESS_TODAY, JOURNAL, ADDED_CARDS, TREND_HRV, TREND_RESTING_HR, SOURCES, TREND_EFFORT, TRAINING_LOAD,
             TOUCH_TAP, TOUCH_PATTERNS, TOUCH_TIMER, TOUCH_CUES, TOUCH_WATER, TOUCH_HOUR,
         )
@@ -110,7 +112,7 @@ object TodayLayoutPrefs {
      * Decode the stored string into the FULL ordered section list. An empty/unset string yields the
      * default order. Unknown tokens are ignored, duplicates collapsed, and any known section missing from
      * the saved order is INSERTED at its default-order position relative to the saved sections (before the
-     * first saved section that follows it in the default order; appended when none does) — so every
+     * first saved section of its room that follows it in the default order; appended when none does) — so every
      * section always renders, and one added in a later app version surfaces where users expect it instead
      * of teleporting to the bottom of an existing saved order (the hero joined the set after the first cut).
      */
@@ -129,7 +131,8 @@ object TodayLayoutPrefs {
             TodaySection.defaultOrder.indexOf(s).let { if (it == -1) TodaySection.defaultOrder.size else it }
         for (missing in TodaySection.entries) {
             if (missing in saved) continue
-            val insertAt = saved.indexOfFirst { defIdx(it) > defIdx(missing) }
+            // Only cards of the same room count: a rearranged Move page must not lift a new Now card above the circle.
+            val insertAt = saved.indexOfFirst { it.room == missing.room && defIdx(it) > defIdx(missing) }
             if (insertAt == -1) saved.add(missing) else saved.add(insertAt, missing)
         }
         return saved

@@ -27,10 +27,9 @@ internal data class RestNight(val label: String, val score: Double?, val asleepM
 @Composable
 internal fun RestHero(night: RestNight, index: Int, lastIndex: Int, onIndex: (Int) -> Unit) {
     DaySwipe(night, index, lastIndex, onIndex) { n ->
-        val shown = animatedValue(n.score ?: 0.0)
-        val f = (shown / 100).toFloat()
+        val f = pointerTurn(n.score?.let { (it / 100).toFloat() })
         Box(
-            Modifier.fillMaxWidth().height(392.dp).aura(Aura.Dusk, radius = 96.dp)
+            Modifier.fillMaxWidth().height(Metrics.heroHeight).aura(Aura.Dusk, radius = Metrics.cardRadius)
                 .drawBehind {
                     val c = Offset(size.width / 2, 172 * density)
                     val at = (f * 80).roundToInt()
@@ -49,7 +48,7 @@ internal fun RestHero(night: RestNight, index: Int, lastIndex: Int, onIndex: (In
                 Text(n.label, style = NoopType.subhead, color = Color.White.copy(alpha = 0.8f))
                 // A night without a score still shows how long it was.
                 Text(
-                    if (n.score != null) shown.roundToInt().toString() else durationText(n.asleepMin ?: 0.0),
+                    if (n.score != null) n.score.roundToInt().toString() else durationText(n.asleepMin ?: 0.0),
                     style = AuraType.dot(if (n.score != null) 92f else 44f), color = Color.White, maxLines = 1,
                 )
                 Text(n.score?.let { sleepScoreWord(it) } ?: n.source, style = NoopType.title2, color = Color.White)

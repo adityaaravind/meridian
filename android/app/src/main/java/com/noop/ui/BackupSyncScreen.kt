@@ -155,6 +155,8 @@ fun BackupSyncScreen() {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }
+        // The first folder is the whole set-up: from here on it saves every day by itself.
+        if (treeUri == null) { auto = true; BackupSyncPrefs.setAutoEnabled(context, true) }
         BackupSyncPrefs.setTreeUri(context, uri)
         treeUri = uri
         runCatching { BackupSync.reschedule(context) }
@@ -168,7 +170,7 @@ fun BackupSyncScreen() {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        pendingRestore = "the selected file" to uri
+        pendingRestore = pickedBackupName(context, uri) to uri
     }
 
     LazyScreenScaffold(
@@ -375,32 +377,7 @@ fun BackupSyncScreen() {
 
     // Must-fix #2: explicit in-app confirm BEFORE any destructive restore call, on every restore path.
     pendingRestore?.let { (label, uri) ->
-        AlertDialog(
-            onDismissRequest = { pendingRestore = null },
-            containerColor = Palette.surfaceOverlay,
-            title = {
-                Text(uiString(R.string.l10n_backup_sync_screen_replace_all_current_data_e9244799), style = NoopType.title2, color = Palette.textPrimary)
-            },
-            text = {
-                Text(
-                    uiString(R.string.l10n_backup_sync_screen_replace_all_current_data_with_label_b7799a16, label),
-                    style = NoopType.subhead, color = Palette.textSecondary,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRestore = null
-                    runRestore(uri)
-                }) {
-                    Text(uiString(R.string.l10n_backup_sync_screen_replace_a7cf7b25), style = NoopType.body, color = Palette.statusCritical)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) {
-                    Text(uiString(R.string.l10n_backup_sync_screen_cancel_77dfd213), style = NoopType.body, color = Palette.textSecondary)
-                }
-            },
-        )
+        RestoreConfirmDialog(label, onConfirm = { pendingRestore = null; runRestore(uri) }, onDismiss = { pendingRestore = null })
     }
 
     backupFailure?.let { failure ->

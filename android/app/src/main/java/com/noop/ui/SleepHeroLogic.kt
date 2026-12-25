@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import com.noop.R
 import com.noop.analytics.RestScorer
 import com.noop.data.DailyMetric
 import com.noop.data.SleepSession
@@ -44,15 +45,10 @@ internal fun navHeaderClockLabel(
         ?.let { (onset, wake) -> clockLabelFor(onset, wake, is24h) }
 
 /**
- * Short night-relative label ("Last night" / "1 night ago" / "N nights ago") for the ◀/▶-navigated
- * night. Shared by the Rest hero overline and the hypnogram nav header so both name the SAME night
- * the hero's score is resolved for. Mirrors iOS SleepView.nightRelativeLabel.
+ * Short night-relative label ("Last night" / "1 night ago" / "N nights ago") for the night shown, [ago] nights back.
+ * Shared by the Rest hero overline and the hypnogram nav header, so both name the same night.
  */
-internal fun nightRelativeLabel(offset: Int): String = when (offset) {
-    0 -> "Last night"
-    1 -> "1 night ago"
-    else -> "$offset nights ago"
-}
+internal fun nightLabel(ago: Int): String = if (ago == 0) uiString(R.string.night_last) else uiPlural(R.plurals.nights_ago, ago, ago)
 
 /**
  * How many nights back the carousel night at [offset] is FROM TODAY.

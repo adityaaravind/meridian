@@ -80,14 +80,14 @@ class TodayMetricTilesTest {
 
     @Test
     fun weightTile_usesLatestReading_metric() {
-        val t = weightTile(latestWeightKg = 74.5, profileWeightKg = 90.0, system = UnitSystem.METRIC)
+        val t = weightTile(latestWeightKg = 74.5, profileWeightKg = 90.0, system = UnitSystem.METRIC)!!
         assertEquals("74.5 kg", t.value)
         assertEquals(WeightCaption.LATEST, t.caption)
     }
 
     @Test
     fun weightTile_usesLatestReading_imperial() {
-        val t = weightTile(latestWeightKg = 100.0, profileWeightKg = 90.0, system = UnitSystem.IMPERIAL)
+        val t = weightTile(latestWeightKg = 100.0, profileWeightKg = 90.0, system = UnitSystem.IMPERIAL)!!
         // 100 kg * 2.20462 = 220.462 lb
         assertEquals("220.5 lb", t.value)
         assertEquals(WeightCaption.LATEST, t.caption)
@@ -95,14 +95,14 @@ class TodayMetricTilesTest {
 
     @Test
     fun weightTile_fallsBackToProfile_withHonestCaption() {
-        val t = weightTile(latestWeightKg = null, profileWeightKg = 75.0, system = UnitSystem.METRIC)
+        val t = weightTile(latestWeightKg = null, profileWeightKg = 75.0, system = UnitSystem.METRIC)!!
         assertEquals("75.0 kg", t.value)
         assertEquals(WeightCaption.FROM_PROFILE, t.caption)
     }
 
     @Test
     fun weightTile_profileFallbackRespectsImperial() {
-        val t = weightTile(latestWeightKg = null, profileWeightKg = 75.0, system = UnitSystem.IMPERIAL)
+        val t = weightTile(latestWeightKg = null, profileWeightKg = 75.0, system = UnitSystem.IMPERIAL)!!
         // 75 kg * 2.20462 = 165.3465 lb
         assertEquals("165.3 lb", t.value)
         assertEquals(WeightCaption.FROM_PROFILE, t.caption)
@@ -630,5 +630,11 @@ class TodayMetricTilesTest {
         assertTrue(spo2UsingCandidate(calibratedValue = null, candidateToday = 96.0))
         assertFalse(spo2UsingCandidate(calibratedValue = 97.0, candidateToday = 96.0))
         assertFalse(spo2UsingCandidate(calibratedValue = null, candidateToday = null))
+    }
+
+    /** The preset is not the user's weight, so the tile stays empty until one is entered. */
+    @Test
+    fun weightTile_neverEntered_showsNothing() {
+        assertNull(weightTile(latestWeightKg = null, profileWeightKg = null, system = UnitSystem.METRIC))
     }
 }

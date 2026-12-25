@@ -574,7 +574,7 @@ object ActivityFileImporter {
     private fun localDayString(ts: Long): String =
         Instant.ofEpochSecond(ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
 
-    private fun displayName(context: Context, uri: Uri): String? = runCatching {
+    internal fun displayName(context: Context, uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, null, null, null, null)?.use { c ->
             val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
             if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null

@@ -61,6 +61,14 @@ class EditMergePrecedenceTest {
     }
 
     @Test
+    fun editedDay_withoutComputedSleepKeepsTheImport() {
+        val imported = full("2026-06-12", 480.0, 90.0, 110.0, 280.0, 0.92, 80.0, 9.0, "my-whoop")
+        val computed = full("2026-06-12", 0.0, 0.0, 0.0, 0.0, 0.0, 55.0, 14.0, "my-whoop-noop")
+        val merged = WhoopRepository.mergeDaily(listOf(imported), listOf(computed), userEditedDays = setOf("2026-06-12"))
+        assertEquals(480.0, merged.single().totalSleepMin!!, 0.0)
+    }
+
+    @Test
     fun nonEditedDay_importWinsSleep() {
         val imported = full("2026-06-12", 480.0, 90.0, 110.0, 280.0, 0.92, 80.0, 9.0, "my-whoop")
         val computed = full("2026-06-12", 300.0, 50.0, 70.0, 180.0, 0.85, 55.0, 14.0, "my-whoop-noop")
@@ -86,11 +94,13 @@ class EditMergePrecedenceTest {
         val endTs = 1_780_000_000L
         val edited = SleepSession(
             deviceId = "my-whoop-noop", startTs = endTs - 8 * 3600, endTs = endTs,
-            efficiency = 0.85, restingHr = 52, avgHrv = 70.0, stagesJSON = "[]", userEdited = true,
+            efficiency = 0.85, restingHr = 52, avgHrv = 70.0, stagesJSON = "[]", userEdited = true, startTsAdjusted = endTs - 7 * 3600,
         )
         val plain = edited.copy(startTs = endTs - 30 * 3600, endTs = endTs - 22 * 3600, userEdited = false)
+        // An added nap corrects no night.
+        val nap = edited.copy(startTs = endTs + 46 * 3600, endTs = endTs + 47 * 3600, startTsAdjusted = null)
 
-        val days = WhoopRepository.userEditedDays(listOf(edited, plain))
+        val days = WhoopRepository.userEditedDays(listOf(edited, plain, nap))
         val offsetSec = (TimeZone.getDefault().getOffset(endTs * 1000) / 1000).toLong()
         assertEquals(setOf(AnalyticsEngine.dayString(endTs, offsetSec)), days)
     }

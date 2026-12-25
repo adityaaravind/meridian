@@ -169,6 +169,8 @@ object UpdateWatch {
         // consume the day's slot. Stamping only on success would retry every launch for as long as GitHub
         // is unreachable, which is the one shape a background check must never take.
         p.edit().putLong(KEY_LAST_CHECKED_AT, nowMs).apply()
+        // The day's fresh notification lines come from the same project page, under the same switch and rhythm.
+        com.noop.notif.Wit.refresh(context)
         val result = runCatching { UpdateCheck.check(currentVersion) }.getOrNull()
         val available = result as? UpdateCheck.Result.Available ?: return
         if (!UpdateAvailability.shouldPost(

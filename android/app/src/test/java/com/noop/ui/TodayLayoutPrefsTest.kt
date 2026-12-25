@@ -14,6 +14,9 @@ class TodayLayoutPrefsTest {
     /** The sections of the old single home page. The ones added since are left out where a test spells out an order. */
     private val firstSections = TodaySection.entries.take(11)
 
+    /** The order inside each room, which is the only order anybody sees. */
+    private fun List<TodaySection>.byRoom() = groupBy { it.room }
+
     @Test
     fun emptyOrUnset_yieldsDefaultOrder() {
         assertEquals(TodaySection.defaultOrder, TodayLayoutPrefs.decodeOrder(null))
@@ -51,8 +54,8 @@ class TodayLayoutPrefsTest {
                 TodaySection.SYNTHESIS, TodaySection.KEY_METRICS, TodaySection.WORKOUTS,
                 TodaySection.HEART_RATE, TodaySection.RECOVERY_VITALS, TodaySection.YOUR_CARDS,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
-            ),
-            TodayLayoutPrefs.decodeOrder(firstCut).filter { it in firstSections },
+            ).byRoom(),
+            TodayLayoutPrefs.decodeOrder(firstCut).filter { it in firstSections }.byRoom(),
         )
     }
 
@@ -72,8 +75,8 @@ class TodayLayoutPrefsTest {
                 TodaySection.RECOVERY_VITALS,
                 TodaySection.YOUR_CARDS, TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL,
                 TodaySection.ADDED_CARDS,
-            ),
-            decoded.filter { it in firstSections },
+            ).byRoom(),
+            decoded.filter { it in firstSections }.byRoom(),
         )
     }
 
@@ -90,14 +93,21 @@ class TodayLayoutPrefsTest {
                 TodaySection.KEY_METRICS, TodaySection.WORKOUTS, TodaySection.RECOVERY_VITALS,
                 TodaySection.YOUR_CARDS, TodaySection.HEART_RATE,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
-            ),
-            decoded.filter { it in firstSections },
+            ).byRoom(),
+            decoded.filter { it in firstSections }.byRoom(),
         )
     }
 
     @Test
     fun allJunk_yieldsDefaultOrder() {
         assertEquals(TodaySection.defaultOrder, TodayLayoutPrefs.decodeOrder("nope,,zzz"))
+    }
+
+    /** A Move card saved ahead of everything must not pull the new Now cards above the circle. */
+    @Test
+    fun decode_putsANewCardBesideItsRoom() {
+        val decoded = TodayLayoutPrefs.decodeOrder("workouts,week,hero,synthesis,keyMetrics,movePlan").filter { it.room == Room.Now }
+        assertEquals(TodaySection.defaultOrder.filter { it.room == Room.Now }, decoded)
     }
 
     @Test
@@ -115,8 +125,8 @@ class TodayLayoutPrefsTest {
                 TodaySection.HEART_RATE, TodaySection.YOUR_CARDS, TodaySection.LIVE_SESSION,
                 TodaySection.SYNTHESIS, TodaySection.KEY_METRICS, TodaySection.RECOVERY_VITALS,
                 TodaySection.MENSTRUAL_CYCLE, TodaySection.JOURNAL, TodaySection.ADDED_CARDS,
-            ),
-            TodayLayoutPrefs.visibleOrder(order, "hero,workouts").filter { it in firstSections },
+            ).byRoom(),
+            TodayLayoutPrefs.visibleOrder(order, "hero,workouts").filter { it in firstSections }.byRoom(),
         )
         assertEquals(TodaySection.entries.size, TodayLayoutPrefs.decodeOrder(order).size)
     }
@@ -148,7 +158,7 @@ class TodayLayoutPrefsTest {
                 "hero", "liveSession", "synthesis", "keyMetrics",
                 "workouts", "heartRate", "recoveryVitals", "yourCards", "menstrualCycle", "journal",
                 "addedCards",
-                "week", "movePlan", "trendEffort", "trainingLoad", "trendHrv", "trendRestingHr", "sources", "practice", "zen", "stressToday",
+                "week", "checkIn", "heartbeats", "movePlan", "trendEffort", "trainingLoad", "trendHrv", "trendRestingHr", "sources", "practice", "zen", "stressToday",
                 "touchTap", "touchPatterns", "touchTimer", "touchCues", "touchWater", "touchHour",
             ),
             raws,

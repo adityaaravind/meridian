@@ -255,6 +255,7 @@ class IntelligenceEngineJacocoBudgetTest {
                     events.add("gravityFp")
                     GravityWitness(0, 0L)
                 }
+                "deleteMetricSeriesPoint" -> Unit
                 else -> throw UnsupportedOperationException("Extracted block must not call ${method.name}")
             }
         } as WhoopDao

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says when it is allowed to be funny. No numbers, nothing about health or looks. -->
+<resources>
+    <string-array name="wit_good_night">
+        <item>Hai dormito come un telefono in carica.</item>
+        <item>Il tuo cuscino chiede un aumento.</item>
+        <item>In gran forma. Quasi sospetto.</item>
+    </string-array>
+    <string-array name="wit_okay_night">
+        <item>Non la notte migliore. Né la peggiore.</item>
+        <item>Metà eroe, metà zombie.</item>
+        <item>Al resto ci pensa il caffè.</item>
+    </string-array>
+    <string-array name="wit_rough_night">
+        <item>Dobbiamo parlare di stanotte.</item>
+        <item>Il tuo cuscino ha fatto reclamo.</item>
+        <item>Più che una notte, un battito di ciglia.</item>
+    </string-array>
+    <string-array name="wit_walk">
+        <item>Le tue scarpe si sentono abbandonate.</item>
+        <item>Il frigo non vale come destinazione.</item>
+        <item>Un cane, oggi, fa più passi di te.</item>
+    </string-array>
+    <string-array name="wit_water">
+        <item>Il caffè contiene acqua. Bel tentativo.</item>
+        <item>Oggi la tua pianta ha bevuto più di te.</item>
+        <item>Il tuo bicchiere si sente ignorato.</item>
+    </string-array>
+    <string-array name="wit_calm">
+        <item>Troppe schede aperte nella tua testa.</item>
+        <item>Giù le spalle. Non sono orecchini.</item>
+        <item>Non fare niente. Ma con professionalità.</item>
+    </string-array>
+    <string-array name="wit_journal">
+        <item>Oggi è successo. Ci sono prove?</item>
+        <item>Caro diario, qui mi ignorano.</item>
+        <item>Il diario è vuoto. Sospetto.</item>
+    </string-array>
+    <string-array name="wit_bed">
+        <item>Ancora un episodio, lo dicevi anche ieri.</item>
+        <item>Il letto è aperto. Senza prenotazione.</item>
+        <item>Il te di domani ti supplica: a letto.</item>
+    </string-array>
+    <string-array name="wit_away">
+        <item>Io e il cinturino parliamo. Di te.</item>
+        <item>Abbiamo detto qualcosa di sbagliato?</item>
+        <item>C’è silenzio qui. Troppo.</item>
+    </string-array>
+</resources>

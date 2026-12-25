@@ -237,9 +237,9 @@ object DemoSeeder {
 
             // --- journal answers for the recent 40 days ---
             if (i >= DAYS - 40) {
-                journal.add(JournalEntry(WHOOP, day, "Any alcohol?", rng.nextDouble() < 0.18))
-                journal.add(JournalEntry(WHOOP, day, "Caffeine after 4pm?", rng.nextDouble() < 0.30))
-                journal.add(JournalEntry(WHOOP, day, "Felt stressed?", rng.nextDouble() < 0.28))
+                journal.add(JournalEntry(WHOOP, day, "Did you drink any alcohol?", rng.nextDouble() < 0.18))
+                journal.add(JournalEntry(WHOOP, day, "Did you have caffeine late in the day?", rng.nextDouble() < 0.30))
+                journal.add(JournalEntry(WHOOP, day, "Did you feel stressed?", rng.nextDouble() < 0.28))
             }
         }
 

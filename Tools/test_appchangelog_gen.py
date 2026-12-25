@@ -22,9 +22,8 @@ acg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(acg)
 
 # The 9.2.1 headline and the key it actually ships under, copied from values/strings.xml.
-SHIPPED_TITLE = ("Battery saver quiets the gauges, translated Android notifications, "
-                 "and instant chart loads")
-SHIPPED_KEY = "l10n_app_changelog_battery_saver_quiets_the_gauges_translated_bdbe8650"
+SHIPPED_TITLE = "Everything stays on your device"
+SHIPPED_KEY = "l10n_app_changelog_everything_stays_on_your_device_575125e9"
 
 
 class TitleKeyTests(unittest.TestCase):

@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -393,6 +395,9 @@ object StrandAlpha {
 
 // MARK: - Metrics (ported from StrandDesign/Components.swift NoopMetrics)
 
+/** This height, grown with the text size set in Android, so that large text still fits the card. */
+val Dp.forText: Dp @Composable get() = this * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 object Metrics {
     val space2 = 2.dp
     val space4 = 4.dp
@@ -405,13 +410,18 @@ object Metrics {
     val space18 = 18.dp
     val space24 = 24.dp
     val sourceBadgeHeight = 18.dp
-    val cardRadius = 34.dp
+    // The card standard. Every card on every page takes its corner, its inside margin and its gap from here, and
+    // one of three heights: a page's main card, half a row, or as tall as its content.
+    val cardRadius = 44.dp
+    val heroHeight = 384.dp
+    val halfCardHeight: Dp @Composable get() = 176.dp.forText
+    val innerRadius = 24.dp   // a control or tile inside a card
     val cornerXs = 2.dp
     val cornerSm = 16.dp
     val cornerBadge = 6.dp
     val cornerPill = 50.dp
-    val cardPadding = 20.dp
-    val gap = 8.dp            // gap between cards
+    val cardPadding = 24.dp
+    val gap = 12.dp           // gap between cards, the same across and down
     val sectionGap = 28.dp    // gap between sections
     // #765: the ONE inter-card vertical spacing for a screen's top-level scroll rows. Both ScreenScaffold
     // and LazyScreenScaffold use this for `spacedBy(...)`, so every Today/Explore card sits on the same
@@ -535,6 +545,11 @@ internal fun noopColorScheme(t: PaletteTokens, dark: Boolean): ColorScheme {
         onSurface = t.textPrimary,
         surfaceVariant = t.surfaceOverlay,
         onSurfaceVariant = t.textSecondary,
+        // Dialogs, menus and sheets. Material's own are tinted purple.
+        surfaceTint = t.surfaceRaised,
+        surfaceContainerLow = t.surfaceOverlay,
+        surfaceContainer = t.surfaceOverlay,
+        surfaceContainerHigh = t.surfaceOverlay,
         outline = t.hairline,
         outlineVariant = t.hairlineStrong,
         error = t.statusCritical,
@@ -544,6 +559,9 @@ internal fun noopColorScheme(t: PaletteTokens, dark: Boolean): ColorScheme {
 
 private val NoopMaterialTypography = Typography(
     displayLarge = NoopType.display(72f),
+    headlineLarge = NoopType.title1,
+    headlineMedium = NoopType.title1,
+    headlineSmall = NoopType.title2,
     titleLarge = NoopType.title1,
     titleMedium = NoopType.title2,
     titleSmall = NoopType.headline,

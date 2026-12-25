@@ -117,7 +117,7 @@ internal fun MetricHero(model: VitalDetailModel, days: List<MetricDay>, index: I
             ((it.start - d.low) / (d.high - d.low)).toFloat()..((it.endInclusive - d.low) / (d.high - d.low)).toFloat()
         }
         Box(
-            Modifier.fillMaxWidth().height(372.dp).aura(LocalGroup.current.hero, radius = 96.dp)
+            Modifier.fillMaxWidth().height(Metrics.heroHeight).aura(LocalGroup.current.hero, radius = Metrics.cardRadius)
                 .drawBehind {
                     val x0 = 42 * density
                     val x1 = size.width - x0
@@ -230,7 +230,7 @@ internal fun ControlRow(label: String, control: @Composable () -> Unit) {
 internal fun ActionTile(label: String, icon: ImageVector, preset: AuraPreset, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     Column(
-        modifier.height(116.dp).liquidPress(press).graphicsLayer { alpha = if (enabled) 1f else 0.5f }.aura(preset, radius = 48.dp)
+        modifier.height(116.dp).liquidPress(press).graphicsLayer { alpha = if (enabled) 1f else 0.5f }.aura(preset, radius = Metrics.cardRadius)
             .clickable(press, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(20.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

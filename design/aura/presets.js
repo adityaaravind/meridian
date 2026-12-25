@@ -30,6 +30,7 @@ const AURA = {
   mint: {core:'#8fc1b0',deep:'#305248',mid:'#1f2a25',rim:'#141414',rim2:'#141414',in:[-0.437,0.468,-0.6,-0.6],blur:0.418,blob:'#5fc3a2',at:[.1,1.0,.36,.8]},
   sage: {core:'#04040f',deep:'#0b1218',mid:'#3f5c50',rim:'#86ae9a',rim2:'#789f8c',in:[.05,.07,.05,.05],blur:.36},
   orchid: {core:'#4c0f3a',deep:'#a42068',mid:'#d9569f',rim:'#cfa0c9',rim2:'#da82bc',in:[.03,.05,.03,.03],blur:.40},
+  dawn: {core:'#140a2c',deep:'#26145a',mid:'#7a3f96',rim:'#f09a78',rim2:'#f6c08a',in:[0.02,0.06,0.02,0.10],blur:0.34,halo:.6},
   ember: {core:'#b04f2b',deep:'#b04f2b',mid:'#b4532e',rim:'#be5c38',rim2:'#b24e2a',in:[0,0,0,0],blur:.2,blob:'#3246c8',at:[.84,.28,.34,.95]},
   glass: {core:'#111113',deep:'#131315',mid:'#17171a',rim:'#1c1c20',rim2:'#1a1a1e',in:[0,.05,0,0],blur:.4,flow:0},
 };

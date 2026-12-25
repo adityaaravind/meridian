@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.noop.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -267,18 +268,19 @@ class UpdateStore private constructor(private val prefs: SharedPreferences) {
      */
     fun seedWhatsNewIfNeeded(
         version: String = AppChangelog.CURRENT_VERSION,
-        title: String = AppChangelog.releases.firstOrNull()?.title ?: "",
     ) {
         if (version.isEmpty()) return
         if (prefs.getString(KEY_LAST_SEEDED, null) == version) return
         // Mark seeded FIRST so a re-entrant call (or a crash mid-post) can't double-post this version.
         prefs.edit().putString(KEY_LAST_SEEDED, version).apply()
+        // Only the newest version is news. This also takes out the cards that still announced NOOP's versions.
+        items.removeAll { it.kind == UpdateKind.WHATS_NEW }
 
         post(
             UpdateItem(
                 kind = UpdateKind.WHATS_NEW,
-                title = if (title.isEmpty()) "What's new in NOOP $version" else title,
-                message = "NOOP $version is here — tap to read what's new.",
+                title = uiString(R.string.upd_new_title, version),
+                message = uiString(R.string.upd_new_body, version),
                 // #984: this row promised "tap to read what's new" while carrying NO deep link, so the
                 // tap resolved to nothing and only marked it read. Every release since the inbox shipped
                 // has posted an entry that could not be opened.

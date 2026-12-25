@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -62,7 +63,8 @@ fun <T> DaySwipe(state: T, index: Int, lastIndex: Int, onIndex: (Int) -> Unit, m
         transitionSpec = {
             val way = if (targetState.first > initialState.first) -1 else 1
             (slideInHorizontally(spring(0.85f, 260f)) { it * way } + fadeIn(tween(260))) togetherWith
-                (slideOutHorizontally(tween(300)) { -it * way } + fadeOut(tween(220)))
+                (slideOutHorizontally(tween(300)) { -it * way } + fadeOut(tween(220))) using
+                SizeTransform(clip = false)
         },
         contentKey = { it.first },
     ) { content(it.second) }

@@ -423,7 +423,7 @@ private fun StackCard(row: StackRow, effortScale: EffortScale, inset: Dp, last: 
     val ink = Palette.textPrimary
     val effort = row.week.metric == WeeklyMetric.EFFORT
     Column(
-        Modifier.padding(horizontal = inset).fillMaxWidth().heroSurface(row.preset, 40.dp)
+        Modifier.padding(horizontal = inset).fillMaxWidth().heroSurface(row.preset)
             .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = if (last) 22.dp else 46.dp)
             .semantics(mergeDescendants = true) {},
     ) {
@@ -625,6 +625,14 @@ private fun MetricTrendCard(
     hero: AuraPreset? = null,
     fromZero: Boolean = false,
 ) {
+    if (resolved.values.size < 2) {
+        // Shaped like the real card, whatever the metric: the numbers are out of focus.
+        val days = remember { Example.days() }
+        ExampleCard(title, stringResource(R.string.trend_need), modifier, resolved.values.size to 2) {
+            MetricTrendCard(title, unit, color, ResolvedMetric(days.map { it.strain!! }, days.map { it.day }, resolved.effective, false, ""), fmt, Modifier, higherIsBetter, hero, true)
+        }
+        return
+    }
     val avg = resolved.values.averageOrNull()
     val ink = if (hero != null) Palette.textPrimary else color
     val quiet = if (hero != null) heroText else Palette.textSecondary
@@ -638,20 +646,16 @@ private fun MetricTrendCard(
                 Text(avg?.let { fmt(it) } ?: "--", style = AuraType.dot(44f), color = Palette.textPrimary, maxLines = 1)
                 if (unit.isNotEmpty()) Text(unit, style = NoopType.subhead, color = quiet, modifier = Modifier.padding(start = 6.dp))
             }
-            if (resolved.values.isNotEmpty()) {
-                PeriodBars(resolved.dates, resolved.values, ink, fmt, quiet = quiet, fromZero = fromZero)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TrendFact(stringResource(R.string.trends_min), fmt(resolved.values.min()), quiet, Modifier.weight(1f))
-                    TrendFact(stringResource(R.string.trends_max), fmt(resolved.values.max()), quiet, Modifier.weight(1f))
-                    ChangeChip(periodChange(resolved.values), higherIsBetter, fmt, if (hero != null) ink else null)
-                }
-            } else {
-                SparsePlaceholder()
+            PeriodBars(resolved.dates, resolved.values, ink, fmt, quiet = quiet, fromZero = fromZero)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TrendFact(stringResource(R.string.trends_min), fmt(resolved.values.min()), quiet, Modifier.weight(1f))
+                TrendFact(stringResource(R.string.trends_max), fmt(resolved.values.max()), quiet, Modifier.weight(1f))
+                ChangeChip(periodChange(resolved.values), higherIsBetter, fmt, if (hero != null) ink else null)
             }
         }
     }
     if (hero != null) Box(modifier.fillMaxWidth().heroSurface(hero).padding(24.dp)) { body() }
-    else NoopCard(modifier = modifier, tint = color) { body() }
+    else NoopCard(modifier = modifier) { body() }
 }
 
 @Composable
@@ -738,16 +742,14 @@ private fun YearDots(days: List<DailyMetric>, effortScale: EffortScale) {
 
 /** Shown when a window has too few points to plot. */
 @Composable
-private fun SparsePlaceholder() {
-    Text(stringResource(R.string.trends_not_enough_data), style = NoopType.subhead, color = if (Palette.isLight) Palette.textSecondary else Color.White.copy(alpha = 0.7f))
-}
-
-@Composable
 private fun EmptyTrends() {
-    DataPendingNote(
-        title = stringResource(R.string.trends_empty_title),
-        body = stringResource(R.string.trends_empty_body),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+        DataPendingNote(
+            title = stringResource(R.string.trends_empty_title),
+            body = stringResource(R.string.trends_empty_body),
+        )
+        OpenDataSources()
+    }
 }
 
 // MARK: - Small numeric helpers

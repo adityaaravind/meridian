@@ -12,6 +12,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +43,9 @@ import com.noop.data.DailyMetric
 import com.noop.widget.StressPoint
 import java.time.LocalDate
 import java.util.Locale
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -82,7 +88,7 @@ internal fun StressHero(day: StressDay, index: Int, lastIndex: Int, onIndex: (In
         val shown = animatedValue(d.score)
         val f = (shown / 3).toFloat().coerceIn(0f, 1f)
         Box(
-            Modifier.fillMaxWidth().height(404.dp).aura(Aura.Sage, radius = 96.dp)
+            Modifier.fillMaxWidth().height(Metrics.heroHeight).aura(Aura.Sage, radius = Metrics.cardRadius)
                 .drawBehind {
                     crossingWaves(30 * density, size.width - 30 * density, 222 * density, (8 + 20 * f) * density, 1.5f + 2.5f * f, drift)
                     val x0 = 44 * density
@@ -113,8 +119,26 @@ internal const val STRESS_ROWS = 9
 /** How many of [STRESS_ROWS] light up for a level from 0 to 3. A measured level always lights at least one. */
 internal fun stressRows(level: Double): Int = (level / 3 * STRESS_ROWS).roundToInt().coerceIn(1, STRESS_ROWS)
 
-/** Slots across the day field. A short day keeps room on the right for the hours still to come. */
-internal fun stressSlots(points: Int): Int = max(points, 24)
+/** Hours awake a day needs before its hours can be compared with one another. Below it "tense" only means "not the other one". */
+internal const val STRESS_HOURS_NEEDED = 4
+
+/** The day field runs from six in the morning to ten at night, one column for each half hour. */
+internal const val STRESS_SLOTS = 32
+
+/** The column a moment falls in, by the clock, so a gap in the readings stays a gap. */
+internal fun stressSlot(ts: Long, zone: ZoneId): Int =
+    Instant.ofEpochSecond(ts).atZone(zone).toLocalTime().let { (it.toSecondOfDay() - 6 * 3600).floorDiv(1800) }
+
+/** The tensest hour of a day: when it began, and how much faster the heart beat than in the day's calm hours. */
+internal data class StressPeak(val ts: Long, val overCalm: Int)
+
+/** Null until there are [STRESS_HOURS_NEEDED] hours. The calm end is the lower quarter of the hours, as in the score itself. */
+internal fun stressPeak(day: DaytimeStress.Result): StressPeak? {
+    val hours = day.scored.filter { it.meanHr != null }
+    if (hours.size < STRESS_HOURS_NEEDED) return null
+    val top = hours.maxBy { it.level ?: 0.0 }
+    return StressPeak(top.startTs, (top.meanHr!! - DaytimeStress.quantile(hours.map { it.meanHr!! }.sorted(), 0.25)).roundToInt())
+}
 
 /**
  * The day as dots: one column per half hour, taller when stress was higher. The colour of a dot is its
@@ -122,91 +146,96 @@ internal fun stressSlots(points: Int): Int = max(points, 24)
  * which is not scored. Drag across to read one moment.
  */
 @Composable
-internal fun StressField(points: List<StressPoint>, modifier: Modifier = Modifier, picked: Int? = null, onPick: ((Int?) -> Unit)? = null) {
-    val slots = stressSlots(points.size)
-    val spoken = points.mapNotNull { p -> p.level?.let { "${pointTimeLabel(p.ts)} ${oneDecimal(it)}" } }.joinToString(", ")
-    Canvas(
-        modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = spoken }
-            .then(
-                if (onPick == null) Modifier else Modifier.pointerInput(points) {
-                    fun at(x: Float) = (x / size.width * slots).toInt().coerceIn(0, points.lastIndex.coerceAtLeast(0))
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        onPick(at(down.position.x))
-                        awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume(); onPick(at(c.position.x)) }
-                            ?.let { drag -> horizontalDrag(drag.id) { it.consume(); onPick(at(it.position.x)) } }
-                        onPick(null)
+internal fun StressField(points: List<StressPoint>, modifier: Modifier = Modifier, ink: Color = Color.White, picked: Int? = null, onPick: ((Int?) -> Unit)? = null) {
+    val zone = remember { ZoneId.systemDefault() }
+    val columns = remember(points) { points.associateBy { stressSlot(it.ts, zone) } }
+    val now = remember(points) { points.lastOrNull()?.let { stressSlot(it.ts, zone) } ?: -1 }
+    val spoken = points.mapNotNull { p -> p.level?.let { "${pointTimeLabel(p.ts)} ${stressWord(it)}" } }.joinToString(", ")
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(
+            Modifier.fillMaxWidth().height(132.dp).semantics { contentDescription = spoken }
+                .then(
+                    if (onPick == null) Modifier else Modifier.pointerInput(points) {
+                        fun at(x: Float) = (x / size.width * STRESS_SLOTS).toInt().coerceIn(0, now.coerceAtLeast(0))
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            onPick(at(down.position.x))
+                            awaitHorizontalTouchSlopOrCancellation(down.id) { c, _ -> c.consume(); onPick(at(c.position.x)) }
+                                ?.let { drag -> horizontalDrag(drag.id) { it.consume(); onPick(at(it.position.x)) } }
+                            onPick(null)
+                        }
+                    },
+                ),
+        ) {
+            val slot = size.width / STRESS_SLOTS
+            val step = size.height / STRESS_ROWS
+            val r = minOf(slot, step) * 0.42f
+            for (i in 0 until STRESS_SLOTS) {
+                val p = columns[i]
+                val lit = p?.level?.let { stressRows(it) } ?: 0
+                for (row in 0 until STRESS_ROWS) {
+                    val c = Offset((i + 0.5f) * slot, size.height - (row + 0.5f) * step)
+                    when {
+                        row < lit -> drawCircle(if (i == picked) Aura.Lime else StressRamp.color((row + 0.5) * 3 / STRESS_ROWS), r, c)
+                        row == 0 && p?.moving == true -> drawCircle(ink, r * 0.8f, c, alpha = 0.6f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
+                        else -> drawCircle(ink, r * 0.34f, c, alpha = if (i == picked) 0.5f else if (i > now) 0.10f else 0.22f)
                     }
-                },
-            ),
-    ) {
-        val slot = size.width / slots
-        val step = size.height / STRESS_ROWS
-        val r = minOf(slot, step) * 0.40f
-        for (i in 0 until slots) {
-            val p = points.getOrNull(i)
-            val lit = p?.level?.let { stressRows(it) } ?: 0
-            for (row in 0 until STRESS_ROWS) {
-                val c = Offset((i + 0.5f) * slot, size.height - (row + 0.5f) * step)
-                when {
-                    row < lit -> drawCircle(if (i == picked) Aura.Lime else StressRamp.color((row + 0.5) * 3 / STRESS_ROWS), r, c)
-                    row == 0 && p?.moving == true -> drawCircle(Color.White, r * 0.8f, c, alpha = 0.6f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
-                    else -> drawCircle(Color.White, r * 0.34f, c, alpha = if (i == picked) 0.5f else if (p == null) 0.08f else 0.18f)
                 }
             }
         }
+        // Four times at their own columns: every quarter of the day begins one.
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+            for (hour in intArrayOf(6, 10, 14, 18)) Text(clockHour(hour), style = NoopType.footnote, color = ink.copy(alpha = 0.65f), maxLines = 1, modifier = Modifier.weight(1f))
+        }
     }
 }
 
-/** The day field with its title and one read-out: the highest moment, or the one under your finger. */
+/** A full hour in the wearer's own clock style. */
 @Composable
-internal fun StressDayCard(day: DaytimeStress.Result) {
-    val points = remember(day) { day.timeline.map { StressPoint(it.startTs, it.level, it.maskedForActivity) } }
-    var picked by remember(day) { mutableStateOf<Int?>(null) }
-    val shown = picked?.let { points.getOrNull(it) } ?: points.filter { it.level != null }.maxByOrNull { it.level!! }
-    Column(
-        Modifier.fillMaxWidth().aura(Aura.Forest, radius = 52.dp).padding(horizontal = 26.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text(uiString(if (picked == null) R.string.stress_peak else R.string.stress_at), style = AuraType.cardTitle, color = Color.White.copy(alpha = 0.8f))
-                Text(shown?.level?.let { oneDecimal(it) } ?: if (shown?.moving == true) uiString(R.string.stress_moving) else "--", style = AuraType.dot(44f), color = Color.White, maxLines = 1)
-            }
-            if (shown != null) Text(pointTimeLabel(shown.ts), style = NoopType.title2, color = Color.White, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        StressField(points, picked = picked, onPick = { picked = it })
-        if (points.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(pointTimeLabel(points.first().ts), style = NoopType.footnote, color = Color.White.copy(alpha = 0.6f))
-            Text(pointTimeLabel(points.last().ts), style = NoopType.footnote, color = Color.White.copy(alpha = 0.6f))
-        }
-    }
-}
+private fun clockHour(hour: Int): String = ClockPrefs.timeLabel(LocalContext.current, hour * 60)
 
-/** Hours spent low, medium and high today: a number each, with one dot per hour. */
+/**
+ * The hours awake, compared with one another. The headline is a time and a heart rate, not the 0 to 3 level: the
+ * level is measured against the same day's calm hours, so its highest value is near the top on every day. Before
+ * [STRESS_HOURS_NEEDED] hours there is nothing to compare, and the card shows what it will look like instead.
+ * With a [preset] it is a card that opens the Stress page; without one it is on that page and can be dragged across.
+ */
 @Composable
-internal fun StressSplitCard(day: DaytimeStress.Result) {
-    val counts = remember(day) { StressBand.entries.map { band -> day.scored.count { StressBand.forScore(it.level ?: 0.0) == band } } }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        StressBand.entries.forEachIndexed { i, band ->
-            val color = StressRamp.color(i + 0.5)
-            Column(
-                Modifier.weight(1f).height(164.dp).aura(Aura.Slate, radius = 40.dp).padding(horizontal = 18.dp, vertical = 18.dp)
-                    .semantics(mergeDescendants = true) {},
-            ) {
-                Text(stressWord(i + 0.5), style = AuraType.cardTitle, color = Color.White, maxLines = 1)
-                Text(uiString(R.string.l10n_stress_screen_hours_h_7610ac7c, counts[i]), style = AuraType.dot(40f), color = Color.White, maxLines = 1)
-                Canvas(Modifier.fillMaxWidth().weight(1f)) { hourDots(counts[i], color) }
-            }
-        }
+internal fun StressDayCard(points: List<StressPoint>, scoredHours: Int, tensest: StressPeak?, preset: AuraPreset? = null, onOpen: (() -> Unit)? = null) {
+    if (tensest == null) {
+        val example = remember { Example.stress() }
+        ExampleCard(
+            uiString(R.string.hosted_card_stress_title),
+            uiString(if (DaytimeStress.isWakingHourOfDay(LocalTime.now().hour)) R.string.stress_day_need else R.string.stress_day_morning, STRESS_HOURS_NEEDED),
+            Modifier.then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier), steps = scoredHours.coerceAtMost(STRESS_HOURS_NEEDED) to STRESS_HOURS_NEEDED,
+        ) { StressDayFace(example, StressPeak(example[10].ts, 18), preset, null) }
+    } else {
+        StressDayFace(points, tensest, preset, onOpen)
     }
 }
 
-private fun DrawScope.hourDots(hours: Int, color: Color) {
-    val n = 6
-    val slot = size.width / n
-    for (i in 0 until 18) {
-        val on = i < hours
-        drawCircle(if (on) color else Color.White, slot * if (on) 0.34f else 0.12f, Offset((i % n + 0.5f) * slot, size.height - (i / n + 0.5f) * slot), alpha = if (on) 1f else 0.25f)
+@Composable
+private fun StressDayFace(points: List<StressPoint>, tensest: StressPeak, preset: AuraPreset?, onOpen: (() -> Unit)?) {
+    var picked by remember(points) { mutableStateOf<Int?>(null) }
+    val zone = remember { ZoneId.systemDefault() }
+    val at = picked?.let { slot -> points.firstOrNull { stressSlot(it.ts, zone) == slot } }
+    val ink = inkOn(preset)
+    AuraCard(preset, onOpen = onOpen) {
+        CardHead(uiString(R.string.hosted_card_stress_title), preset, arrow = onOpen != null)
+        Text(
+            when {
+                picked == null -> pointTimeLabel(tensest.ts)
+                at?.level != null -> stressWord(at.level)
+                at?.moving == true -> uiString(R.string.stress_moving)
+                else -> "--"
+            },
+            style = AuraType.dot(44f), color = ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            if (picked == null) uiString(if (tensest.overCalm > 0) R.string.stress_tensest else R.string.stress_tensest_flat, tensest.overCalm) else at?.let { uiString(R.string.stress_at_time, pointTimeLabel(it.ts)) }.orEmpty(),
+            style = NoopType.subhead, color = ink.copy(alpha = 0.85f), minLines = 2,
+        )
+        StressField(points, Modifier.padding(top = 14.dp), ink, picked, if (onOpen == null) ({ picked = it }) else null)
+        Text(uiString(R.string.stress_day_versus), style = NoopType.footnote, color = ink.copy(alpha = 0.7f), modifier = Modifier.padding(top = 12.dp))
     }
 }

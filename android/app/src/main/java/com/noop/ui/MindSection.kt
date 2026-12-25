@@ -1,24 +1,20 @@
 package com.noop.ui
 
-import com.noop.R
-import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,250 +22,98 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.noop.R
 import com.noop.data.DailyMetric
 import com.noop.data.MoodStore
-import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.launch
 
-// MARK: - Mind (mood check-in + mood ↔ body correlations)
+// MARK: - Mind (mood check-in and what it goes together with)
 //
-// Kotlin mirror of the Swift Mind lane. One 5-face check-in per local day, stored via
-// MoodStore under the shared cross-platform contract (source id "noop-mood", key "mood",
-// value 1.0–5.0, overwrite on edit). Once ≥7 days are checked in, up to three Pearson
-// correlation lines appear — mood vs HRV / recovery / sleep duration — computed over the
-// cached DailyMetric rows with the same CorrelationEngine math as the Compare screen
-// (the StrandAnalytics/CorrelationEngine.swift port). Deliberately NEUTRAL palette:
-// mood is self-knowledge, not a score, so nothing here is tinted good/bad.
+// One check-in per local day, stored via MoodStore (source id "noop-mood", key "mood", value 1.0-5.0, overwrite on
+// edit). The bars carry no good or bad colour: mood is self-knowledge, not a score.
 
-/** One face on the check-in scale. `value` is the stored 1.0–5.0 contract value. */
-private data class MoodFace(val emoji: String, val value: Double, val word: String)
+private val MOOD_WORDS = listOf(R.string.mood_1, R.string.mood_2, R.string.mood_3, R.string.mood_4, R.string.mood_5)
 
-private val MOOD_FACES = listOf(
-    MoodFace("😞", 1.0, "Awful"),   // 😞
-    MoodFace("😕", 2.0, "Low"),     // 😕
-    MoodFace("😐", 3.0, "Okay"),    // 😐
-    MoodFace("🙂", 4.0, "Good"),    // 🙂
-    MoodFace("😄", 5.0, "Great"),   // 😄
-)
-
-/** Check-ins needed before the correlation lines unlock (mirrors the Swift gate). */
+/** Check-ins needed before mood is compared with anything (the same number as on iOS). */
 private const val MIND_GATE_DAYS = 7
 
-/** Shared verbatim footnote — IDENTICAL string on macOS/iOS; do not reword. */
+/** Shared verbatim footnote, identical on macOS/iOS; do not reword. */
 private const val MIND_FOOTNOTE =
     "Self-tracking, not a clinical assessment. If low mood persists, talk to a " +
         "professional. You deserve support."
 
-// MARK: - Section
-
-/**
- * Mind — the daily mood check-in card plus the gated mood ↔ body correlations.
- * Hosted on the Insights screen between the journal logging card and the
- * behaviour-effects half.
- */
+/** Today's mood on five bars, the last week below them, and what mood goes together with. */
 @Composable
 fun MindSection(vm: AppViewModel) {
     val days by vm.recentDays.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val store = remember { MoodStore(vm.repo) }
-
-    var moodSeries by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
-    var loaded by remember { mutableStateOf(false) }
-    var moodSeq by remember { mutableStateOf(0) }
-    var editing by remember { mutableStateOf(false) }
-
-    val todayKey = remember { MoodStore.todayKey() }
-    LaunchedEffect(moodSeq) {
-        moodSeries = store.moodSeries()
-        loaded = true
-    }
-    val todayMood = moodSeries.lastOrNull { it.first == todayKey }?.second
-
-    // One row per day by the storage PK, so size == distinct check-in days.
-    val checkInDays = moodSeries.size
-    val lines = remember(days, moodSeries) {
-        if (moodSeries.size >= MIND_GATE_DAYS) buildMindCorrelations(days, moodSeries)
-        else emptyList()
-    }
+    var moods by remember { mutableStateOf<List<Pair<String, Double>>?>(null) }
+    var seq by remember { mutableIntStateOf(0) }
+    LaunchedEffect(seq) { moods = store.moodSeries() }
+    val known = moods ?: return
+    val today = MoodStore.todayKey()
+    val links = remember(days, known) { if (known.size >= MIND_GATE_DAYS) buildMindCorrelations(days, known) else emptyList() }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Mind", overline = "Mood check-in")
-
-        NoopCard {
-            Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                if (!loaded) {
-                    Text(
-                        uiString(R.string.l10n_mind_section_reading_your_check_ins_71a100a9),
-                        style = NoopType.subhead,
-                        color = Palette.textTertiary,
-                    )
-                } else if (todayMood == null || editing) {
-                    // --- Open check-in: the 5-face scale -----------------------
-                    Text(
-                        uiString(R.string.l10n_mind_section_how_are_you_feeling_today_5667deff),
-                        style = NoopType.headline,
-                        color = Palette.textPrimary,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MOOD_FACES.forEach { face ->
-                            MoodFaceButton(
-                                face = face,
-                                selected = todayMood == face.value,
-                                onClick = {
-                                    editing = false
-                                    scope.launch {
-                                        store.setMood(todayKey, face.value)
-                                        moodSeq++
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    Text(
-                        uiString(R.string.l10n_mind_section_one_check_in_per_day_picking_b103f22e),
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                    )
-                } else {
-                    // --- Collapsed: today's face + Edit ------------------------
-                    val face = MOOD_FACES.minByOrNull { abs(it.value - todayMood) } ?: MOOD_FACES[2]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(face.emoji, style = NoopType.number(26f))
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(face.word, style = NoopType.headline, color = Palette.textPrimary)
-                            Text(uiString(R.string.l10n_mind_section_logged_today_0071a46c), style = NoopType.caption, color = Palette.textTertiary)
-                        }
-                        MoodChip("Edit") { editing = true }
-                    }
-                }
-
-                // --- Mood ↔ body correlations (≥7-day gate) --------------------
-                if (loaded) {
-                    HorizontalDivider(color = Palette.hairline)
-                    if (checkInDays < MIND_GATE_DAYS) {
-                        val left = MIND_GATE_DAYS - checkInDays
-                        Text(
-                            uiString(
-                                R.string.l10n_mind_section_mood_correlations_unlock_after_mind_gate_f0c62abe,
-                                MIND_GATE_DAYS,
-                                uiPlural(R.plurals.trends_n_days, left, left),
-                            ),
-                            style = NoopType.footnote,
-                            color = Palette.textTertiary,
-                        )
-                    } else if (lines.isEmpty()) {
-                        Text(
-                            uiString(R.string.l10n_mind_section_not_enough_overlapping_history_to_correlate_d36b91f9),
-                            style = NoopType.footnote,
-                            color = Palette.textTertiary,
-                        )
-                    } else {
-                        lines.forEachIndexed { idx, line ->
-                            MindCorrelationRow(line)
-                            if (idx < lines.size - 1) HorizontalDivider(color = Palette.hairline)
-                        }
-                    }
-                }
-            }
-        }
-
+        MoodCard(known.toMap(), today) { value -> scope.launch { store.setMood(today, value); seq++ } }
+        if (links.isEmpty()) ExampleCard(uiString(R.string.mood_body), uiString(R.string.mood_need), steps = known.size.coerceAtMost(MIND_GATE_DAYS) to MIND_GATE_DAYS) {
+            MoodLinks(listOf(MindLine(R.string.link_mood_sleep, 0.72, 21), MindLine(R.string.link_mood_hrv, 0.55, 21)))
+        } else MoodLinks(links)
         Text(MIND_FOOTNOTE, style = NoopType.footnote, color = Palette.textTertiary)
     }
 }
 
-// MARK: - Pieces
-
-/** One tappable face. Neutral styling: an inset pill whose border firms up when selected —
- *  no good/bad tinting anywhere on the scale. */
 @Composable
-private fun MoodFaceButton(face: MoodFace, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    val desc = "${face.word}, mood ${face.value.toInt()} of 5"
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(Palette.surfaceInset)
-            .border(1.dp, if (selected) Palette.hairlineStrong else Palette.hairline, shape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = desc },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            face.emoji,
-            style = NoopType.number(22f),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-        )
+private fun MoodCard(moods: Map<String, Double>, today: String, onPick: (Double) -> Unit) = AuraCard(LocalGroup.current.hero, gap = 16.dp) {
+    val now = moods[today]?.roundToInt()
+    val white = Color.White
+    CardHead(uiString(R.string.l10n_mind_section_how_are_you_feeling_today_5667deff), Aura.Dawn)
+    Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MOOD_WORDS.forEachIndexed { i, word ->
+            val name = uiString(word)
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(Squircle(18.dp)).selectable(now == i + 1, role = Role.RadioButton) { onPick(i + 1.0) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+            ) {
+                Box(Modifier.fillMaxWidth().height((26 + 21 * i).dp).clip(Squircle(18.dp)).background(if (now == i + 1) Aura.Lime else white.copy(alpha = if (now == null) 0.42f else 0.24f)))
+                AutoSizeValue(name, style = NoopType.footnote, color = white, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
-}
-
-/** Neutral text chip (the collapsed card's Edit affordance). */
-@Composable
-private fun MoodChip(label: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Text(
-        label,
-        style = NoopType.caption,
-        color = Palette.textSecondary,
-        modifier = Modifier
-            .clip(shape)
-            .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+    Text(uiString(R.string.mood_pick), style = NoopType.footnote, color = white.copy(alpha = 0.8f))
+    val week = (6L downTo 0L).map { LocalDate.now().minusDays(it) }
+    val values = week.map { moods[it.toString()] }
+    if (values.count { it != null } > 1) WeekBars(
+        values, week.map { it.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }, 6, 5.0, { it.roundToInt().toString() }, Modifier.fillMaxWidth().height(120.dp),
     )
 }
 
-/** One correlation line: title + r on the first line, a plain-English reading under it.
- *  Neutral colours — r is information here, not a verdict. */
 @Composable
-private fun MindCorrelationRow(line: MindLine) {
-    val dir = if (line.r > 0) "positive" else if (line.r < 0) "negative" else "flat"
-    val sentence = "${mindStrengthWord(line.r)} $dir relationship (n = ${line.n})."
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .semantics { contentDescription = uiString(R.string.l10n_mind_section_line_title_sentence_6d3418f9, line.title, sentence) },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                line.title,
-                style = NoopType.subhead,
-                color = Palette.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                String.format(Locale.US, "r = %+.2f", line.r),
-                style = NoopType.captionNumber,
-                color = Palette.textSecondary,
-            )
+private fun MoodLinks(links: List<MindLine>) = NoopCard {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        CardHead(uiString(R.string.mood_body))
+        links.forEachIndexed { i, l ->
+            if (i > 0) RowLine()
+            LinkRow(uiString(l.title), l.r, l.n, linkIsClear(l.r, l.n))
         }
-        Text(sentence, style = NoopType.footnote, color = Palette.textTertiary)
     }
 }
 
 // MARK: - Correlation math
 
 /** A computed mood ↔ outcome line. */
-private data class MindLine(val title: String, val r: Double, val n: Int)
+private data class MindLine(@StringRes val title: Int, val r: Double, val n: Int)
 
 /**
  * Up to three mood ↔ body lines over the cached daily metrics: HRV, recovery and
@@ -280,27 +124,16 @@ private fun buildMindCorrelations(
     days: List<DailyMetric>,
     mood: List<Pair<String, Double>>,
 ): List<MindLine> {
-    fun line(title: String, series: List<Pair<String, Double>>): MindLine? {
+    fun line(@StringRes title: Int, series: List<Pair<String, Double>>): MindLine? {
         val c = MindCorrelationEngine.pearson(MindCorrelationEngine.alignByDay(mood, series))
             ?: return null
         return MindLine(title, c.r, c.n)
     }
     return listOfNotNull(
-        line("Mood ↔ HRV", days.mapNotNull { d -> d.avgHrv?.let { d.day to it } }),
-        line("Mood ↔ Recovery", days.mapNotNull { d -> d.recovery?.let { d.day to it } }),
-        line("Mood ↔ Sleep duration", days.mapNotNull { d -> d.totalSleepMin?.let { d.day to it } }),
+        line(R.string.link_mood_hrv, days.mapNotNull { d -> d.avgHrv?.let { d.day to it } }),
+        line(R.string.link_mood_charge, days.mapNotNull { d -> d.recovery?.let { d.day to it } }),
+        line(R.string.link_mood_sleep, days.mapNotNull { d -> d.totalSleepMin?.let { d.day to it } }),
     )
-}
-
-private fun mindStrengthWord(r: Double): String {
-    val m = abs(r)
-    return when {
-        m < 0.1 -> "No"
-        m < 0.3 -> "A weak"
-        m < 0.5 -> "A moderate"
-        m < 0.7 -> "A strong"
-        else -> "A very strong"
-    }
 }
 
 private data class MindCorrelation(val r: Double, val n: Int)

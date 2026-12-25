@@ -183,12 +183,11 @@ private fun StartSportRow(sp: Sport, isSelected: Boolean, onPick: () -> Unit) {
 /**
  * Start-a-workout entry for the Workouts screen (#115) — mirrors the Live screen's control so a user
  * can begin a session from either place. Shows a compact "running" banner while a workout is active
- * (the rich live card stays on Live); otherwise an action row with Start (when a strap is bonded, since
- * a live session needs the strap to stream) beside Add — or just Add when there's no strap.
+ * (the rich live card stays on Live); otherwise an action row with Start beside Add. Start works without a link:
+ * the strap keeps its own record of the pulse and hands it over later.
  */
 @Composable
 fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
-    val live by vm.live.collectAsStateWithLifecycle()
     val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
     var showSportPicker by remember { mutableStateOf(false) }
     var confirmingEnd by remember { mutableStateOf(false) }
@@ -263,7 +262,7 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
             }
             AddWorkoutButton(onAdd, Modifier.fillMaxWidth())
         }
-    } else if (live.bonded) {
+    } else {
         // Start + Add as an equal-width action row (EXP-018 parity with the iOS workoutActionRow).
         // Both actions use the shared opaque button surfaces: unlike the old accent-muted/translucent
         // pair, their fills and labels keep their contrast over the full-bleed daytime scene (#1625).
@@ -280,12 +279,6 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
             )
             AddWorkoutButton(onAdd, Modifier.weight(1f))
         }
-    } else {
-        // No strap to stream from: no live Start, but keep Add so a user with no imports can still log.
-        // PRIMARY here, unlike the pair above. There is no Start to be secondary to, and this is the
-        // only action the screen offers, so the secondary treatment would leave a wearer with no strap
-        // looking at the faintest control in the app as their sole way forward.
-        AddWorkoutButton(onAdd, Modifier.fillMaxWidth(), kind = NoopButtonKind.Primary)
     }
 
     if (showSportPicker) {

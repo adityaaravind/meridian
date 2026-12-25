@@ -1,0 +1,92 @@
+# Meridian changelog
+
+## 1.0 (not released yet)
+
+Version 1.0 is the next stable release. It is not released yet.
+
+**New**
+- Strength log with 29 exercises, sets with weight and repeats, and a rest timer that buzzes.
+- Interval timer, pace coach (a heart rate range for the day, with a buzz when you leave it), and a journal with
+  questions for the last seven days.
+- Touch patterns on the strap: a double tap is answered with a buzz.
+- A daily check-in question.
+- Notifications with short lines that can be refreshed once a day.
+- A heartbeat counter on the Now page: all beats since your first day, and those of today.
+- Walks and runs of ten minutes or more are saved by themselves after a sync, from the strap's own step labels. Other
+  workouts are saved when the pulse is well into exercise and the wrist moves, and asked about when it is less clear.
+  Naps are saved when the strap itself says you were asleep. All of it can be renamed, removed or switched off.
+- Choosing a backup folder switches on a daily backup. Today's plan asks for a folder after two nights.
+- Slide the circle on Now to move between Rest, Charge and Effort. The pointer on every dial and on the sleep clock turns
+  to its value with soft clicks. It is silent when the phone is on silent.
+
+**Changed**
+- Reconnecting to the strap is more persistent. The app tries again after half a second, does not stop after short
+  links, is woken by a system alarm while the phone sleeps, and starts again after a phone restart or an app update.
+  Reconnecting after an update and after leaving the range was tested on a strap. Radio range cannot be fixed; the strap stores its data and hands it over later.
+- One card standard across all pages.
+- The bar at the bottom shows in the rooms only, so it no longer covers a button on other pages.
+- Setup shows preset age, weight and height in grey and leaves them unset until you touch them.
+- Cards without data show a blurred example and say what they need.
+- The update notes and the updates card are Meridian's own. NOOP's release history no longer appears in the app.
+
+**Fixed**
+- Stress counted sleeping hours as waking hours.
+- The stress card opened to an empty page.
+- Live HRV could be shown from too few beats. It now needs at least 20 clean beats.
+- Calories were labelled "Active energy", but they include resting calories. The label is fixed.
+- Vitality and body age were shown after a single night. They now need four nights.
+- Some words for Effort and Charge were wrong in several languages.
+- Buzz answers could miss a buzz, which made a wrong number. A WHOOP 5.0 drops a buzz that is sent while the one before
+  it still runs. Each pause now follows from the length of the buzz before it.
+- After a refused Bluetooth permission nothing said what was missing. The app now names it and opens Android's settings.
+- For a moment after opening, the app said there were no nights and no scores while it was still reading them.
+- Devices showed a strap as seen a few minutes ago when none had ever connected.
+- Example cards could not be read in the light theme.
+- Weight shows nothing until you enter it. Before, the preset of 75 kg looked like your own. Today's plan asks for weight and sex, because calories use presets until then.
+- "In bed" on the sleep page now covers the whole night, also when it was split in two.
+- The sleep debt text says what the number is: about half of the sleep you missed, carried over.
+- The one-minute HRV reading says when too few heartbeats arrived.
+- New cards no longer appear above the circle when you had rearranged a page.
+- Long button labels shrink and are no longer cut off.
+- Taking the strap off in the afternoon changed last night's sleep total and added a "may be incomplete" note. The total
+  now stays the same.
+- The moving colours kept the phone's tilt sensor running after the app was closed, which used battery.
+- Workouts were deleted without a question. The app now asks first.
+- "Back to an easy pulse" buzzed again and again when the pulse sat at the edge of a zone. It now buzzes once, after real
+  effort.
+- VO2 max stood next to the fitness age although it can come from another formula, and the two could contradict each other.
+  It is now shown there only when both use the same one, which needs your waist size.
+- A WHOOP 5.0 never got the wake buzz, because its own alarm does not take NOOP's command. The phone now sends the buzz
+  itself, keeps trying while the strap is out of reach, and rings when it cannot get through.
+- Rest showed one number in the morning note and the widget, and another on Now. There is one number now.
+- Editing a nap rewrote the night of that day. A nap is now edited alone.
+- A nap added on a day with an imported night could hide the night, or was not shown. Both are shown now.
+- A nap added in the middle of a recorded night was saved and never shown. The app now says why it cannot be added.
+- "Move anyway" in the sleep editor did nothing. It now moves the sleep, and what is left out can be restored.
+- The night picker opened the night before the date you tapped. The date you tap is now the date the night is named after.
+- The time pickers for sleep and naps ignored the 12 or 24-hour setting.
+- A workout that got no pulse was dropped although "End" said it would be saved. Its time is now kept, and the pulse is
+  filled in from the strap's memory when there is any. A workout can also be started without a link to the strap.
+- A strength session was lost when Android closed the app. It now goes on. Rest time and interval settings are remembered.
+- Merging workouts asks first and refuses workouts that lie more than an hour apart.
+- Naps and workouts are looked for after the night is scored, not in the middle of a sync, so an evening on the couch is
+  no longer taken for a nap.
+- Breathing, meditation and interval sessions stop for a phone call, keep the screen on and survive a turned phone.
+- The circle on Now was cut off while it slid.
+- Nights were missing for people who wear the strap only at night: two of them were joined into one very long block and dropped.
+- Water is shown in fluid ounces when the units are imperial.
+- Importing a backup on the Settings page replaced everything without a question. It now asks first.
+- Breathe keeps the length of the last session.
+- Several cards cut off words in German or with Android's larger text sizes, and one row of buttons lost its last button.
+
+Numbers were checked against the raw data from one strap. Sleep stages and breathing rate are estimates.
+
+## 1.0-beta (24 December 2026)
+
+The first public version.
+
+- Four pages: Now, Night, Move and Mind, with Body and Touch opened from Now.
+- Bars instead of line graphs, each with a number, a name and a short explanation.
+- Zen space, 45 guided sessions and 3 sleep stories.
+- Water reminders and skipping the next strap alarm.
+- Its own update check.

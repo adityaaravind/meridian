@@ -1,14 +1,12 @@
 package com.noop.ui
 
 import com.noop.R
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,15 +35,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    // Re-read the live state so the checks below re-evaluate after the user fixes something.
-    val live by viewModel.live.collectAsStateWithLifecycle()
+    // Read so the checks below re-evaluate after the user fixes something.
+    viewModel.live.collectAsStateWithLifecycle().value
 
-    val perms = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        else
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
+    val perms = remember { blePermissions() }
     val btOn = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)
         ?.adapter?.isEnabled == true
     val permGranted = perms.all {
@@ -53,29 +46,10 @@ fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
     }
     val whoopInstalled = remember { packageInstalled(context, WHOOP_PACKAGE) }
 
-    val permLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { viewModel.connect() }
+    val scan = rememberRequestScan { viewModel.connect() }
     val enableBtLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { /* user toggled Bluetooth; recomposition re-reads btOn */ }
-
-    // A WHOOP 5/MG strap is a different situation: it DID connect (battery reads), so the generic
-    // "is it on / is the WHOOP app holding it" checklist is misleading. Tell the user the honest
-    // truth instead — the strap and their setup are fine; the live-data handshake just isn't ready.
-    if (live.whoop5Detected) {
-        NoopCard(modifier = modifier) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(uiString(R.string.l10n_connection_help_whoop_5_mg_experimental_109076ae), style = NoopType.headline, color = Palette.textPrimary)
-                Text(
-                    uiString(R.string.l10n_connection_help_your_strap_is_connected_and_we_8ab98ac6),
-                    style = NoopType.footnote,
-                    color = Palette.textSecondary,
-                )
-            }
-        }
-        return
-    }
 
     FoldCard(uiString(R.string.l10n_connection_help_won_t_connect_run_through_these_cfef82f3)) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -105,7 +79,7 @@ fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
                 else "On Android 12+, \"Nearby devices\" is the Bluetooth permission. Meridian needs it to find your strap.",
                 actionLabel = if (!permGranted) "Grant permission" else null,
                 enabled = !permGranted,
-                onAction = { permLauncher.launch(perms) },
+                onAction = scan,
             )
             HelpStep(
                 done = false,
@@ -118,7 +92,7 @@ fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
             )
 
             OutlinedButton(
-                onClick = { if (permGranted) viewModel.connect() else permLauncher.launch(perms) },
+                onClick = scan,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(uiString(R.string.l10n_connection_help_try_connecting_now_41769900), style = NoopType.body) }
         }
@@ -156,7 +130,7 @@ private fun packageInstalled(ctx: Context, pkg: String): Boolean =
     try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
 
 /** Open an installed app's info screen (where the user can tap Force stop). */
-private fun openAppInfo(ctx: Context, pkg: String) {
+internal fun openAppInfo(ctx: Context, pkg: String) {
     runCatching {
         ctx.startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))

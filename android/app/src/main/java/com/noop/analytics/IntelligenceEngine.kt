@@ -2160,8 +2160,11 @@ object IntelligenceEngine {
             rmssd = if (vHRVs.isEmpty()) null else medianOfDoubles(vHRVs),
             rmssdNorm = VitalityEngine.rmssdNorm(profile.age),
             steps = if (vSteps.isEmpty()) null else vSteps.average())
-        VitalityEngine.compute(vInputs)?.let { vRes ->
-            val satKey = saturdayKeyOnOrBefore(newestDay)
+        // Under four nights there is no weekly figure. In a first week, one that an earlier version wrote is taken back.
+        val satKey = saturdayKeyOnOrBefore(newestDay)
+        if (faRHRs.size < FitnessAgeEngine.minCoverageDays) {
+            if (fa7.size < 7) for (key in listOf("vitality", "body_age")) repo.deleteMetricSeriesPoint(computedId, satKey, key)
+        } else VitalityEngine.compute(vInputs)?.let { vRes ->
             repo.upsertMetricSeries(listOf(
                 MetricSeriesRow(deviceId = computedId, day = satKey, key = "vitality", value = vRes.vitality),
                 MetricSeriesRow(deviceId = computedId, day = satKey, key = "body_age", value = vRes.bodyAge)))

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -99,8 +98,8 @@ fun InsightsHubScreen(vm: AppViewModel) {
     LazyScreenScaffold(title = uiString(R.string.l10n_insights_hub_screen_insights_b4510362), subtitle = "Patterns in your own data: association, not cause.") {
         if (!state.loaded) {
             item {
-            NoopCard {
-                Text(uiString(R.string.l10n_insights_hub_screen_reading_your_journal_and_outcomes_4a59af69), style = NoopType.subhead, color = Palette.textTertiary)
+            AuraCard {
+                Text(uiString(R.string.l10n_insights_hub_screen_reading_your_journal_and_outcomes_4a59af69), style = NoopType.subhead, color = Palette.textSecondary)
             }
             }
             return@LazyScreenScaffold
@@ -118,9 +117,9 @@ fun InsightsHubScreen(vm: AppViewModel) {
 
         // --- Method / honesty note --------------------------------------------
         item {
-        NoopCard {
+        AuraCard(gap = 8.dp) {
+            CardHead("How to read this")
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Overline("How to read this", color = Palette.textTertiary)
                 Text(
                     uiString(R.string.l10n_insights_hub_screen_everything_here_is_a_pattern_in_ed2162a6),
                     style = NoopType.footnote,
@@ -154,11 +153,11 @@ private fun MoversSection(
         )
 
         if (ranked.isEmpty()) {
-            NoopCard {
+            AuraCard {
                 Text(
                     uiString(R.string.l10n_insights_hub_screen_not_enough_overlap_between_your_journal_0ebdd7a2, outcome.outcomeName.lowercase(Locale.US)),
                     style = NoopType.subhead,
-                    color = Palette.textTertiary,
+                    color = Palette.textSecondary,
                 )
             }
         } else {
@@ -187,7 +186,7 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
     val deltaText = e.pctChange?.let { "$arrow ${abs(it).roundToInt()}%" }
         ?: "$arrow ${String.format(Locale.US, "%.1f", abs(e.delta))}"
 
-    NoopCard(tint = outcome.domain.color) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             // Header: behaviour name + lead/lag chip + confidence pill.
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +214,7 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
                 ConfidencePill(r.confidence)
             }
 
-            Text(r.sentence(), style = NoopType.body, color = Palette.textSecondary)
+            Text(r.sentence(), style = NoopType.subhead, color = Palette.textSecondary)
 
             // With / without means as uniform StatTiles.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -258,9 +257,10 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
 @Composable
 private fun DoseSection(cards: List<DoseCardData>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Dose-response", overline = "Personal curve · prior-shrunk")
         if (cards.isEmpty()) {
-            NoopCard {
+            // Nothing to group yet: the one card carries the name itself.
+            AuraCard(gap = 12.dp) {
+                CardHead("Dose-response", trailing = "Personal curve · prior-shrunk")
                 Text(
                     uiString(R.string.l10n_insights_hub_screen_log_alcohol_or_late_caffeine_with_dec9dadf),
                     style = NoopType.subhead,
@@ -268,6 +268,7 @@ private fun DoseSection(cards: List<DoseCardData>) {
                 )
             }
         } else {
+            SectionHeader("Dose-response", overline = "Personal curve · prior-shrunk")
             // Fade + rise the dose-response cards in sequence (mirrors iOS .staggeredAppear(index:)).
             cards.forEachIndexed { i, card ->
                 Box(modifier = Modifier.staggeredAppear(i)) { DoseResponseCard(card) }
@@ -283,7 +284,7 @@ private fun DoseResponseCard(card: DoseCardData) {
     // The evening preview dose, defaulting to a 2nd drink so the headline reads as a 2nd-drink forecast.
     var previewDose by remember(card.id) { mutableStateOf(2) }
 
-    NoopCard(tint = domain.color) {
+    AuraCard {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             // Header.
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -293,7 +294,7 @@ private fun DoseResponseCard(card: DoseCardData) {
                 ConfidencePill(r.confidence)
             }
 
-            Text(r.sentence(), style = NoopType.body, color = Palette.textSecondary)
+            Text(r.sentence(), style = NoopType.subhead, color = Palette.textSecondary)
 
             // The prior-shrunk curve.
             DoseCurveChart(
@@ -387,7 +388,7 @@ private fun HonestyBanner(text: String, accent: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(Squircle(Metrics.innerRadius))
             .background(Palette.surfaceInset)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

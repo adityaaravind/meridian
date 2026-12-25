@@ -26,8 +26,8 @@ android {
         applicationId = "com.noop.whoop"
         minSdk = 26
         targetSdk = 34
-        versionCode = 559
-        versionName = "1.0-beta"
+        versionCode = 560
+        versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -235,7 +235,9 @@ tasks.withType<Test>().configureEach {
     // schema being materialised) and a stable, singly-owned directory to read.
     dependsOn(syncRoomSchemaSnapshot)
     systemProperty("room.schemaLocation", roomSchemaSnapshotDir.get().asFile.absolutePath)
-    inputs.dir(roomSchemaSnapshotDir).withPropertyName("roomSchemas").optional()
+    // `files`, not `dir`: Sync removes its own output when there is nothing to copy, and a missing `dir` input stops
+    // every test from starting, not only the oracle's.
+    inputs.files(roomSchemaSnapshotDir).withPropertyName("roomSchemas")
 }
 
 // Resolve every external module to the exact version recorded in app/gradle.lockfile. Direct

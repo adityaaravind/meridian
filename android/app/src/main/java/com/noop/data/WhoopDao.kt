@@ -1052,6 +1052,16 @@ interface WhoopDao : DeviceRegistryDao {
     @Query("SELECT * FROM sleepSession WHERE deviceId = :deviceId AND userEdited = 1 ORDER BY startTs ASC")
     fun editedSleepSessionsFlow(deviceId: String): Flow<List<SleepSession>>
 
+    /** Seconds that carry a pulse and their bpm sum for [ids]. One row per second, so overlapping straps count once. */
+    @Query(
+        "SELECT COUNT(*) AS secs, COALESCE(SUM(b), 0) AS bpmSum FROM (" +
+            "SELECT MAX(bpm) AS b FROM hrSample WHERE deviceId IN (:ids) AND ts >= :from AND ts < :to AND bpm > 0 GROUP BY ts)",
+    )
+    suspend fun heartSecondsBpm(ids: List<String>, from: Long, to: Long): HeartSumRow
+
+    @Query("SELECT MIN(ts) FROM hrSample WHERE deviceId IN (:ids) AND bpm > 0")
+    suspend fun firstHeartTs(ids: List<String>): Long?
+
     // MARK: - Generic metric series (Swift metricSeries, v9)
 
     @Query(
@@ -1537,3 +1547,6 @@ interface WhoopDao : DeviceRegistryDao {
         if (rows.isNotEmpty()) insertCoachMessagesRaw(rows)
     }
 }
+
+/** [WhoopDao.heartSecondsBpm] result: seconds with a pulse, and the bpm summed over them. */
+data class HeartSumRow(val secs: Long, val bpmSum: Long)

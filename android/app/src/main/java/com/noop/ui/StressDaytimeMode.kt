@@ -78,6 +78,11 @@ internal object StressLensCache {
     }
 }
 
+/** When the wearer slept, for the readings between [from] and [to]: the night before and any nap. */
+internal suspend fun sleepWindows(repo: WhoopRepository, deviceId: String, from: Long, to: Long): List<LongRange> =
+    (repo.sleepSessionsUnion(deviceId, from - 86_400L, to) + repo.computedSleepSessionsUnion(deviceId, from - 86_400L, to))
+        .map { it.effectiveStartTs..it.endTs }.filter { it.last > from }.sortedBy { it.first }
+
 /**
  * The one foreground-surface resolver for daytime-stress scoring.
  *
@@ -103,7 +108,7 @@ internal suspend fun selectedDaytimeStressMode(
     val spanFrom = stressLocalDayWindow(todayLocalDay.minusDays(baselineHistoryDays.toLong()), zone).fromEpochSecond
     val spanTo = stressLocalDayWindow(todayLocalDay.minusDays(1L), zone).toEpochSecondInclusive
     val cacheKey = "$deviceId|$todayLocalDay|$zone|" +
-        repo.hrUnionFingerprint(deviceId, spanFrom, spanTo)
+        repo.hrUnionFingerprint(deviceId, spanFrom, spanTo) + "|" + sleepWindows(repo, deviceId, spanFrom, spanTo).hashCode()
     return StressLensCache.resolve(cacheKey) {
         val aggregates = ArrayList<DaytimeBaselines.DayAggregate>(baselineHistoryDays)
         // Oldest -> newest so the EWMA fold replays history in order. Reduce each day immediately: the
@@ -117,6 +122,7 @@ internal suspend fun selectedDaytimeStressMode(
                 limit = 200_000,
             )
             if (dayHr.isEmpty()) continue
+            val asleep = sleepWindows(repo, deviceId, window.fromEpochSecond, window.toEpochSecondInclusive)
             // The live baseline scores HR only while the RMSSD term is disabled. Reading up to
             // 200k R-R rows for each of 30 days cannot change its result and delays the card.
             val dayRr = if (DaytimeStress.daytimeRMSSDScoringEnabled) {
@@ -128,7 +134,9 @@ internal suspend fun selectedDaytimeStressMode(
                 )
             } else emptyList()
             aggregates.add(
-                DaytimeBaselines.dayDaytimeAggregate(dayHr, dayRr, window.offsetSeconds.toLong()),
+                DaytimeBaselines.dayDaytimeAggregate(
+                    dayHr.filter { s -> asleep.none { s.ts in it } }, dayRr.filter { s -> asleep.none { s.ts in it } }, window.offsetSeconds.toLong(),
+                ),
             )
     }
     DaytimeBaselines.scoringModeFromAggregates(aggregates)

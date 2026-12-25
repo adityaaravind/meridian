@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.KeyEvent
@@ -15,46 +16,56 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.noop.NoopApplication
 import com.noop.R
+import com.noop.alarm.SmartAlarmReceiver
 import com.noop.alarm.SmartAlarmScheduler
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
 import com.noop.analytics.SleepMark
+import com.noop.ble.WhoopModel
 import com.noop.mind.MindPlayer
 import com.noop.ui.ClockPrefs
 import com.noop.ui.NoopPrefs
 import com.noop.ui.ProfileStore
+import com.noop.ui.UnitPrefs
 import com.noop.ui.appLaunchIntent
+import com.noop.ui.earliestStrapAlarmEpochSec
 import com.noop.ui.logicalDayKeyNow
+import com.noop.ui.phoneAlarmBuzzEpochSec
 import com.noop.ui.resolveTodayRow
+import com.noop.ui.strapAlarmEpochSec
 import com.noop.ui.uiString
+import com.noop.ui.waterDay
+import com.noop.ui.waterDrink
 import java.text.DateFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * How a buzz feels. The strap's motor has one strength, so a pattern is made of when it starts and how many
- * loops it runs: pairs of milliseconds and loops. Closer than 600 ms, two buzzes blend into one on the wrist.
+ * loops it runs: pairs of milliseconds and loops. No buzz may start while the one before it runs ([TouchTalk.busyMs]).
  */
 enum class BuzzPattern(@StringRes val nameRes: Int, val steps: List<Pair<Int, Int>>) {
     One(R.string.buzz_one, listOf(0 to 1)),
-    Two(R.string.buzz_two, listOf(0 to 1, 650 to 1)),
-    Three(R.string.buzz_three, listOf(0 to 1, 650 to 1, 1300 to 1)),
+    Two(R.string.buzz_two, listOf(0 to 1, 1200 to 1)),
+    Three(R.string.buzz_three, listOf(0 to 1, 1200 to 1, 2400 to 1)),
     Long(R.string.buzz_long, listOf(0 to 4)),
-    Heartbeat(R.string.buzz_heartbeat, listOf(0 to 1, 600 to 1, 1900 to 1, 2500 to 1)),
-    Rising(R.string.buzz_rising, listOf(0 to 1, 900 to 2, 2200 to 4)),
+    Heartbeat(R.string.buzz_heartbeat, listOf(0 to 1, 1200 to 1, 3400 to 1, 4600 to 1)),
+    Rising(R.string.buzz_rising, listOf(0 to 1, 1200 to 2, 2900 to 4)),
 }
 
 /** The moments with a pattern of their own. */
@@ -67,13 +78,20 @@ enum class BuzzEvent(@StringRes val nameRes: Int, val usual: BuzzPattern) {
     Reply(R.string.buzz_on_reply, BuzzPattern.One),
 }
 
-/** What a double tap on the strap does. Stored by name. */
-enum class DoubleTapAction(@StringRes val nameRes: Int, @StringRes val aboutRes: Int) {
+/** What double taps on the strap do. Stored by name. The first ones are questions, answered as [TouchTalk] says a number. */
+enum class DoubleTapAction(@StringRes val nameRes: Int, @StringRes val aboutRes: Int, val asks: Boolean = false) {
     NONE(R.string.tap_none, R.string.tap_none_about),
-    MEDIA(R.string.tap_media, R.string.tap_media_about),
+    HAPTIC_CLOCK(R.string.tap_clock, R.string.tap_clock_about, asks = true),
+    ASK_SLEEP(R.string.tap_ask_sleep, R.string.tap_ask_sleep_about, asks = true),
+    ASK_CHARGE(R.string.tap_ask_charge, R.string.tap_ask_ten, asks = true),
+    ASK_EFFORT(R.string.tap_ask_effort, R.string.tap_ask_ten, asks = true),
+    ASK_STEPS(R.string.tap_ask_steps, R.string.tap_ask_steps_about, asks = true),
+    ASK_HEART(R.string.tap_ask_heart, R.string.tap_ask_heart_about, asks = true),
+    DRINK(R.string.tap_drink, R.string.tap_drink_about),
+    BREATHE(R.string.tap_breathe, R.string.tap_breathe_about),
     REST_TIMER(R.string.tap_timer, R.string.tap_timer_about),
     WORKOUT(R.string.tap_workout, R.string.tap_workout_about),
-    HAPTIC_CLOCK(R.string.tap_clock, R.string.tap_clock_about),
+    MEDIA(R.string.tap_media, R.string.tap_media_about),
     SLEEP_MARK(R.string.tap_sleep, R.string.tap_sleep_about),
     MARK_MOMENT(R.string.tap_moment, R.string.tap_moment_about),
     BUZZ_BACK(R.string.tap_buzz, R.string.tap_buzz_about);
@@ -81,6 +99,12 @@ enum class DoubleTapAction(@StringRes val nameRes: Int, @StringRes val aboutRes:
     companion object {
         /** An unknown or empty name means nothing was chosen. */
         fun fromRaw(raw: String?): DoubleTapAction = entries.firstOrNull { it.name == raw } ?: NONE
+
+        /** The ones on offer. The last two only help to look into the strap itself; a choice made earlier still works. */
+        val offered = entries - MARK_MOMENT - BUZZ_BACK
+
+        /** One to four double taps, until the user chooses. */
+        val usual = listOf(HAPTIC_CLOCK, ASK_SLEEP, ASK_CHARGE, DRINK)
     }
 }
 
@@ -90,6 +114,10 @@ enum class DoubleTapAction(@StringRes val nameRes: Int, @StringRes val aboutRes:
  */
 object StrapTouch {
     private const val KEY_TAP = "noop.doubleTapAction"
+    private const val SLOTS = 4
+
+    /** How long after a double tap another one still belongs to it. */
+    private const val TAP_WINDOW_MS = 1_800L
     private const val KEY_TIMER_MIN = "touch.timerMinutes"
     private const val KEY_TIMER_END = "touch.timerEnd"
     private const val KEY_HOUR_EVERY = "touch.hourEvery"
@@ -101,6 +129,21 @@ object StrapTouch {
     private const val HOUR = "hour"
     private const val WATER = "water"
     private const val CUP = "cup"
+    private const val WAKE = "wake"
+    private const val WAKE_FIRST = "wakeFirst"
+
+    private const val STRAP_NEXT = "strapNext"
+
+    /** A wake alarm buzzes this often, this many times: one minute. */
+    internal const val WAKE_EVERY_MS = 6_000L
+    private const val WAKE_TIMES = 10
+
+    /** For so many turns it waits for a strap that is away: five minutes. After [WAKE_PATIENCE] of them the phone rings. */
+    private const val WAKE_TURNS = 50
+    private const val WAKE_PATIENCE = 5
+
+    /** Longer than any pattern for the hour. */
+    private const val AFTER_HOUR_MS = 6_000L
     private const val WATER_CHANNEL = "noop_water"
     private const val WATER_NOTE = 4401
 
@@ -108,8 +151,14 @@ object StrapTouch {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val prefs get() = NoopPrefs.of(app)
 
-    private val _action = MutableStateFlow(DoubleTapAction.NONE)
-    val action: StateFlow<DoubleTapAction> = _action
+    private val _slots = MutableStateFlow(DoubleTapAction.usual)
+
+    /** What one, two, three and four double taps in a row do. */
+    val slots: StateFlow<List<DoubleTapAction>> = _slots
+    private val _heard = MutableStateFlow<Heard?>(null)
+    val heard: StateFlow<Heard?> = _heard
+    private var counting: Job? = null
+    private var count = 0
     private val _timerEnd = MutableStateFlow<Long?>(null)
 
     /** When the wrist timer ends, in milliseconds, or null when none runs. */
@@ -118,24 +167,67 @@ object StrapTouch {
     /** Starts a workout or ends the one that runs. Set while the app is open, which a workout needs. */
     var workout: (() -> Unit)? = null
 
+    /** While a strength session runs, every double tap belongs to it: one ends a set. */
+    var set: (() -> Unit)? = null
+
     /** Runs at every app start, which includes after a boot. */
     fun start(app: NoopApplication) {
         this.app = app
-        _action.value = DoubleTapAction.fromRaw(prefs.getString(KEY_TAP, null))
+        _slots.value = DoubleTapAction.usual.mapIndexed { i, usual -> prefs.getString(slotKey(i), null)?.let(DoubleTapAction::fromRaw) ?: usual }
         _timerEnd.value = prefs.getLong(KEY_TIMER_END, 0).takeIf { it > System.currentTimeMillis() }
+        arm()
+    }
+
+    /** Sets every alarm again: at a start, and when the phone's clock or time zone changed. */
+    fun arm() {
         _timerEnd.value?.let { alarm(TIMER, it) }
         if (hourEvery != 0) armHour()
         if (water.every != 0) armWater()
+        armWake()
     }
 
-    /** [taps] counts the strap's double taps, so two in a row are two. */
+    private fun lock(name: String) = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "meridian:$name").apply { setReferenceCounted(false) }
+    private val shortLock by lazy { lock("touch") }
+    private val wakeLock by lazy { lock("wake") }
+
+    /** Keeps the phone from falling asleep in the middle of a pattern. */
+    private fun stayAwake(ms: Long) = shortLock.acquire(ms)
+
+    /** The first slot keeps the name it had while there was only one. */
+    private fun slotKey(i: Int) = if (i == 0) KEY_TAP else "touch.tap${i + 1}"
+
+    /** [taps] counts the strap's double taps, so two that arrive together are still two. */
     fun listen(taps: Flow<Int>) {
-        scope.launch { taps.distinctUntilChanged().drop(1).collect { run(_action.value) } }
+        scope.launch {
+            var seen: Int? = null
+            taps.collect { n ->
+                val new = seen?.let { n - it } ?: 0
+                seen = n
+                repeat(new.coerceIn(0, SLOTS)) { tapped() }
+            }
+        }
     }
 
-    fun choose(action: DoubleTapAction) {
-        _action.value = action
-        prefs.edit().putString(KEY_TAP, action.name).apply()
+    /** Waits for another double tap only while one more would mean something. */
+    private fun tapped() {
+        if (waking?.isActive == true) return stopWaking()
+        set?.let { return it() }
+        stayAwake(TAP_WINDOW_MS + 5_000)
+        count = (count + 1).coerceAtMost(SLOTS)
+        _heard.value = Heard(count)
+        counting?.cancel()
+        val last = _slots.value.drop(count).all { it == DoubleTapAction.NONE }
+        counting = scope.launch {
+            if (!last) delay(TAP_WINDOW_MS)
+            val n = count
+            count = 0
+            run(_slots.value[n - 1], n)
+        }
+    }
+
+    fun choose(slot: Int, action: DoubleTapAction) {
+        _slots.value = _slots.value.toMutableList().also { it[slot] = action }
+        prefs.edit().putString(slotKey(slot), action.name).apply()
     }
 
     fun pattern(e: BuzzEvent): BuzzPattern = prefs.getString("touch.pattern.${e.name}", null).let { raw -> BuzzPattern.entries.firstOrNull { it.name == raw } } ?: e.usual
@@ -144,11 +236,14 @@ object StrapTouch {
     fun play(e: BuzzEvent) = app.ble.play(pattern(e).steps)
 
     /** Plays [p] so the user can feel it: on the strap, or on the phone when no strap is connected. */
-    fun feel(p: BuzzPattern) {
-        if (app.ble.state.value.bonded) return app.ble.play(p.steps)
+    fun feel(p: BuzzPattern) = feel(p.steps)
+
+    fun feel(steps: List<Pair<Int, Int>>) {
+        stayAwake((steps.lastOrNull()?.first ?: 0) + 5_000L)
+        if (app.ble.state.value.bonded) return app.ble.play(steps)
         val wave = ArrayList<Long>()
         var at = 0L
-        for ((start, loops) in p.steps) {
+        for ((start, loops) in steps) {
             wave += start - at
             wave += loops * 200L
             at = start + loops * 200L
@@ -156,13 +251,20 @@ object StrapTouch {
         app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(wave.toLongArray(), -1))
     }
 
-    /** Does what a double tap does. */
-    fun run(action: DoubleTapAction) {
+    /** Does what [taps] double taps do. */
+    fun run(action: DoubleTapAction, taps: Int = 1) {
+        _heard.value = Heard(taps, action)
         if (action != DoubleTapAction.NONE) app.ble.externalLog("Double-tap -> ${action.name}")
         when (action) {
             DoubleTapAction.NONE -> {}
             DoubleTapAction.BUZZ_BACK -> play(BuzzEvent.Reply)
-            DoubleTapAction.HAPTIC_CLOCK -> app.ble.buzzTimeNow(is24h = ClockPrefs.uses24Hour(app))
+            DoubleTapAction.HAPTIC_CLOCK, DoubleTapAction.ASK_SLEEP, DoubleTapAction.ASK_CHARGE, DoubleTapAction.ASK_EFFORT, DoubleTapAction.ASK_STEPS,
+            DoubleTapAction.ASK_HEART, DoubleTapAction.DRINK -> scope.launch {
+                val (groups, text) = withContext(Dispatchers.IO) { runCatching { answer(action) }.getOrNull() } ?: (listOf(0) to uiString(R.string.touch_no_answer))
+                _heard.value = Heard(taps, action, groups, text)
+                feel(TouchTalk.steps(groups))
+            }
+            DoubleTapAction.BREATHE -> feel(TouchTalk.breathe)
             DoubleTapAction.MEDIA -> {
                 // Our own session first; without one, whatever app plays on the phone.
                 if (MindPlayer.now.value?.finished == false) MindPlayer.toggle()
@@ -191,6 +293,28 @@ object StrapTouch {
         }
     }
 
+    /** The answer to a question as numbers, and the same in words. Null when there is nothing to tell yet. */
+    private suspend fun answer(action: DoubleTapAction): Pair<List<Int>, String>? {
+        fun hours(minutes: Int) = uiString(R.string.touch_hours, minutes / 60, "%02d".format(minutes % 60))
+        fun tens(score: Double) = (score / 10).roundToInt().let { listOf(it) to uiString(R.string.touch_of_ten, it) }
+        val now = LocalTime.now()
+        if (action == DoubleTapAction.HAPTIC_CLOCK) return TouchTalk.clock(now.hour * 60 + now.minute) to ClockPrefs.timeLabel(app, now.hour * 60 + now.minute)
+        if (action == DoubleTapAction.ASK_HEART) return app.ble.state.value.heartRate?.let { bpm -> listOf((bpm / 10.0).roundToInt()) to uiString(R.string.touch_bpm, bpm) }
+        if (action == DoubleTapAction.DRINK) {
+            NoopPrefs.setHydrationTracking(app, true)
+            HydrationStore.log(app.repository, HydrationGoal.CUP_ML)
+            return (HydrationStore.total(app.repository) / HydrationGoal.CUP_ML).roundToInt().let { listOf(it) to uiString(R.string.touch_glasses, it) }
+        }
+        val day = resolveTodayRow(app.repository.daysMerged(app.activeDeviceId), logicalDayKeyNow(), LocalDate.now().toString()) ?: return null
+        return when (action) {
+            DoubleTapAction.ASK_SLEEP -> day.totalSleepMin?.roundToInt()?.let { TouchTalk.hours(it) to hours(it) }
+            DoubleTapAction.ASK_CHARGE -> day.recovery?.let(::tens)
+            DoubleTapAction.ASK_EFFORT -> day.strain?.let(::tens)
+            DoubleTapAction.ASK_STEPS -> day.steps?.let { listOf((it / 1000.0).roundToInt()) to uiString(R.string.touch_steps, it) }
+            else -> null
+        }
+    }
+
     // MARK: - Wrist timer
 
     var timerMinutes: Int
@@ -199,6 +323,9 @@ object StrapTouch {
 
     fun startTimer() = setEnd(System.currentTimeMillis() + timerMinutes * 60_000L)
     fun stopTimer() = setEnd(null)
+
+    /** The pause between two sets, on the same timer. */
+    fun rest(seconds: Int?) = setEnd(seconds?.let { System.currentTimeMillis() + it * 1000L })
 
     private fun setEnd(at: Long?) {
         _timerEnd.value = at
@@ -243,6 +370,7 @@ object StrapTouch {
         val effort = resolveTodayRow(app.repository.daysMerged(app.activeDeviceId), logicalDayKeyNow(), LocalDate.now().toString())?.strain
         val goal = HydrationGoal.dailyGoalMl(ProfileStore.from(app).sex, effort)
         if (total >= goal) return
+        val units = UnitPrefs.system(app)
         val strap = app.ble.state.value
         if (strap.bonded && strap.worn) play(BuzzEvent.Water)
         val notes = app.getSystemService(NotificationManager::class.java)
@@ -253,8 +381,8 @@ object StrapTouch {
             notes.notify(
                 WATER_NOTE,
                 NotificationCompat.Builder(app, WATER_CHANNEL).setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(uiString(R.string.water_note))
-                    .setContentText(uiString(R.string.water_note_so_far, total / 1000, goal / 1000.0)).setContentIntent(open)
-                    .addAction(0, uiString(R.string.water_note_cup, HydrationGoal.CUP_ML), cup)
+                    .setContentText(uiString(R.string.water_note_so_far, waterDay(total, units), waterDay(goal.toDouble(), units))).setContentIntent(open)
+                    .addAction(0, uiString(R.string.water_note_cup, waterDrink(HydrationGoal.CUP_ML, units)), cup)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setTimeoutAfter(water.every * 60_000L).build(),
             )
         }
@@ -265,7 +393,7 @@ object StrapTouch {
     private fun alarm(what: String, at: Long?) {
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
         val fire = PendingIntent.getBroadcast(
-            app, when (what) { TIMER -> 7500; HOUR -> 7501; else -> 7502 }, Intent(app, StrapTouchReceiver::class.java).setAction(what),
+            app, when (what) { TIMER -> 7500; HOUR -> 7501; WAKE -> 7504; WAKE_FIRST -> 7505; STRAP_NEXT -> 7506; else -> 7502 }, Intent(app, StrapTouchReceiver::class.java).setAction(what),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         alarms.cancel(fire)
@@ -276,6 +404,7 @@ object StrapTouch {
 
     internal fun fired(what: String?) {
         val strap = app.ble.state.value
+        stayAwake(10_000)
         when (what) {
             TIMER -> {
                 setEnd(null)
@@ -287,13 +416,68 @@ object StrapTouch {
             }
             WATER -> {
                 armWater()
-                scope.launch(Dispatchers.IO) { runCatching { remindWater() } }
+                stayAwake(AFTER_HOUR_MS + 10_000)
+                scope.launch(Dispatchers.IO) {
+                    // Both can be due on the full hour, and one buzz would cut off the other.
+                    if (hourEvery != 0) delay(AFTER_HOUR_MS)
+                    runCatching { remindWater() }
+                }
             }
+            WAKE, WAKE_FIRST -> {
+                armWake()
+                // A 4.0 rings by itself and knows only one alarm: tell it the next one when this one is through.
+                if (wakesFromPhone()) wake(alone = what == WAKE) else alarm(STRAP_NEXT, System.currentTimeMillis() + 120_000)
+            }
+            STRAP_NEXT -> armStrap()
             CUP -> {
                 app.getSystemService(NotificationManager::class.java).cancel(WATER_NOTE)
                 scope.launch(Dispatchers.IO) { runCatching { HydrationStore.log(app.repository, HydrationGoal.CUP_ML) } }
             }
         }
+    }
+
+    // MARK: - Waking up
+
+    private var waking: Job? = null
+
+    /** Whether the phone sends the wake buzz. A 4.0 keeps the alarm in the strap itself; on a 5.0 or MG that command is unproven. */
+    fun wakesFromPhone(): Boolean = app.ble.state.value.whoop5Detected || app.persistedWhoopModelOrNull() == WhoopModel.WHOOP5_MG
+
+    fun armWake() {
+        alarm(WAKE, strapAlarmEpochSec(app)?.times(1000))
+        alarm(WAKE_FIRST, phoneAlarmBuzzEpochSec(app)?.times(1000))
+    }
+
+    /** The strap's own alarm holds one moment, so of the two wake times it gets the earlier one. */
+    fun armStrap() {
+        val next = earliestStrapAlarmEpochSec(strapAlarmEpochSec(app), phoneAlarmBuzzEpochSec(app))
+        if (next == null) app.ble.disableStrapAlarm() else app.ble.armStrapAlarm(next)
+    }
+
+    /** Buzzes for a minute or until a double tap. [alone]: no phone alarm follows, so the phone rings when the strap can't be felt. */
+    private fun wake(alone: Boolean) {
+        if (waking?.isActive == true) return
+        wakeLock.acquire(WAKE_TURNS * WAKE_EVERY_MS + 5_000)
+        waking = scope.launch {
+            var buzzed = 0
+            var turn = 0
+            while (turn < WAKE_TURNS && buzzed < WAKE_TIMES) {
+                val strap = app.ble.state.value
+                if (strap.bonded) {
+                    if (buzzed++ == 0) app.ble.externalLog("Wake alarm: buzzing the strap")
+                    app.ble.play(BuzzPattern.Rising.steps)
+                }
+                if (alone && turn == WAKE_PATIENCE && !(buzzed > 0 && strap.worn)) SmartAlarmReceiver.ring(app, uiString(R.string.alarm_strap_missed))
+                turn++
+                delay(WAKE_EVERY_MS)
+            }
+        }.also { it.invokeOnCompletion { if (wakeLock.isHeld) wakeLock.release() } }
+    }
+
+    fun stopWaking() {
+        if (waking?.isActive != true) return
+        waking?.cancel()
+        app.ble.play(emptyList())
     }
 
     /** The timer ended with no strap to buzz. */

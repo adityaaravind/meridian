@@ -38,7 +38,10 @@ object BackupSync {
     /** The two backup destinations Phase 1 is built to support (Drive lands in a later phase). */
     enum class Destination { FOLDER /* , GOOGLE_DRIVE */ }
 
-    private const val PREFIX = "noop-backup-"
+    private const val PREFIX = "meridian-backup-"
+
+    /** What files were called before 1.0. They are still listed, restored and pruned. */
+    private const val OLD_PREFIX = "noop-backup-"
     private const val SUFFIX = ".noopbak"
 
     /** Generic binary MIME for the SAF createDocument call (the bytes are a ZIP container). */
@@ -78,13 +81,14 @@ object BackupSync {
         isLenient = false
     }
 
-    /** Canonical snapshot filename for an instant: `noop-backup-YYYYMMDD-HHMMSS.noopbak` (UTC). */
+    /** Canonical snapshot filename for an instant: `meridian-backup-YYYYMMDD-HHMMSS.noopbak` (UTC). */
     fun snapshotName(epochMs: Long): String = PREFIX + fmt().format(Date(epochMs)) + SUFFIX
 
     /** The UTC instant (ms) encoded in a snapshot filename, or null if [name] is not one of ours. */
     fun snapshotTimeMs(name: String): Long? {
-        if (!name.startsWith(PREFIX) || !name.endsWith(SUFFIX)) return null
-        val stamp = name.substring(PREFIX.length, name.length - SUFFIX.length)
+        val prefix = listOf(PREFIX, OLD_PREFIX).firstOrNull(name::startsWith) ?: return null
+        if (!name.endsWith(SUFFIX)) return null
+        val stamp = name.removePrefix(prefix).removeSuffix(SUFFIX)
         return runCatching { fmt().parse(stamp)?.time }.getOrNull()
     }
 

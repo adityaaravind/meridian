@@ -100,10 +100,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
-import java.io.BufferedOutputStream
-import java.io.DataOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -719,6 +716,8 @@ class WhoopBleClient(
          *  stays un-backed-off. The ordinary involuntary-reconnect paths use the capped-exponential
          *  [ReconnectBackoff] instead (#48). (BLEManager: "rescanning in 3s".) */
         private const val RECONNECT_DELAY_MS = 3_000L
+        /** [tryNow] acts at most this often, so a phone that lights up often does not restart the attempt each time. */
+        private const val TRY_NOW_FLOOR_MS = 15_000L
         /** PR #588: after this many CONSECUTIVE involuntary reconnect attempts, drop the scan from the
          *  battery-hungry LOW_LATENCY mode to a lower-power mode. A strap that's genuinely out of range
          *  (left at home, dead battery) would otherwise hold the radio at full power indefinitely while
@@ -3175,6 +3174,9 @@ class WhoopBleClient(
         schedulePostBackfillAnalysis()
     }
 
+    /** The stored readings [com.noop.analytics.AutoRecorder] and [detectNaps] have already looked at. */
+    private var recordedFp: String? = null
+
     private fun schedulePostBackfillAnalysis() {
         if (!analyzeAfterBackfillScheduled.compareAndSet(false, true)) {
             // A later chunk arrived while the debounce or scoring pass was already active. Remember it:
@@ -3223,6 +3225,7 @@ class WhoopBleClient(
                 log("re-score: trigger=post-offload newData=" +
                     if (newData) "yes"
                     else "no (empty/duplicate offload — nothing changed since last run) — skipping (#1146)")
+                var scored = !newData
                 if (newData) runCatching {
                     // #1816: set the motion sink so a fresh strap's first backfill flips the Today caption
                     // from "No motion synced yet" to the phone-step-days countdown as soon as it lands.
@@ -3322,6 +3325,7 @@ class WhoopBleClient(
                         dayCycleMode = NoopPrefs.dayCycleMode(context),
                     )
                 }.onSuccess {
+                    scored = true
                     // Advance the shared watermark so the next 15-min tick sees no change and skips (#836).
                     NoopPrefs.setAnalyzeWatermark(context, analyzeFp)
                     // #1735: stamp the post-sync pass too, not just the idle one in AppViewModel. This is
@@ -3351,6 +3355,17 @@ class WhoopBleClient(
                 }
                 // #1816: clear the motion sink after the post-backfill pass completes.
                 IntelligenceEngine.stepsHasMotionSink = null
+                // Walks, workouts and naps the strap saw while nobody pressed start. Only with the whole history here and the
+                // night scored: a chunk holds half a ride, and an unscored morning would pass for a nap.
+                if (scored && !backfilling && analyzeFp != recordedFp) {
+                    recordedFp = analyzeFp
+                    runCatching {
+                        val hrMax = profileStore.hrMaxOverride.takeIf { it > 0 }?.toDouble() ?: (208.0 - 0.7 * profile.age)
+                        com.noop.analytics.AutoRecorder.run(context, repository, deviceId, profile, hrMax)
+                    }.onSuccess { rows -> for (r in rows) log("Recorded by itself: ${r.sport}, ${(r.endTs - r.startTs) / 60} min") }
+                        .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; log("Recording by itself failed: ${it.message}") }
+                    detectNaps()
+                }
                 // Keep the opt-in Health Connect writeback fresh in background-only operation too.
                 if (NoopPrefs.hcWriteback(context)) {
                     // #660: log the count AND any PII-safe failure categories (the writer also persists
@@ -3391,7 +3406,7 @@ class WhoopBleClient(
      *  trips, the client surfaces the existing re-pair guide ([LiveState.reconnectGuide]) instead of
      *  looping silently. Reset on a user-initiated disconnect; the streak is otherwise broken naturally by
      *  any healthy (non-quick-timeout) disconnect. Twin of macOS BLEManager.postBondLoop. */
-    private val postBondLoop = PostBondTimeoutLoopDetector()
+    private val postBondLoop = PostBondTimeoutLoopDetector(tripThreshold = 5)   // the tries go on, so the guide can wait
     /** #971 bond-handshake watchdog pacer: escalates the #50 watchdog window per consecutive bounce (so a
      *  slow-but-healthy WHOOP 4.0 bond gets more time) and, after a capped number of bounces, stops
      *  bouncing and hands off to the re-pair guide + auto-reconnect pause. Distinct from [postBondLoop]:
@@ -3991,6 +4006,7 @@ class WhoopBleClient(
         handler.removeCallbacks(scanTimeoutRunnable)
         // #1030 (ryanbr): a user teardown supersedes any pending involuntary reconnect timer.
         cancelPendingReconnect()
+        keeper.stopped()
         stopScan()
         // A user-initiated teardown is a clean slate: clear the #617 bond-loop streak so the next (manual)
         // reconnect starts fresh rather than inheriting old suspicion. Twin of macOS disconnect().
@@ -4060,11 +4076,48 @@ class WhoopBleClient(
             if (dev != null && isPreferred(dev)) {
                 log("Bluetooth radio back on — reconnecting directly to the last strap")
                 intentionalDisconnect = false
-                connectToDevice(dev, autoConnect = true)
+                awaitStrap()
+                connectToDevice(dev)
             } else {
                 log("Bluetooth radio back on — rescanning for your ${selectedModel.displayName}")
                 connectFromSystem(selectedModel)
             }
+        }
+    }
+
+    private val keeper = LinkKeeper(context)
+
+    /** Keep looking while the phone sleeps, unless another device than the strap is in use. */
+    private fun awaitStrap() { if (whoopIsActiveDevice) keeper.lost() }
+
+    /** True while the open request is Android's own standing one, which can take minutes to answer. */
+    private var attemptIsPassive = false
+    private var lastTryNowMs = -TRY_NOW_FLOOR_MS
+
+    /**
+     * Try the strap at once: the phone was picked up, the app was opened, or the wake-up timer fired. Takes
+     * over from a waiting timer or a standing request. Does nothing while linked, while a direct attempt or a
+     * scan is running, or after the user disconnected.
+     */
+    fun tryNow(why: String) {
+        handler.post {
+            if (_state.value.connected || intentionalDisconnect || scanning) return@post
+            if (gatt != null && !attemptIsPassive) return@post
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastTryNowMs < TRY_NOW_FLOOR_MS) return@post
+            val dev = lastDevice?.takeIf(::isPreferred)
+            if (dev == null) {
+                // A fresh process knows no strap yet. This does nothing when none was ever paired.
+                if (gatt == null && com.noop.ui.NoopPrefs.backgroundConnection(context)) com.noop.ui.NoopPrefs.lastDevice(context)?.let { reconnectToAddress(it.first, it.second) }
+                return@post
+            }
+            lastTryNowMs = now
+            awaitStrap()
+            // A strap that refuses the pairing keeps its own slower rhythm.
+            if (autoReconnectPausedForBondLoop) { standingConnectWhilePausedIfDue(); return@post }
+            log("Reconnect: trying at once ($why)")
+            cancelPendingReconnect()
+            connectToDevice(dev)
         }
     }
 
@@ -4428,6 +4481,7 @@ class WhoopBleClient(
         log("Auto-reconnecting to your saved ${model.displayName}…")
         // #1030 (ryanbr): a targeted reconnect supersedes any pending involuntary backoff timer.
         cancelPendingReconnect()
+        awaitStrap()
         connectToDevice(device, autoConnect = true)
     }
 
@@ -4834,60 +4888,72 @@ class WhoopBleClient(
     /**
      * On-device SHORT-NAP detection (reimplemented from @cbarrado's PR #569 under NoopApp identity).
      *
-     * Read-only hook on the natural offload completion — the SAME instant [maybeNudgeStress] /
-     * [maybeBuzzInactivity] run, so it adds NO cadence of its own. Over the freshly-offloaded daytime
-     * window it runs the pure, unit-tested [NapDetector] (dense-gravity eligibility gate → tri-state
+     * Runs after the scoring pass that follows an offload, so it adds NO cadence of its own and last night is
+     * already known as a night. Over the freshly-offloaded daytime window it runs the pure, unit-tested [NapDetector] (dense-gravity eligibility gate → tri-state
      * NAP / NONE / INCONCLUSIVE) and, ONLY on a confident NAP, queues the candidate for review via
-     * [NapStore]. It NEVER auto-writes a sleep session: a confirmed nap goes through the user's review
-     * card → `addManualNap` (#508), the same overlap-guarded path a hand-corrected nap uses. Honest by
-     * construction: an INCONCLUSIVE window queues nothing.
+     * [NapStore]. It writes the nap itself only when the strap's own sleep state agrees; otherwise the nap
+     * waits for the user's review card → `addManualNap` (#508), the same overlap-guarded path a
+     * hand-corrected nap uses. Honest by construction: an INCONCLUSIVE window queues nothing.
      *
-     * Self-gates on the NapPrefs toggle (default OFF, opt-in), so it's fully inert until enabled.
+     * Self-gates on the NapPrefs toggle, so it's fully inert when switched off.
      */
-    private fun maybeDetectNaps() {
+    private suspend fun detectNaps() {
         if (!NapPrefs.enabled(context)) return   // cheap master gate before any DB work
-        ioScope.launch {
-            try {
-                val nowSec = System.currentTimeMillis() / 1000L
-                // Look back over the freshly-offloaded daytime window (the same lookback the inactivity /
-                // stress hooks read), so a brief afternoon nap that just landed gets judged.
-                val from = nowSec - INACTIVITY_LOOKBACK_S
-                val grav = runCatching { repository.gravitySamplesForDevice(deviceId, from, nowSec) }.getOrDefault(emptyList())
-                if (grav.isEmpty()) return@launch
-                val hr = runCatching { repository.hrSamplesForDevice(deviceId, from, nowSec) }.getOrDefault(emptyList())
-                // Honest resting band: the newest daily metric's resting HR, or null (the engine then
-                // leans on motion alone at lower confidence — it never fabricates a band).
-                val restingHr = runCatching {
-                    repository.days(deviceId).mapNotNull { it.restingHr }.lastOrNull()
-                }.getOrNull()
+        try {
+            val nowSec = System.currentTimeMillis() / 1000L
+            // Look back over the freshly-offloaded daytime window (the same lookback the inactivity /
+            // stress hooks read), so a brief afternoon nap that just landed gets judged.
+            val from = nowSec - INACTIVITY_LOOKBACK_S
+            val grav = runCatching { repository.gravitySamplesForDevice(deviceId, from, nowSec) }.getOrDefault(emptyList())
+            if (grav.isEmpty()) return
+            val hr = runCatching { repository.hrSamplesForDevice(deviceId, from, nowSec) }.getOrDefault(emptyList())
+            // Honest resting band: the newest daily metric's resting HR, or null (the engine then
+            // leans on motion alone at lower confidence — it never fabricates a band).
+            val restingHr = runCatching {
+                repository.daysMerged(deviceId).mapNotNull { it.restingHr }.lastOrNull()
+            }.getOrNull()
 
-                // High-water mark: never surface a nap whose window ended before nap detection first ran
-                // (a deep first-offload backlog would otherwise dredge up days of old naps). Seeded to
-                // "now" on the first read.
-                val highWater = NapPrefs.highWaterOrSeed(context, nowSec)
+            // High-water mark: never surface a nap whose window ended before nap detection first ran
+            // (a deep first-offload backlog would otherwise dredge up days of old naps). Seeded to
+            // "now" on the first read.
+            val highWater = NapPrefs.highWaterOrSeed(context, nowSec)
 
-                val decision = NapDetector.evaluate(
-                    gravity = grav,
-                    hr = hr.map { HrRow(it.ts, it.bpm) },
-                    restingHr = restingHr,
-                    config = NapPrefs.config(context),
-                )
-                if (decision.verdict == NapVerdict.NAP && decision.candidate != null &&
-                    decision.candidate.end > highWater
-                ) {
-                    val queued = NapStore.enqueue(context, decision.candidate, nowSec)
-                    // Advance the mark past this nap's window so the same window isn't re-judged on the next
-                    // overlapping offload — whether or not it newly queued (a dup the user already saw or
-                    // dismissed is still "past"). NapStore's own dedup is the belt to this braces.
-                    NapPrefs.setHighWaterTs(context, decision.candidate.end)
-                    if (queued) {
-                        val mins = decision.candidate.durationS / 60
-                        log("Nap detection: queued a ~$mins-min nap for review.")
-                    }
+            val decision = NapDetector.evaluate(
+                gravity = grav,
+                hr = hr.map { HrRow(it.ts, it.bpm) },
+                restingHr = restingHr,
+                config = NapPrefs.config(context),
+            )
+            if (decision.verdict == NapVerdict.NAP && decision.candidate != null &&
+                decision.candidate.end > highWater
+            ) {
+                val nap = decision.candidate
+                // Sleep that goes on is the night, or a longer nap: look again after the next sync.
+                if (!NapDetector.isOver(nap, grav, repository.sleepStateSamples(deviceId, nap.end, nowSec))) return
+                val band = repository.sleepStateSamples(deviceId, nap.start, nap.end).map { it.state }
+                val known = repository.sleepSessionsUnion(deviceId, nap.start - 86_400L, nap.end) +
+                    repository.computedSleepSessionsUnion(deviceId, nap.start - 86_400L, nap.end)
+                val again = known.any { it.effectiveStartTs < nap.end && nap.start < it.endTs }
+                // The strap itself says asleep and the pulse has settled: no need to ask.
+                if (!again && restingHr != null && nap.meanHr != null && NapDetector.bandSaysAsleep(band)) {
+                    repository.addManualNap(deviceId, nap.start, nap.end)
+                    NapPrefs.setHighWaterTs(context, nap.end)
+                    log("Nap detection: recorded a ~${nap.durationS / 60}-min nap.")
+                    return
                 }
-            } catch (t: Throwable) {
-                log("Nap detection: check failed (${t.message})")
+                val queued = !again && NapStore.enqueue(context, nap, nowSec)
+                // Advance the mark past this nap's window so the same window isn't re-judged on the next
+                // overlapping offload — whether or not it newly queued (a dup the user already saw or
+                // dismissed is still "past"). NapStore's own dedup is the belt to this braces.
+                NapPrefs.setHighWaterTs(context, decision.candidate.end)
+                if (queued) {
+                    val mins = decision.candidate.durationS / 60
+                    log("Nap detection: queued a ~$mins-min nap for review.")
+                }
             }
+        } catch (t: Throwable) {
+            if (t is kotlin.coroutines.cancellation.CancellationException) throw t
+            log("Nap detection: check failed (${t.message})")
         }
     }
 
@@ -6767,7 +6833,7 @@ class WhoopBleClient(
     private var helloRetryRequested = false
 
     /** Consecutive involuntary reconnect attempts, feeding the capped-exponential [ReconnectBackoff]
-     *  (3, 6, 12, 24, 48, 60s…). Replaces the old fixed [RECONNECT_DELAY_MS] rescan loop so a strap
+     *  ([ReconnectBackoff.delayMs]). Replaces the old fixed [RECONNECT_DELAY_MS] rescan loop so a strap
      *  that's genuinely out of range stops hammering BLE — the Android twin of the iOS
      *  failedConnectAttempts schedule (BLEManager.swift didFailToConnect, #414). Bumped per scheduled
      *  reconnect; reset to 0 on STATE_CONNECTED and on an explicit user Connect. @Volatile because the
@@ -6786,12 +6852,9 @@ class WhoopBleClient(
     private var passiveReconnectSinceMs: Long? = null
     private var failedReconnectAttempts = 0
 
-    /** Bump the attempt counter and return the next backoff delay. Called from the disconnect path
-     *  in place of the fixed [RECONNECT_DELAY_MS]. */
-    private fun nextReconnectDelayMs(): Long {
-        failedReconnectAttempts++
-        return ReconnectBackoff.nextDelayMs(failedReconnectAttempts)
-    }
+    /** The wait before the next try. Called from the disconnect path, after the attempt was counted. */
+    private fun nextReconnectDelayMs(healthy: Boolean, passive: Boolean = false): Long =
+        ReconnectBackoff.delayMs(failedReconnectAttempts, healthy, postBondLoop.consecutiveBondTimeouts, passive)
 
     /** Clear the backoff so the next reconnect starts back at the 3s base — fired on a successful
      *  connect and on an explicit user-driven Connect (which must not inherit an accumulated delay). */
@@ -7337,6 +7400,7 @@ class WhoopBleClient(
         // the scan-discovered first connect. autoConnect=true → the OS reconnects whenever the bonded
         // strap is reachable WITHOUT needing an advertisement (used by the dropout auto-reconnect, #61).
         // TRANSPORT_LE pins the connection to BLE on dual-mode devices.
+        attemptIsPassive = autoConnect
         gatt = when {
             // Pin EVERY GATT callback to the main looper. Without a handler, Android delivers
             // callbacks on arbitrary binder-pool threads: onServicesDiscovered then races a
@@ -7388,6 +7452,7 @@ class WhoopBleClient(
                     // #1030 (ryanbr): a real link is up — cancel any pending involuntary reconnect so a
                     // stale backoff timer can't fire and reset+close this connection.
                     cancelPendingReconnect()
+                    keeper.linked()
                     // #1881: attribute this link to the strap that actually connected, before anything
                     // persists. Swift twin: `BLEManager.centralManager(_:didConnect:)` -> `adoptSourceIdentity(for:)`.
                     adoptSourceIdentity(runCatching { g.device?.address }.getOrNull())
@@ -11427,10 +11492,6 @@ class WhoopBleClient(
             // L3 stress check-in (v5): same read-only hook — fire the StressOnsetDetector over the live
             // R-R buffer. Self-gates on the BiofeedbackPrefs master/auto toggles (inert when off).
             maybeNudgeStress()
-            // On-device short-nap detection (PR #569 reimpl): same read-only hook — judge the freshly
-            // offloaded daytime window and queue a confident nap for review. Self-gates on NapPrefs (OFF
-            // by default); never auto-writes a sleep session.
-            maybeDetectNaps()
         }
         // Success-side summary (#150 forensics): we logged failures (decoded-to-0) but never successes,
         // so a strap log couldn't tell a banking strap from a broken one. Emit the per-session persistence
@@ -11695,7 +11756,7 @@ class WhoopBleClient(
      * intentional-disconnect teardown but is reached from the catch path, so it must do everything
      * [handleDisconnect]+[reset] do AND cancel the two BUSY-retry kicks — a still-pending
      * [drainWriteRetryRunnable]/[drainCccdRetryRunnable] would otherwise fire after the link is dead
-     * and re-enter the dead write, throwing again. Marks the disconnect intentional so no auto-rescan
+     * and re-enter the dead write, throwing again. With the radio off it marks the disconnect intentional so no auto-rescan
      * loops against a powered-off radio (the adapter.isEnabled gate already suppresses connect, but
      * suppressing the rescan keeps the log clean and avoids a tight retry loop).
      */
@@ -11704,7 +11765,8 @@ class WhoopBleClient(
         // retry can't re-enter drainWriteQueue/drainCccdQueue against the dead binder.
         handler.removeCallbacks(drainWriteRetryRunnable)
         handler.removeCallbacks(drainCccdRetryRunnable)
-        intentionalDisconnect = true   // don't auto-rescan against a dead/off radio
+        // Don't rescan against a radio that is off. With the radio on only this link died, so the tries go on.
+        intentionalDisconnect = intentionalDisconnect || adapter?.isEnabled != true
         // reset() (inside handleDisconnect) clears writeInFlight + the write/cccd queues + pendingRetry
         // and cancels the keep-alive/backfill timers; handleDisconnect publishes connected=false and
         // closes + nulls gatt. Also drop the GattOps wrapper so a late call can't reach the dead gatt.
@@ -11857,6 +11919,9 @@ class WhoopBleClient(
         // involuntary drop (macOS didDisconnectPeripheral, the plain `reconnect` line); false => a failed
         // connect that never came up (macOS didFailToConnect, the `failedConnect` variant). Read once.
         val wasConnected = _state.value.connected
+        val healthy = wasConnected && connectedAtMs > 0L &&
+            System.currentTimeMillis() - connectedAtMs > postBondLoop.quickTimeoutWindowMs
+        if (intentionalDisconnect) keeper.stopped() else awaitStrap()
         // Capture BEFORE reset() wipes didBond: a bonded fast-path connect that dropped without ever
         // reaching a session means the OS bond is stale — fall back to a scan so a new/re-paired
         // strap can still be found (and "No WHOOP strap found" guidance still appears). (#78 fork)
@@ -11879,27 +11944,13 @@ class WhoopBleClient(
                 timedOut = connTimedOut,
             )
         ) {
-            log("Bond-loop (#617): ${postBondLoop.consecutiveBondTimeouts} bond-then-timeout cycles — surfacing the re-pair guide and pausing auto-reconnect")
-            // #844 — the loop is bond → drop → rescan → bond → drop, forever, draining the battery. Surfacing
-            // the guide alone left the involuntary-drop rescan running. Pause auto-reconnect too (the disconnect
-            // rescan already skips while this is set); a user Connect or a genuine bond re-arms it. We do NOT
-            // touch the bond/parse path — the bond is real; the stale OS pairing is the problem. Mirrors the
-            // Swift BLEManager #844 fix.
-            autoReconnectPausedForBondLoop = true
-            bondLoopPausedAtMs = System.currentTimeMillis()   // the #78 hole-4 salvage probe covers this pause too (one bounded cycle)
-                // #1539: park the connect in the same breath as the pause, so this can end while backgrounded.
-                standingConnectWhilePausedIfDue(justTripped = true)
+            log("Bond-loop (#617): ${postBondLoop.consecutiveBondTimeouts} bond-then-timeout cycles — showing the guide and trying on more slowly")
+            // This used to stop the tries as well (#844), because the loop can mean a stale pairing. A weak
+            // signal gives exactly the same picture, two short links in a row were enough to trip it, and the
+            // one request left standing was used up by the next short link. After that nothing looked for the
+            // strap until the app was opened. [ReconnectBackoff.delayMs] now slows the tries instead.
             if (_state.value.reconnectGuide == null) {
-                _state.update { it.copy(
-                    reconnectGuide = """
-                    Your strap keeps connecting and then dropping a second later. This is almost always a stale Bluetooth pairing - usually after a WHOOP firmware update, or the official WHOOP app holding the strap. Meridian works fine once it's re-paired:
-
-                    1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
-                    2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
-                    3. Tap the band repeatedly until its LEDs flash blue (pairing mode).
-                    4. Come back here and tap Connect.
-                    """.trimIndent()
-                ) }
+                _state.update { it.copy(reconnectGuide = com.noop.ui.uiString(com.noop.R.string.link_guide_short_links)) }
             }
         }
         bondedAtMs = null   // cleared after the bond-loop detector above read it (#617)
@@ -12158,7 +12209,7 @@ class WhoopBleClient(
                 // Capped-exponential backoff (3,6,12,24,48,60s) so a strap that's genuinely out of
                 // range stops hammering BLE — replaces the old fixed RECONNECT_DELAY_MS. The counter
                 // resets on the next STATE_CONNECTED and on an explicit user Connect. (#48)
-                val directDelay = nextReconnectDelayMs()
+                failedReconnectAttempts++
                 // The first reconnect attempts use the fast direct connect (autoConnect=false), the same
                 // path as the initial connect. A 5/MG the OS still holds bonded and ACL-connected never
                 // re-emits the advertisement or connection-complete event that autoConnect=true waits for,
@@ -12170,7 +12221,8 @@ class WhoopBleClient(
                 // count — keep it DIRECT; only a genuinely-out-of-range band escalates to PASSIVE for power.
                 val aclHeld = isStrapAclHeld(dev.address)
                 val passiveReconnect = passiveReconnectDecision(failedReconnectAttempts, aclHeld)
-                log("Disconnected ${disconnectStatusLabel(status)}; reconnecting ${if (passiveReconnect) "passively" else "directly"} in ${directDelay / 1000}s (attempt $failedReconnectAttempts$heldSuffix${if (aclHeld) ", ACL-held" else ""})")
+                val directDelay = nextReconnectDelayMs(healthy, passiveReconnect)
+                log("Disconnected ${disconnectStatusLabel(status)}; reconnecting ${if (passiveReconnect) "passively" else "directly"} in ${directDelay / 1000.0}s (attempt $failedReconnectAttempts$heldSuffix${if (aclHeld) ", ACL-held" else ""})")
                 // #1030 (ryanbr): cancellable backoff timer (see scheduleReconnect).
                 scheduleReconnect(directDelay) { connectToDevice(dev, autoConnect = passiveReconnect) }
                 // #2406: only the PASSIVE handoff is the silence worth timing. `autoConnect = true` is
@@ -12182,7 +12234,8 @@ class WhoopBleClient(
                 // line unreachable: a 23 Sep field log has two passive reconnects and none of it.
                 if (passiveReconnect) passiveReconnectSinceMs = System.currentTimeMillis()
             } else {
-                val rescanDelay = nextReconnectDelayMs()
+                failedReconnectAttempts++
+                val rescanDelay = nextReconnectDelayMs(healthy)
                 log("Disconnected ${disconnectStatusLabel(status)}; rescanning in ${rescanDelay / 1000}s (attempt $failedReconnectAttempts$heldSuffix)")
                 // #1030 (ryanbr): cancellable backoff timer (see scheduleReconnect).
                 scheduleReconnect(rescanDelay) { connectFromSystem(selectedModel) }

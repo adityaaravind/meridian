@@ -105,13 +105,15 @@ internal fun stepsForDay(apple: List<AppleDaily>, healthConnect: List<AppleDaily
         .maxOrNull()
 
 /**
- * Resolve the Weight tile text: prefer the latest Apple/Health-Connect weight, else fall back to the
- * SI profile weight with a "from profile" caption so the source stays honest. Both are formatted
+ * Resolve the Weight tile text, or null when nobody ever entered a weight: prefer the latest
+ * Apple/Health-Connect weight, else fall back to the SI profile weight with a "from profile" caption so the source stays honest. Both are formatted
  * through the shared [UnitFormatter] so the Imperial/Metric toggle reaches this tile too. (#107)
  */
-internal fun weightTile(latestWeightKg: Double?, profileWeightKg: Double, system: UnitSystem): WeightTileText =
+internal fun weightTile(latestWeightKg: Double?, profileWeightKg: Double?, system: UnitSystem): WeightTileText? =
     if (latestWeightKg != null) {
         WeightTileText(UnitFormatter.massFromKilograms(latestWeightKg, system), WeightCaption.LATEST)
+    } else if (profileWeightKg == null) {
+        null
     } else {
         WeightTileText(UnitFormatter.massFromKilograms(profileWeightKg, system), WeightCaption.FROM_PROFILE)
     }

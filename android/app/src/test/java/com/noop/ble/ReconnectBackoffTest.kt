@@ -68,4 +68,24 @@ class ReconnectBackoffTest {
             assertEquals("attempt $n", expectedMs, ReconnectBackoff.nextDelayMs(n))
         }
     }
+
+    @Test
+    fun aHealthyLinkIsTriedAgainAtOnceAndNothingEverStopsTheTries() {
+        fun d(attempt: Int, healthy: Boolean = false, quickDrops: Int = 0, passive: Boolean = false) =
+            ReconnectBackoff.delayMs(attempt, healthy, quickDrops, passive)
+        assertEquals(500L, d(1, healthy = true))
+        assertEquals(3_000L, d(1))
+        assertEquals(6_000L, d(2, healthy = true))
+        // Links that die within seconds slow the tries down, up to 12 seconds and no further.
+        assertEquals(listOf(3_000L, 6_000L, 12_000L, 12_000L), listOf(1, 2, 3, 100).map { d(1, quickDrops = it) })
+        // The standing request to Android is never put off for long.
+        assertEquals(12_000L, d(9, passive = true))
+        assertEquals(60_000L, d(9))
+    }
+
+    @Test
+    fun theWakeUpTimerSlowsDownForAStrapLeftAtHome() {
+        assertEquals(10 * 60_000L, LinkKeeper.nextWakeMs(0))
+        assertEquals(30 * 60_000L, LinkKeeper.nextWakeMs(3 * 3_600_000L))
+    }
 }

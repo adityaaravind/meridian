@@ -167,7 +167,15 @@ object MindPlayer {
         awake.setReferenceCounted(false)
         val awakeMs = 12 * 3_600_000L
         awake.acquire(awakeMs)
-        val track = openTrack()
+        val track = try {
+            openTrack()
+        } catch (_: Exception) {
+            // The phone has no free audio track: end quietly instead of taking the app down.
+            awake.release()
+            voice?.release()
+            stop()
+            return
+        }
         var heard = 0L
         var complete = false
         try {
@@ -330,7 +338,7 @@ object MindPlayer {
         if (focus != null) return
         val ask = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(ATTRIBUTES)
             // Another app or a call wants the speaker: wait, and let the listener decide when to go on.
-            .setOnAudioFocusChangeListener { change -> if (change < 0 && change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) { focus = null; setRunning(false) } }
+            .setOnAudioFocusChangeListener { change -> if (change < 0 && change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) { setRunning(false); giveFocus() } }
             .build()
         focus = ask
         audio().requestAudioFocus(ask)

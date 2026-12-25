@@ -64,11 +64,11 @@ internal enum class Room(val dest: Destination, val icon: ImageVector, @StringRe
     Now(Destination.Today, Icons.Outlined.Adjust, R.string.room_now, Aura.Charge, emptyList()),
     Move(
         Destination.Move, Icons.AutoMirrored.Filled.DirectionsRun, R.string.room_move, Aura.Effort,
-        listOf(Door(Destination.Live, Aura.Heart), Door(Destination.Workouts, Aura.Orange), Door(Destination.Intervals, Aura.Magenta)),
+        listOf(Door(Destination.Live, Aura.Heart), Door(Destination.Workouts, Aura.Effort)),
     ),
     Mind(
         Destination.Mind, Icons.Filled.SelfImprovement, R.string.room_mind, Aura.Dawn,
-        listOf(Door(Destination.Stress, Aura.Sage), Door(Destination.Insights, Aura.Moss, nameRes = R.string.today_section_journal), Door(Destination.Coach, Aura.LampB)),
+        listOf(Door(Destination.Stress, Aura.Sage), Door(Destination.Insights, Aura.Dawn, nameRes = R.string.today_section_journal), Door(Destination.Coach, Aura.LampB)),
     ),
     Touch(
         Destination.Touch, Icons.Filled.Vibration, R.string.room_touch, Aura.Moss,
@@ -89,7 +89,8 @@ internal enum class Room(val dest: Destination, val icon: ImageVector, @StringRe
         /** The room a screen belongs to, so the bar keeps showing where you are on a page inside it. */
         fun of(d: Destination): Room = entries.firstOrNull { it.dest == d || it.doors.any { door -> door.route == d.route } } ?: when (d) {
             Destination.VitalSignsDetail, Destination.WeeklyStory -> Body
-            Destination.Breathe, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer, Destination.CoachSettings -> Mind
+            Destination.Strength, Destination.Intervals -> Move
+            Destination.Breathe, Destination.Meditate, Destination.MindList, Destination.MindSession, Destination.MindPlayer, Destination.CoachSettings, Destination.InsightsHub -> Mind
             else -> Now
         }
     }

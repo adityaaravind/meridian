@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import android.content.pm.ActivityInfo
+import android.app.Activity
 import com.noop.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -222,9 +224,16 @@ fun BreatheScreen(viewModel: AppViewModel) {
 
     var pace by remember { mutableStateOf<PaceSelection>(PaceSelection.Catalog(BreathGoal.suggested(context))) }
     var goal by remember { mutableStateOf((pace as PaceSelection.Catalog).id.let(BreathGoal::of)) }
-    var sessionLength by remember { mutableStateOf(SessionLength.fromRecommended(selectedProtocol(pace)?.recommendedDurationMs ?: 0)) }
+    var sessionLength by remember { mutableStateOf(BreathGoal.lastLength(context)?.let { last -> SessionLength.entries.find { it.name == last } } ?: SessionLength.fromRecommended(selectedProtocol(pace)?.recommendedDurationMs ?: 0)) }
     var showEdu by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
+
+    // A session belongs to this page and turning the phone builds the page again, so while it runs the page stays as it is.
+    DisposableEffect(running) {
+        val activity = context as? Activity
+        if (running) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { if (running) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
 
     // Opt-in audio pacer — a soft tone at each phase change (a brighter note on the inhale, a lower one
     // on the exhale). Default OFF (manual-first). The tone player honours the ringer mode, so a phone on
@@ -337,7 +346,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
     }
 
     fun startSession() {
-        (pace as? PaceSelection.Catalog)?.let { BreathGoal.remember(context, it.id) }
+        (pace as? PaceSelection.Catalog)?.let { BreathGoal.remember(context, it.id, sessionLength.name) }
         running = true
         sessionSeconds = 0
         breathCount = 0
@@ -579,7 +588,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(timeString(sessionSeconds), style = NoopType.headline, color = Color.White)
-                if (running) Text(uiString(R.string.l10n_breathe_screen_breathcount_breaths_ce036831, breathCount), style = NoopType.subhead, color = Color.White.copy(alpha = 0.72f))
+                if (running) Text(uiPlural(R.plurals.breath_count, breathCount, breathCount), style = NoopType.subhead, color = Color.White.copy(alpha = 0.72f))
                 if (target != null) Text(timeString(target), style = NoopType.headline, color = Color.White.copy(alpha = 0.72f))
             }
         }

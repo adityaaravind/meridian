@@ -176,7 +176,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
                 EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale, modifier = Modifier.weight(1f))
                 Column(
-                    Modifier.weight(1f).height(156.dp).heroSurface(Aura.Slate, 40.dp).padding(20.dp),
+                    Modifier.weight(1f).height(156.dp).heroSurface(Aura.Slate).padding(20.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     HeartFigure(uiString(R.string.l10n_live_workout_screen_avg_cdc93143), w.avgHr)
@@ -191,7 +191,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             // the End button would no longer be separated from the stats. A constant gap keeps the spacing
             // and the button stays reachable by scrolling when the content overflows.
             Column(
-                Modifier.fillMaxWidth().heroSurface(Aura.Rest, 60.dp).padding(horizontal = 24.dp, vertical = 24.dp),
+                Modifier.fillMaxWidth().heroSurface(Aura.Rest).padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 if (w.gpsEnabled && w.track.isNotEmpty()) {
@@ -314,7 +314,7 @@ private fun EffortGauge(liveStrain: Double, effortScale: EffortScale, modifier: 
     val value = animatedValue(UnitFormatter.effortValue(liveStrain, effortScale))
     val ink = Palette.textPrimary
     Column(
-        modifier.height(156.dp).heroSurface(Aura.Effort, 40.dp).drawBehind {
+        modifier.height(156.dp).heroSurface(Aura.Effort).drawBehind {
             dotProgress(20 * density, size.width - 20 * density, size.height - 24 * density, 24, (value / outOf).toFloat(), ink)
         }.padding(20.dp).semantics(mergeDescendants = true) {},
     ) {

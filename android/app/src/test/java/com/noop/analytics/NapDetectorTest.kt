@@ -1,5 +1,6 @@
 package com.noop.analytics
 
+import com.noop.data.SleepStateRow
 import com.noop.data.GravitySample
 import com.noop.data.HrRow
 import org.junit.Assert.assertEquals
@@ -368,5 +369,29 @@ class NapDetectorTest {
         val d = NapDetector.evaluate(g, hr, restingHr = 55, config = on)
         assertEquals(NapVerdict.NAP, d.verdict)
         assertNull(d.candidate!!.meanHr)
+    }
+
+    // ── Over, or only paused? ─────────────────────────────────────────────────
+
+    private val nap = NapCandidate(start = 0, end = 1_800, meanHr = 52, confidence = 0.8)
+    private fun states(from: Long, to: Long, state: Int) = (from..to step 30L).map { SleepStateRow(it, state) }
+
+    @Test fun over_waitsForAnHourOfData() {
+        assertFalse(NapDetector.isOver(nap, movingWindow(1_800, 1_800 + 3_000), emptyList()))
+        assertTrue(NapDetector.isOver(nap, movingWindow(1_800, 1_800 + 3_700), emptyList()))
+    }
+
+    @Test fun over_aNightThatGoesOnIsNoNap() {
+        val still = stillWindow(1_800, 1_800 + 3_700)
+        assertFalse(NapDetector.isOver(nap, still, emptyList()))
+        assertFalse(NapDetector.isOver(nap, still, states(1_800, 5_500, SleepStager.bandStateAsleep)))
+        // Reading on the sofa is still, but the strap says awake.
+        assertTrue(NapDetector.isOver(nap, still, states(1_800, 5_500, 0)))
+    }
+
+    @Test fun over_theNextNightDoesNotUndoAnAfternoonNap() {
+        val day = movingWindow(1_800, 30_000) + stillWindow(30_030, 60_000)
+        assertTrue(NapDetector.isOver(nap, day, states(1_800, 30_000, 0) + states(30_030, 60_000, SleepStager.bandStateAsleep)))
+        assertTrue(NapDetector.isOver(nap, day, emptyList()))
     }
 }

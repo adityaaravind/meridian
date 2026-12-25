@@ -18,6 +18,7 @@ class UpdateCheckTest {
         assertTrue(UpdateCheck.isNewer("2.0", "1.39"))
         assertTrue(UpdateCheck.isNewer("1.39.1", "1.39")) // extra patch segment
         assertTrue(UpdateCheck.isNewer("v1.40", "1.39"))  // tolerant of the tag's "v"
+        assertTrue(UpdateCheck.isNewer("v1.0", "1.0-beta")) // finished, after its own beta
     }
 
     @Test
@@ -26,6 +27,9 @@ class UpdateCheckTest {
         assertFalse(UpdateCheck.isNewer("1.38", "1.39"))      // older
         assertFalse(UpdateCheck.isNewer("1.9", "1.10"))
         assertFalse(UpdateCheck.isNewer("1.39-demo", "1.39")) // demo flavour vs the same release
+        assertFalse(UpdateCheck.isNewer("1.0-beta", "1.0"))
+        assertFalse(UpdateCheck.isNewer("1.0-beta", "1.0-beta"))
+        assertFalse(UpdateCheck.isNewer("garbage", "1.0-beta"))
         assertFalse(UpdateCheck.isNewer("garbage", "1.39"))   // unparseable → not newer (no false alarm)
     }
 }

@@ -60,9 +60,9 @@ class StressPersonalBaselineSurfaceTest {
             producer.contains("@Volatile") &&
                 producer.contains("private var memos: Map<Boolean, Memo>"),
         )
-        assertTrue(
+        assertFalse(
             "Today must not seed a personal-lens card from the widget's default-lens snapshot",
-            today.contains("if (NoopPrefs.stressPersonalBaseline(context)) return@LaunchedEffect"),
+            today.contains("stressSeries"),
         )
     }
 

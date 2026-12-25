@@ -131,7 +131,7 @@ internal fun WeekRecapCard(vm: AppViewModel, days: List<DailyMetric>, onOpen: (I
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val preset = cards[pager.currentPage.coerceIn(cards.indices)].kind.preset
     Column(
-        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(preset, radius = 56.dp)
+        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(preset, radius = Metrics.cardRadius)
             .clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, preset); onOpen(week) }.padding(top = 22.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -168,7 +168,7 @@ fun StoryEntry(modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     Row(
-        modifier.trackBounds { bounds = it }.liquidPress(press).aura(Aura.Orchid, radius = 40.dp)
+        modifier.trackBounds { bounds = it }.liquidPress(press).aura(Aura.Orchid, radius = Metrics.cardRadius)
             .clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, Aura.Orchid); onOpen() }
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,7 +222,7 @@ fun WeeklyStoryScreen(vm: AppViewModel, weekOffset: Int, onClose: () -> Unit) {
 private fun StoryCard(d: StoryDay, weekStart: String, scale: EffortScale) {
     val format = d.kind.format(scale)
     val text = format(d.value)
-    Column(Modifier.fillMaxSize().aura(d.kind.preset, radius = 88.dp).padding(horizontal = 30.dp, vertical = 36.dp).semantics(mergeDescendants = true) {}) {
+    Column(Modifier.fillMaxSize().aura(d.kind.preset, radius = Metrics.cardRadius).padding(horizontal = 30.dp, vertical = 36.dp).semantics(mergeDescendants = true) {}) {
         Text(uiString(d.kind.titleRes), style = NoopType.title2, color = Color.White.copy(alpha = 0.85f))
         AutoSizeValue(weekDays(weekStart, TextStyle.FULL)[d.index], style = AuraType.dot(38f), color = Color.White)
         Spacer(Modifier.weight(1f))
@@ -238,7 +238,7 @@ private fun StoryCard(d: StoryDay, weekStart: String, scale: EffortScale) {
 @Composable
 private fun ChangeCard(changes: List<WeeklyMetricSummary>, scale: EffortScale) {
     Column(
-        Modifier.fillMaxSize().aura(Aura.Orchid, radius = 88.dp).padding(horizontal = 30.dp, vertical = 36.dp),
+        Modifier.fillMaxSize().aura(Aura.Orchid, radius = Metrics.cardRadius).padding(horizontal = 30.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {

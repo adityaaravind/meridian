@@ -43,12 +43,13 @@ object DisplayScreenshot {
     }.getOrNull()
 
     /** Walk the ContextWrapper chain to the hosting Activity, or null (e.g. an application context). */
-    private fun Context.findActivity(): Activity? {
-        var ctx: Context? = this
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) return ctx
-            ctx = ctx.baseContext
-        }
-        return null
+}
+
+internal fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
     }
+    return null
 }

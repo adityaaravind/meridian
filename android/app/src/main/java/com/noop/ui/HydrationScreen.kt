@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,10 +73,10 @@ private const val MAX_CUSTOM_ML: Int = 3000
 
 /** Parse a custom-amount field to a clamped whole-ml value in 1..[MAX_CUSTOM_ML], or null when the text
  *  isn't a usable positive number. Pure + side-effect-free so the dialog's confirm gate is unit-testable. */
-internal fun parseCustomHydrationMl(text: String): Int? {
+internal fun parseCustomHydrationMl(text: String, system: UnitSystem = UnitSystem.METRIC): Int? {
     val n = text.trim().toIntOrNull() ?: return null
     if (n <= 0) return null
-    return n.coerceAtMost(MAX_CUSTOM_ML)
+    return waterToMl(n, system).coerceAtMost(MAX_CUSTOM_ML.toDouble()).roundToInt()
 }
 
 /**
@@ -93,6 +94,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
     val strain = today?.strain
 
     val sex = remember { ProfileStore.from(context).sex }
+    val units = UnitPrefs.system(context)
     val goalMl = remember(sex, strain) { HydrationGoal.dailyGoalMl(sex, strain) }
 
     // The liquid sky backdrop honours the SAME opt-out pref as the liquid Today (a user who turned the
@@ -148,6 +150,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
     if (showCustom) {
         CustomAmountDialog(
             accent = accent,
+            units = units,
             onDismiss = { showCustom = false },
             onConfirm = { ml ->
                 showCustom = false
@@ -188,8 +191,8 @@ fun HydrationScreen(viewModel: AppViewModel) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     DialReading(
-                        value = totalMl / 1000.0, fraction = fraction.toDouble(), format = { String.format(Locale.US, "%.1f", it) }, diameter = 236.dp,
-                        unit = String.format(Locale.US, "of %.1f L", goalMl / 1000.0),
+                        value = totalMl, fraction = fraction.toDouble(), format = { waterDayNumber(it, units) }, diameter = 236.dp,
+                        unit = uiString(R.string.water_of, waterDay(goalMl.toDouble(), units)),
                         modifier = Modifier.clearAndSetSemantics {
                             contentDescription = uiString(R.string.l10n_hydration_screen_kotlin_math_min_100_fraction_100_416d2889, kotlin.math.min(100, (fraction * 100).toInt()))
                         },
@@ -258,7 +261,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                 if (importedMl > 0.0) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                         Text(uiString(R.string.l10n_hydration_screen_from_health_connect_4ad037a3), style = NoopType.footnote, color = Palette.textSecondary, modifier = Modifier.weight(1f))
-                        Text(uiString(R.string.l10n_hydration_screen_totalml_toint_ml_522b262a, importedMl.toInt()), style = NoopType.footnote, color = Palette.textPrimary)
+                        Text(waterDrink(importedMl.toInt(), units), style = NoopType.footnote, color = Palette.textPrimary)
                     }
                 }
                         // #798 - undo / correct affordances. "Undo last" appears once something has been logged
@@ -268,7 +271,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             lastLoggedMl?.let { last ->
                                 NoopButton(
-                                    text = uiString(R.string.l10n_hydration_screen_undo_last_last_ml_330befc5, last),
+                                    text = uiString(R.string.l10n_hydration_screen_undo_last_last_ml_330befc5, waterDrink(last, units)),
                                     leadingIcon = Icons.AutoMirrored.Filled.Undo,
                                     kind = NoopButtonKind.Secondary,
                                     modifier = Modifier.weight(1f),
@@ -307,13 +310,13 @@ fun HydrationScreen(viewModel: AppViewModel) {
 private fun LiquidLogTile(label: String, amount: Int, icon: ImageVector, modifier: Modifier = Modifier, onLog: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     Column(
-        modifier.height(116.dp).liquidPress(press).aura(Aura.Azure, radius = 48.dp)
+        modifier.height(116.dp).liquidPress(press).aura(Aura.Azure, radius = Metrics.cardRadius)
             .clickable(press, indication = null, onClickLabel = "Log $label", onClick = onLog).padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         Spacer(Modifier.weight(1f))
         Text(label, style = NoopType.headline, color = Color.White, maxLines = 1)
-        Text(uiString(R.string.l10n_hydration_screen_totalml_toint_ml_522b262a, amount), style = NoopType.footnote, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+        Text(waterDrink(amount, UnitPrefs.system(LocalContext.current)), style = NoopType.footnote, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     }
 }
 
@@ -324,13 +327,13 @@ private fun HydrationHistoryBars(history: List<Pair<String, Double>>, goalMl: In
         Text(uiString(R.string.l10n_hydration_screen_no_history_yet_933f417e), style = NoopType.footnote, color = Palette.textTertiary)
         return
     }
-    fun litres(ml: Double) = String.format(Locale.getDefault(), "%.1f", ml / 1000)
+    val units = UnitPrefs.system(LocalContext.current)
     WeekBars(
         values = history.map { (_, ml) -> ml.takeIf { it > 0 } }, names = history.map { weekdayInitial(it.first) }, lit = history.lastIndex,
-        top = maxOf(goalMl.toDouble(), history.maxOf { it.second }).coerceAtLeast(1.0), format = ::litres,
+        top = maxOf(goalMl.toDouble(), history.maxOf { it.second }).coerceAtLeast(1.0), format = { waterDayNumber(it, units) },
         modifier = Modifier.fillMaxWidth().height(150.dp), ink = Palette.textPrimary,
     )
-    Text(uiString(R.string.hydration_week_note, litres(goalMl.toDouble())), style = NoopType.footnote, color = Palette.textSecondary)
+    Text(uiString(R.string.hydration_week_note, waterDay(goalMl.toDouble(), units)), style = NoopType.footnote, color = Palette.textSecondary)
 }
 
 /** The single-letter weekday for a yyyy-MM-dd key (M T W T F S S), or "·" when unparseable. */
@@ -348,11 +351,12 @@ internal fun weekdayInitial(dayKey: String): String =
 @Composable
 private fun CustomAmountDialog(
     accent: Color,
+    units: UnitSystem,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
-    val parsed = parseCustomHydrationMl(text)
+    val parsed = parseCustomHydrationMl(text, units)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.surfaceOverlay,
@@ -373,7 +377,7 @@ private fun CustomAmountDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { new -> text = new.filter { it.isDigit() }.take(5) },
-                    label = { Text(uiString(R.string.l10n_hydration_screen_millilitres_ml_0fb0d2a4), style = NoopType.footnote) },
+                    label = { Text(uiString(if (units == UnitSystem.IMPERIAL) R.string.water_oz_label else R.string.l10n_hydration_screen_millilitres_ml_0fb0d2a4), style = NoopType.footnote) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -390,7 +394,7 @@ private fun CustomAmountDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    uiString(R.string.l10n_hydration_screen_enter_any_amount_from_1_to_a85a639e, MAX_CUSTOM_ML),
+                    uiString(R.string.l10n_hydration_screen_enter_any_amount_from_1_to_a85a639e, waterDrink(MAX_CUSTOM_ML, units)),
                     style = NoopType.footnote,
                     color = if (text.isNotEmpty() && parsed == null) Palette.statusWarning else Palette.textTertiary,
                 )

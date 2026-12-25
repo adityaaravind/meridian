@@ -64,6 +64,7 @@ class NoopApplication : Application() {
         // so it does not inherit that widget's lifecycle. KEEP, so this is a no-op once scheduled.
         com.noop.notif.StaleBatteryWorker.ensureScheduled(this)
         com.noop.mind.PracticeReminder.ensureScheduled(this)
+        com.noop.notif.Nudge.ensureScheduled(this)
         com.noop.touch.StrapTouch.start(this)
     }
 

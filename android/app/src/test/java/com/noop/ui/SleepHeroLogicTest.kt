@@ -342,4 +342,10 @@ class SleepHeroLogicTest {
     fun navHeaderClockLabel_returnsNullForAnEmptyGroup() {
         assertNull(navHeaderClockLabel(null, listOf(emptyList()), offset = 0, is24h = true))
     }
+
+    private fun nightRelativeLabel(ago: Int): String = when (ago) {
+        0 -> "Last night"
+        1 -> "1 night ago"
+        else -> "$ago nights ago"
+    }
 }

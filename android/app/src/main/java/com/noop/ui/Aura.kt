@@ -12,7 +12,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -149,11 +148,7 @@ object AuraClock {
     @Composable
     fun Run() {
         if (rememberPoseStill()) return
-        val context = LocalContext.current
-        DisposableEffect(context) {
-            LiquidMotion.acquire(context)
-            onDispose { LiquidMotion.release() }
-        }
+        LiquidMotion.WhileVisible()
         LaunchedEffect(Unit) {
             var last = withFrameNanos { it }
             while (true) {

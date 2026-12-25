@@ -339,6 +339,11 @@ object DaytimeStress {
      *   [ScoringMode.BaselineRelative] (Oura-style, vs a personal rolling baseline). ADDITIVE and
      *   opt-in: existing callers that don't pass `mode` keep the exact prior behaviour.
      *
+     * @param asleep when the wearer slept, as unix seconds. Readings inside are left out: somebody who sleeps
+     *   until eleven would otherwise have a sleeping heart for the day's "calm", and every hour awake would
+     *   read as high. An hour slept through for more than half is left out as a whole, since a few minutes at its
+     *   end do not stand for it. Empty keeps the plain 06:00 to 22:00 window.
+     *
      * Returns [Result.EMPTY] when there isn't a single hour with enough HR to score.
      */
     fun analyze(
@@ -355,7 +360,13 @@ object DaytimeStress {
      200 000-row reads, would be cost for nothing. The widget and the Today card ask for it.
          */
         includeTimeline: Boolean = false,
+        asleep: List<LongRange> = emptyList(),
     ): Result {
+        fun slept(ts: Long) = asleep.any { ts in it }
+        @Suppress("NAME_SHADOWING") val hr = if (asleep.isEmpty()) hr else hr.filterNot { slept(it.ts) }
+        @Suppress("NAME_SHADOWING") val rr = if (asleep.isEmpty()) rr else rr.filterNot { slept(it.ts) }
+        fun awakeHour(bucket: Long): Boolean = isWakingHour(bucket) &&
+            (asleep.isEmpty() || (bucket until bucket + bucketSeconds step 60L).count { slept(it - tzOffsetSeconds) } <= bucketSeconds / 120)
         if (hr.isEmpty()) return Result.EMPTY
 
         // 1) Bucket HR + R-R into LOCAL hour-of-day buckets, keyed by the bucket start
@@ -451,7 +462,7 @@ object DaytimeStress {
                 // Ambulatory hours are excluded from the day's OWN calm reference too (the motion
                 // gate): an exertion hour's elevated HR / suppressed HRV must not pull the calm
                 // anchor up or inflate the across-hour spread the z-scores divide by.
-                val referenceAggs = aggs.filter { isWakingHour(it.bucket) && !isAmbulatory(it.bucket) }
+                val referenceAggs = aggs.filter { awakeHour(it.bucket) && !isAmbulatory(it.bucket) }
                 val hrMeans = referenceAggs.mapNotNull { it.meanHr }
                 val rmssdVals = referenceAggs.mapNotNull { it.rmssd }
                 refHr = calmReference(hrMeans, calmIsLow = true)         // calm HR is LOW
@@ -503,7 +514,7 @@ object DaytimeStress {
                 (activeFrac[bucket] ?: 0.0) >= activityMaskFraction
             val out = ArrayList<HourPoint>(gridAggs.size)
             for (a in gridAggs) {
-                if (!isWakingHour(a.bucket)) continue
+                if (!awakeHour(a.bucket)) continue
                 val hourOfDay = (floorDiv(a.bucket, bucketSeconds) % 24).toInt()
                 // The wall-clock bucket start (undo the local shift applied above).
                 val wallStart = a.bucket - tzOffsetSeconds

@@ -2,6 +2,7 @@ package com.noop.analytics
 
 import com.noop.data.GravitySample
 import com.noop.data.HrRow
+import com.noop.data.SleepStateRow
 
 /*
  * NapDetector.kt — the pure core of on-device SHORT-NAP detection (reimplemented from @cbarrado's
@@ -163,6 +164,21 @@ object NapDetector {
         }
         closeRun(n - 1)
         return if (bestStart < 0) null else bestStart to bestEnd
+    }
+
+    /** Whether the strap's own sleep state ([SleepStager.bandStateAsleep]) agrees: a minute or more of it, and most of it asleep. */
+    fun bandSaysAsleep(states: List<Int>): Boolean = states.size >= 60 && states.count { it == SleepStager.bandStateAsleep } >= states.size * 0.7
+
+    /** A nap counts as over once its sleeper has been up this long. */
+    const val UP_FOR_S: Long = 60 * 60
+
+    /** Whether the hour after [nap] is here and was spent awake: by the strap's own sleep state ([after]), without one by movement. */
+    fun isOver(nap: NapCandidate, gravity: List<GravitySample>, after: List<SleepStateRow>): Boolean {
+        val hour = nap.end + 1..nap.end + UP_FOR_S
+        if ((gravity.maxOfOrNull { it.ts } ?: return false) < hour.last) return false
+        val states = after.filter { it.ts in hour }
+        if (states.size >= 60) return states.count { it.state == SleepStager.bandStateAsleep } < states.size * 0.3
+        return longestQuietRun(gravity.filter { it.ts in hour })?.let { (from, to) -> to - from < DEFAULT_MIN_NAP_MIN * 60 } ?: true
     }
 
     /** Mean HR (bpm) over `[start, end]`, or null when no sample fell in the window. */
