@@ -169,3 +169,7 @@ internal const val LOGICAL_DAY_ROLLOVER_HOUR: Int = 4
 
 /** Exposed for symmetry / call-site readability (start of the rollover window). */
 internal val LOGICAL_DAY_ROLLOVER_TIME: LocalTime = LocalTime.of(LOGICAL_DAY_ROLLOVER_HOUR, 0)
+
+/** The first day (YYYY-MM-DD) of the [days] days that end on [latest]. A day that is no date cuts nothing off. */
+internal fun windowStart(latest: String, days: Int): String =
+    runCatching { LocalDate.parse(latest).minusDays(days - 1L).toString() }.getOrDefault("")

@@ -2943,7 +2943,6 @@
     <string name="live_disconnect">Rozłącz</string>
     <string name="live_record">Nagraj</string>
     <string name="live_hrv">Pomiar HRV</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Siedź spokojnie i oddychaj normalnie</string>
     <string name="live_needs_strap">Najpierw połącz opaskę</string>
     <string name="workouts_first">Twoje treningi</string>
@@ -3161,7 +3160,6 @@
     <string name="nt_buzz_3">Trzy razy</string>
     <string name="nt_buzz_long">Długo</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Raz dziennie Meridian pyta GitHuba o numer najnowszej wersji i zostawia notatkę w Aktualizacjach, jeśli jest nowsza. Nic o tobie nie jest wysyłane i nic nie jest instalowane.</string>
-    <string name="hs_idle">Siedź spokojnie i oddychaj normalnie przez minutę.</string>
     <string name="hs_connect">Najpierw połącz opaskę.</string>
     <string name="hs_running">Trzymaj nadgarstek luźno i nieruchomo.</string>
     <string name="hs_done">Gotowe. Zapisz, aby zachować w trendach.</string>
@@ -3182,7 +3180,6 @@
     <string name="cl_beta_first">Początek Meridian: nowy wygląd z czterema pokojami: noc, teraz, ruch i umysł.</string>
     <string name="cl_beta_noop">Oparte na otwartej aplikacji NOOP.</string>
     <string name="link_guide_short_links">Opaska łączy się i po kilku sekundach traci połączenie. Meridian próbuje dalej.\n\n1. Zbliż telefon i opaskę. Tak działa słaby sygnał.\n2. Zamknij oficjalną aplikację WHOOP, jeśli jest na tym telefonie.\n3. Nadal się rozłącza? Otwórz Ustawienia → Bluetooth i zapomnij WHOOP. Stukaj w opaskę, aż światła zamigają na niebiesko, potem wróć tu i dotknij Połącz.</string>
-    <string name="hs_subtitle">Minuta siedzenia bez ruchu</string>
     <string name="hs_how">Jak to jest mierzone</string>
     <string name="hs_save">Zapisz</string>
     <string name="hs_saved">Zapisano</string>
@@ -3261,4 +3258,9 @@
     <string name="water_oz_label">Uncje płynu (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Cofnij (%1$s)</string>
     <string name="nap_already_asleep">Nie dodano. Ten czas należy już do zapisanego snu.</string>
+    <string name="hs_collected">Uderzenia: %1$d</string>
+    <string name="hs_waiting">Opaska wysyła uderzenia seriami, tylko gdy nadgarstek jest nieruchomy. Odpoczywaj dalej, to może potrwać do trzech minut.</string>
+    <string name="hs_idle">Siedź spokojnie i oddychaj normalnie. To trwa od jednej do trzech minut.</string>
+    <string name="hs_subtitle">Siedzenie bez ruchu</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>

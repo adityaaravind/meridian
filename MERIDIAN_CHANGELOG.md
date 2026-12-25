@@ -45,7 +45,16 @@ Version 1.0 is the next stable release. It is not released yet.
 - Weight shows nothing until you enter it. Before, the preset of 75 kg looked like your own. Today's plan asks for weight and sex, because calories use presets until then.
 - "In bed" on the sleep page now covers the whole night, also when it was split in two.
 - The sleep debt text says what the number is: about half of the sleep you missed, carried over.
-- The one-minute HRV reading says when too few heartbeats arrived.
+- The HRV reading on the Heart rate page nearly always ended without a number on a WHOOP 5.0, because that strap sends
+  heartbeats in bursts and the reading allowed one minute for them. It now goes on for up to three minutes until there
+  are enough, takes no difference across a pause, and says so when too few arrived.
+- Live HRV, the time between beats and the live pulse stayed on the page after the strap had stopped sending them. Beats
+  now go after 5 seconds and the pulse after 15.
+- The Heart rate page showed a dash for the pulse after opening, although the strap was sending one.
+- Seconds with a steady pulse were missing from the average of a workout.
+- A double tap that asks for the pulse no longer answers with an old one when the strap is off the wrist.
+- A week in the metric explorer took the last seven readings instead of the last seven days.
+- The lab book deleted a reading without a question. The app now asks first.
 - New cards no longer appear above the circle when you had rearranged a page.
 - Long button labels shrink and are no longer cut off.
 - Taking the strap off in the afternoon changed last night's sleep total and added a "may be incomplete" note. The total
@@ -77,6 +86,10 @@ Version 1.0 is the next stable release. It is not released yet.
 - Water is shown in fluid ounces when the units are imperial.
 - Importing a backup on the Settings page replaced everything without a question. It now asks first.
 - Breathe keeps the length of the last session.
+- The steps line in today's plan opened an empty page. It opens the steps page now.
+- Two alarm times such as 10:00 AM and 10:40 AM fit side by side.
+- Trends keeps the chosen range after the weekly story.
+- Tapping a row in a picker wheel, such as the language, now selects it.
 - Several cards cut off words in German or with Android's larger text sizes, and one row of buttons lost its last button.
 
 Numbers were checked against the raw data from one strap. Sleep stages and breathing rate are estimates.

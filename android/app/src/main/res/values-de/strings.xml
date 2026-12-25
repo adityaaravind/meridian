@@ -2934,7 +2934,6 @@
     <string name="live_disconnect">Trennen</string>
     <string name="live_record">Aufnehmen</string>
     <string name="live_hrv">HRV-Messung</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Still sitzen und normal atmen</string>
     <string name="live_needs_strap">Erst Band verbinden</string>
     <string name="workouts_first">Deine Workouts</string>
@@ -3150,7 +3149,6 @@
     <string name="nt_buzz_3">Dreimal</string>
     <string name="nt_buzz_long">Lang</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Einmal am Tag fragt Meridian bei GitHub nach der neuesten Versionsnummer und legt eine Notiz in Updates ab, wenn es eine neuere gibt. Über dich wird nichts gesendet, und es wird nie etwas installiert.</string>
-    <string name="hs_idle">Sitz still und atme eine Minute normal.</string>
     <string name="hs_connect">Verbinde zuerst dein Band.</string>
     <string name="hs_running">Halte dein Handgelenk locker und ruhig.</string>
     <string name="hs_done">Fertig. Speichere den Wert, um ihn in den Trends zu behalten.</string>
@@ -3171,7 +3169,6 @@
     <string name="cl_beta_first">Meridian beginnt: ein neues Design mit vier Räumen: Nacht, Jetzt, Bewegung und Geist.</string>
     <string name="cl_beta_noop">Baut auf der Open-Source-App NOOP auf.</string>
     <string name="link_guide_short_links">Dein Band verbindet sich und bricht nach Sekunden wieder ab. Meridian versucht es weiter.\n\n1. Bring Telefon und Band nah zusammen. Ein schwaches Signal führt dazu.\n2. Beende die offizielle WHOOP-App, falls sie auf diesem Telefon ist.\n3. Bricht es weiter ab? Öffne Einstellungen → Bluetooth und entferne dein WHOOP. Tippe auf das Band, bis die Lichter blau blinken. Komm dann zurück und tippe auf Verbinden.</string>
-    <string name="hs_subtitle">Eine Minute still sitzen</string>
     <string name="hs_how">So wird gemessen</string>
     <string name="hs_save">Speichern</string>
     <string name="hs_saved">Gespeichert</string>
@@ -3248,4 +3245,9 @@
     <string name="water_oz_label">Flüssigunzen (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Rückgängig (%1$s)</string>
     <string name="nap_already_asleep">Nicht eingetragen. Diese Zeit gehört schon zu einem aufgezeichneten Schlaf.</string>
+    <string name="hs_collected">Schläge: %1$d</string>
+    <string name="hs_waiting">Dein Band sendet Herzschläge in Schüben, nur solange dein Handgelenk ruhig ist. Bleib ruhig, das kann bis zu drei Minuten dauern.</string>
+    <string name="hs_idle">Sitz still und atme normal. Es dauert eine bis drei Minuten.</string>
+    <string name="hs_subtitle">Still sitzen</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>

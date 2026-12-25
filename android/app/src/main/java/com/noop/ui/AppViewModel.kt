@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
@@ -1564,6 +1565,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _activeWorkout = MutableStateFlow<ActiveWorkout?>(null)
     val activeWorkout: StateFlow<ActiveWorkout?> = _activeWorkout.asStateFlow()
+
+    // A steady pulse changes nothing in the state, so the collector above stays quiet and the seconds it lasted
+    // were missing from the average. The clock adds them; [captureWorkoutSample] keeps one sample a second.
+    init {
+        viewModelScope.launch {
+            _activeWorkout.map { it != null && it.pausedAtMs == null }.distinctUntilChanged().collectLatest { running ->
+                while (running) { delay(1_000); _bpm.value?.let(::captureWorkoutSample) }
+            }
+        }
+    }
     private val _lastWorkout = MutableStateFlow<WorkoutRow?>(null)
     val lastWorkout: StateFlow<WorkoutRow?> = _lastWorkout.asStateFlow()
 
@@ -2372,8 +2383,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Drop the smoothing window and blank the hero number so a resume / re-attach shows "—" until a
-     * genuinely fresh sample arrives, instead of republishing the stale pre-gap median. Called on
+     * Drop the smoothing window, so a resume / re-attach starts from the pulse of now instead of republishing
+     * the stale pre-gap median. "—" stays only while the client holds no fresh pulse. Called on
      * Live/Health screen entry (requestRealtimeHr 0->1), NOT on keep-alive re-arm, so steady-state
      * smoothing is untouched. Mirrors AppModel.resetSmoothing and the existing disconnect() clear.
      * Fixes #46 (HR jumped to a stale ~100 on reopen, then settled as fresh low samples refilled).
@@ -2381,6 +2392,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun resetSmoothing() {
         hrWindow.clear()
         _bpm.value = null
+        ble.state.value.heartRate?.let(::ingestHr)
     }
 
     // MARK: - Strap controls (thin pass-throughs to the BLE client)

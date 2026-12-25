@@ -80,7 +80,7 @@ internal fun rememberPlanSteps(
     return buildList {
         if (!bodyKnown) add(PlanStep(uiString(R.string.plan_body), uiString(R.string.plan_body_note), 0.0, onOpenProfile))
         if (!copied) add(PlanStep(uiString(R.string.plan_backup), uiString(R.string.plan_backup_note), 0.0, onOpenBackup))
-        add(PlanStep(uiString(R.string.plan_steps, "%,d".format(goal)), uiString(R.string.plan_so_far, "%,d".format(steps ?: 0)), (steps ?: 0) / goal.toDouble()) { onOpenMetric("steps") })
+        add(PlanStep(uiString(R.string.plan_steps, "%,d".format(goal)), uiString(R.string.plan_so_far, "%,d".format(steps ?: 0)), (steps ?: 0) / goal.toDouble()) { onOpenMetric("steps_est") })
         if (waterGoalMl > 0) add(PlanStep(uiString(R.string.plan_water, waterDay(waterGoalMl.toDouble(), units)), uiString(R.string.plan_so_far, waterDay(waterMl, units)), waterMl / waterGoalMl, onOpenHydration))
         add(PlanStep(uiString(R.string.plan_calm, CALM_MIN), uiString(R.string.plan_so_far, uiString(R.string.mind_minutes, minutesShown(calm))), calm / CALM_MIN) { onOpenPractice(Practice.Breathe) })
         add(PlanStep(uiString(R.string.plan_journal), uiString(if (written) R.string.plan_journal_done else R.string.plan_journal_note), if (written) 1.0 else 0.0, onOpenJournal))

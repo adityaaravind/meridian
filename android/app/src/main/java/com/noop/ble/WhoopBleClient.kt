@@ -306,12 +306,13 @@ data class LiveState(
     val sustainedEmptyOffload: Boolean = false,
 ) {
     /** Set the fresh-packet [rr] AND append the valid intervals onto the bounded [rrRecent] rolling
-     *  buffer (oldest fall off first). Non-positive sentinels are dropped from the rolling buffer.
+     *  buffer (oldest fall off first). Non-positive sentinels are dropped from the rolling buffer. When the
+     *  packet does not [follow][rrFollows] the last one, the buffer starts again: a pause is not a heartbeat.
      *  Twin of macOS LiveState.setRRIntervals (PR#191). */
-    fun withRRIntervals(intervals: List<Int>, recentLimit: Int = 60): LiveState {
+    fun withRRIntervals(intervals: List<Int>, recentLimit: Int = 60, follows: Boolean = true): LiveState {
         val valid = intervals.filter { it > 0 }
         if (valid.isEmpty()) return copy(rr = intervals, rrSeq = rrSeq + 1)
-        val merged = rrRecent + valid
+        val merged = if (follows) rrRecent + valid else valid
         val capped = if (merged.size > recentLimit) merged.takeLast(recentLimit) else merged
         return copy(rr = intervals, rrSeq = rrSeq + 1, rrRecent = capped)
     }
@@ -8803,7 +8804,7 @@ class WhoopBleClient(
                 // withRRIntervals also feeds the Live console's rolling rrRecent buffer.
                 intArrayValue(parsed.parsed["rr_intervals"])?.let { rr ->
                     val live = !replayedOffload && realtimeRrIsNeeded(System.currentTimeMillis(), lastStandardRrMs)
-                    if (rr.isNotEmpty() && live) _state.update { it.withRRIntervals(rr) }
+                    if (rr.isNotEmpty() && live) noteBeats(rr, standard = false)
                 }
             }
 
@@ -9323,9 +9324,10 @@ class WhoopBleClient(
 
         // R-R: the standard profile is the reliable source — surface whenever present. withRRIntervals
         // also feeds the Live console's rolling rrRecent buffer.
-        if (rr.isNotEmpty()) {
-            lastStandardRrMs = System.currentTimeMillis()
-            _state.update { it.withRRIntervals(rr) }
+        if (rr.isNotEmpty()) noteBeats(rr, standard = true)
+        else if (_state.value.rrRecent.isNotEmpty() && System.currentTimeMillis() - lastBeatsMs > BEATS_FRESH_MS) {
+            // A 5.0 sends beats in bursts, only while the wrist is still. Old ones must not pass for live ones.
+            _state.update { it.copy(rr = emptyList(), rrRecent = emptyList()) }
         }
         // HR: accept only physiologically plausible values; reject 0/garbage (off-wrist).
         if (hr in 30..220) {
@@ -9433,6 +9435,28 @@ class WhoopBleClient(
     private fun noteLiveHr() {
         lastLiveHrAtMs = System.currentTimeMillis()
         realtimeReArmedSinceHr = false
+        handler.removeCallbacks(dropOldPulse)
+        handler.postDelayed(dropOldPulse, PULSE_FRESH_MS)
+    }
+
+    /** The strap sends a pulse every second. After a silence the last one is history, also while the link stands. */
+    private val dropOldPulse = Runnable {
+        _state.update { it.copy(heartRate = null, rr = emptyList(), rrRecent = emptyList()) }
+    }
+
+    @Volatile private var lastBeatsMs = 0L
+    @Volatile private var lastRealtimeBeats: Pair<Long, List<Int>>? = null
+
+    /** New beats from either channel. The first packet after a pause arrives on both, realtime first. */
+    private fun noteBeats(rr: List<Int>, standard: Boolean) {
+        val now = System.currentTimeMillis()
+        if (standard) lastStandardRrMs = now
+        val seen = lastRealtimeBeats
+        lastRealtimeBeats = if (standard) null else now to rr
+        if (standard && seen != null && now - seen.first < 1_000L && seen.second == rr) return
+        val follows = rrFollows(now - lastBeatsMs, rr)
+        lastBeatsMs = now
+        _state.update { it.withRRIntervals(rr, follows = follows) }
     }
 
     /**
@@ -13222,3 +13246,10 @@ internal class Whoop5EmptyOffloadTracker(
  * both made a 60 s HRV reading count more beats than fit in it. The standard profile wins while it delivers.
  */
 internal fun realtimeRrIsNeeded(nowMs: Long, lastStandardRrMs: Long): Boolean = nowMs - lastStandardRrMs > 5_000L
+
+/** How long the last pulse and the last beats count as live. */
+private const val PULSE_FRESH_MS = 15_000L
+private const val BEATS_FRESH_MS = 5_000L
+
+/** Whether beats that arrive [gapMs] after the last ones continue them: they fill the time since, give or take 1.5 s. */
+internal fun rrFollows(gapMs: Long, rr: List<Int>): Boolean = gapMs <= rr.sum() + 1_500L

@@ -2948,7 +2948,6 @@
     <string name="live_disconnect">Disconnect</string>
     <string name="live_record">Record</string>
     <string name="live_hrv">HRV reading</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Sit still and breathe normally</string>
     <string name="live_needs_strap">Connect your strap first</string>
     <string name="workouts_first">Your workouts</string>
@@ -3164,7 +3163,6 @@
     <string name="nt_buzz_3">Three times</string>
     <string name="nt_buzz_long">Long</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Once a day, Meridian asks GitHub for the latest version number and puts a note in Updates if there’s a newer one. In English it also reads the notification lines of the day there. Nothing about you is sent, and it never installs anything.</string>
-    <string name="hs_idle">Sit still and breathe normally for one minute.</string>
     <string name="hs_connect">Connect your strap first.</string>
     <string name="hs_running">Keep your wrist relaxed and still.</string>
     <string name="hs_done">Done. Save it to keep it in your trends.</string>
@@ -3185,7 +3183,6 @@
     <string name="cl_beta_first">Meridian begins: a new design with four rooms, Night, Now, Move and Mind.</string>
     <string name="cl_beta_noop">Built on the open-source app NOOP.</string>
     <string name="link_guide_short_links">Your strap connects and then drops again within seconds. Meridian keeps trying.\n\n1. Bring your phone and your strap close together. A weak signal does this.\n2. Quit the official WHOOP app if it is on this phone.\n3. Still dropping? Open Settings → Bluetooth and forget your WHOOP. Tap the band until its lights flash blue, then come back here and tap Connect.</string>
-    <string name="hs_subtitle">One minute, sitting still</string>
     <string name="hs_how">How this is measured</string>
     <string name="hs_save">Save</string>
     <string name="hs_saved">Saved</string>
@@ -3262,4 +3259,9 @@
     <string name="water_oz_label">Fluid ounces (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Undo (%1$s)</string>
     <string name="nap_already_asleep">Not added. This time is already part of a recorded sleep.</string>
+    <string name="hs_collected">Beats: %1$d</string>
+    <string name="hs_waiting">Your strap sends heartbeats in bursts, only while your wrist is still. Keep resting, this can take up to three minutes.</string>
+    <string name="hs_idle">Sit still and breathe normally. It takes one to three minutes.</string>
+    <string name="hs_subtitle">Sitting still</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>

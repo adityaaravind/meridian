@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.HrvAnalyzer
 import com.noop.analytics.HrvAnalyzerTrace
 import com.noop.analytics.SpotHrvReading
+import com.noop.ble.rrFollows
 import com.noop.data.MetricSeriesRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,15 +48,16 @@ import java.util.TimeZone
  * Strand/Screens/HRVSnapshotView.swift.
  *
  * A short, deliberate seated capture: the user sits still and breathes normally while the strap's
- * live R-R intervals (the reliable 0x2A37 stream) accumulate for ~60 s. We then run the full
+ * live R-R intervals (the reliable 0x2A37 stream) accumulate for ~60 s. A WHOOP 5.0 sends them in bursts,
+ * so a minute without enough of them goes on, for up to three minutes. We then run the full
  * HrvAnalyzer cleaning pipeline (range filter → Malik ectopic rejection → ≥MIN_BEATS) and surface the
  * headline RMSSD plus SDNN, mean HR and the beats used. Saving banks the RMSSD as a single point in
  * the generic metric series ("hrv_snapshot", source "manual-hrv") so it sits beside every other
  * source for the explorer/trends.
  *
  * The live ingest uses the shared [rrPackets] stream; the capture buffer is uncapped (unlike
- * Breathe's rolling 30) because the analysis wants every clean beat. The window is a monotonic
- * 60-second deadline — countdown display and ingest cutoff both derive from it.
+ * Breathe's rolling 30) because the analysis wants every clean beat. The countdown display and the
+ * ingest cutoff both derive from one monotonic clock.
  */
 @Composable
 fun HrvSnapshotScreen(
@@ -70,6 +72,7 @@ fun HrvSnapshotScreen(
     var phase by remember { mutableStateOf(HrvPhase.Idle) }
     // Every R-R interval (ms) collected during the active capture window — uncapped on purpose; the
     // analyzer wants the whole window.
+    // A pause between two bursts is a 0: no beat, and no difference is taken across it.
     val captureBuffer = remember { mutableStateOf<List<Int>>(emptyList()) }
     var secondsRemaining by remember { mutableIntStateOf(HRV_CAPTURE_SECONDS) }
     // Monotonic start of the active capture — the single time base for the countdown display, the
@@ -94,14 +97,17 @@ fun HrvSnapshotScreen(
     // Pull new R-R intervals into the capture buffer as they arrive. rrSeq-keyed: equal
     // consecutive packets both count (see LiveRrPackets.kt).
     LaunchedEffect(Unit) {
+        var last: TimeSource.Monotonic.ValueTimeMark? = null
         viewModel.live
             .rrPackets()
             .collect { rr ->
+                val follows = last?.let { rrFollows(it.elapsedNow().inWholeMilliseconds, rr) } ?: true
+                last = TimeSource.Monotonic.markNow()
                 if (phase != HrvPhase.Capturing) return@collect
-                // Deadline gate: intervals on or after the 60-second mark stay out.
+                // Deadline gate: intervals on or after the last second stay out.
                 val start = captureStart ?: return@collect
                 if (!captureWindowOpen(start.elapsedNow().inWholeMilliseconds)) return@collect
-                val merged = captureBuffer.value + rr
+                val merged = captureBuffer.value.let { if (follows || it.isEmpty()) it else it + 0 } + rr
                 captureBuffer.value = merged
                 runningRmssd = HrvAnalyzer.liveRmssd(merged)
             }
@@ -116,7 +122,7 @@ fun HrvSnapshotScreen(
         while (true) {
             val elapsedMs = start.elapsedNow().inWholeMilliseconds
             secondsRemaining = remainingCaptureSeconds(elapsedMs)
-            if (secondsRemaining <= 0) break
+            if (captureComplete(captureBuffer.value, elapsedMs)) break
             delay(1000 - elapsedMs % 1000)   // sleep to the next whole-second boundary
         }
         // End the capture and run the full cleaning analysis over everything collected.
@@ -124,8 +130,7 @@ fun HrvSnapshotScreen(
         val raw = captureBuffer.value.map { it.toDouble() }
         // A capture whose collected beat time exceeds the wall clock it ran for held duplicated
         // beats (e.g. overlapping live sources) — refuse the number rather than publish it.
-        // Beats that cover too little of the minute came from a link or a wrist that was not steady.
-        if (HrvAnalyzer.spotCaptureOverCounted(raw.sum(), captureMs) || raw.sum() < captureMs * MIN_CAPTURE_COVERED) {
+        if (HrvAnalyzer.spotCaptureOverCounted(raw.sum(), captureMs)) {
             result = HrvAnalyzer.HrvResult.empty(raw.size)
             phase = HrvPhase.Done
             return@LaunchedEffect
@@ -166,7 +171,11 @@ fun HrvSnapshotScreen(
                 CaptureDial(
                     fraction = if (phase == HrvPhase.Idle) null else captureFraction(phase, secondsRemaining).toDouble(),
                     value = dialValue(phase, runningRmssd, result),
-                    sub = if (phase == HrvPhase.Capturing) uiString(R.string.hs_left, secondsRemaining, captureBuffer.value.size) else null,
+                    sub = when {
+                        phase != HrvPhase.Capturing -> null
+                        secondsRemaining > 0 -> uiString(R.string.hs_left, secondsRemaining, captureBuffer.value.count { it > 0 })
+                        else -> uiString(R.string.hs_collected, captureBuffer.value.count { it > 0 })
+                    },
                 )
                 result?.takeIf { phase == HrvPhase.Done && it.rmssd != null }?.let { r ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -175,7 +184,7 @@ fun HrvSnapshotScreen(
                         Reading(uiString(R.string.l10n_hrv_snapshot_screen_beats_12aafda0), "${r.nClean}")
                     }
                 }
-                Text(instruction(phase, bonded, result), style = NoopType.subhead, color = heroText, textAlign = TextAlign.Center)
+                Text(instruction(phase, bonded, result, waiting = secondsRemaining <= 0), style = NoopType.subhead, color = heroText, textAlign = TextAlign.Center)
             }
         }
 
@@ -268,8 +277,8 @@ private fun Reading(label: String, value: String) {
 /** Length of a capture in seconds. Mirrors HRVSnapshotView.captureSeconds. */
 const val HRV_CAPTURE_SECONDS = 60
 
-/** The share of the capture that beats must account for. A real strap once gave 7 beats in 57 seconds. */
-private const val MIN_CAPTURE_COVERED = 0.7
+/** How long a capture may go on for a strap that has not sent enough beats after [HRV_CAPTURE_SECONDS]. */
+const val HRV_CAPTURE_MAX_SECONDS = 180
 
 /** Generic metric-series key for a manual HRV reading (matches Swift `HRVSnapshot.metricKey`). */
 const val HRV_SNAPSHOT_METRIC_KEY = "hrv_snapshot"
@@ -287,11 +296,12 @@ const val HRV_SNAPSHOT_SOURCE_ID = "manual-hrv"
 fun remainingCaptureSeconds(elapsedMs: Long): Int =
     (HRV_CAPTURE_SECONDS - elapsedMs / 1000).coerceAtLeast(0L).toInt()
 
-/**
- * The ingest gate: intervals on or after the 60-second deadline stay out, however late the
- * countdown coroutine runs. Mirrors HRVSnapshotView.captureWindowOpen.
- */
-fun captureWindowOpen(elapsedMs: Long): Boolean = elapsedMs < HRV_CAPTURE_SECONDS * 1000L
+/** The ingest gate: intervals on or after the deadline stay out, however late the countdown coroutine runs. */
+fun captureWindowOpen(elapsedMs: Long): Boolean = elapsedMs < HRV_CAPTURE_MAX_SECONDS * 1000L
+
+/** Done after a minute that gives a number, otherwise as soon as there is one, at the latest at the deadline. */
+internal fun captureComplete(beats: List<Int>, elapsedMs: Long): Boolean = !captureWindowOpen(elapsedMs) ||
+    (remainingCaptureSeconds(elapsedMs) == 0 && SpotHrvReading.compute(beats) is SpotHrvReading.Outcome.Reading)
 
 private fun captureFraction(phase: HrvPhase, secondsRemaining: Int): Float = when (phase) {
     HrvPhase.Idle -> 0f
@@ -314,8 +324,9 @@ private fun primaryLabel(phase: HrvPhase): String = uiString(
     },
 )
 
-private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?): String = uiString(
+private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?, waiting: Boolean): String = uiString(
     when {
+        phase == HrvPhase.Capturing && waiting -> R.string.hs_waiting
         phase == HrvPhase.Capturing -> R.string.hs_running
         phase == HrvPhase.Done && result?.rmssd != null -> R.string.hs_done
         phase == HrvPhase.Done -> R.string.hs_noisy

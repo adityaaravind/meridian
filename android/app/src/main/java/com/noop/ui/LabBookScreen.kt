@@ -27,10 +27,12 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -553,6 +555,25 @@ private fun SignalPicker(selected: LabSignal?, onSelect: (LabSignal?) -> Unit) {
 
 @Composable
 private fun HistoryRow(markerKey: String, row: LabMarkerRow, onDelete: (String) -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            containerColor = Palette.surfaceOverlay,
+            title = { Text(uiString(R.string.l10n_lab_book_screen_delete_this_reading_b5c92bda), style = NoopType.title2, color = Palette.textPrimary) },
+            text = { Text("${valueLabel(markerKey, row)} · ${labDayFromKey(row.day)}", style = NoopType.subhead, color = Palette.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { asking = false; onDelete(row.id) }) {
+                    Text(uiString(R.string.l10n_workouts_screen_delete_f6fdbe48), style = NoopType.body, color = Palette.statusCritical)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }) {
+                    Text(uiString(R.string.l10n_backup_sync_screen_cancel_77dfd213), style = NoopType.body, color = Palette.textSecondary)
+                }
+            },
+        )
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
         verticalAlignment = Alignment.Top,
@@ -569,7 +590,7 @@ private fun HistoryRow(markerKey: String, row: LabMarkerRow, onDelete: (String) 
             modifier = Modifier
                 .size(28.dp)
                 .clip(Squircle(Metrics.innerRadius))
-                .clickable { onDelete(row.id) }
+                .clickable { asking = true }
                 .semantics { contentDescription = uiString(R.string.l10n_lab_book_screen_delete_this_reading_b5c92bda) },
             contentAlignment = Alignment.Center,
         ) {

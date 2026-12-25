@@ -2926,7 +2926,6 @@
     <string name="live_disconnect">Desconectar</string>
     <string name="live_record">Grabar</string>
     <string name="live_hrv">Lectura de HRV</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Quédate quieto y respira normal</string>
     <string name="live_needs_strap">Conecta antes tu pulsera</string>
     <string name="workouts_first">Tus entrenos</string>
@@ -3143,7 +3142,6 @@
     <string name="nt_buzz_3">Tres veces</string>
     <string name="nt_buzz_long">Larga</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Una vez al día, Meridian pregunta a GitHub por el número de la última versión y deja una nota en Actualizaciones si hay una más nueva. No se envía nada sobre ti y nunca instala nada.</string>
-    <string name="hs_idle">Quédate quieto y respira normal un minuto.</string>
     <string name="hs_connect">Conecta primero tu pulsera.</string>
     <string name="hs_running">Mantén la muñeca relajada y quieta.</string>
     <string name="hs_done">Listo. Guárdalo para verlo en tus tendencias.</string>
@@ -3164,7 +3162,6 @@
     <string name="cl_beta_first">Empieza Meridian: un diseño nuevo con cuatro espacios: noche, ahora, movimiento y mente.</string>
     <string name="cl_beta_noop">Basado en la app de código abierto NOOP.</string>
     <string name="link_guide_short_links">Tu pulsera se conecta y se corta a los pocos segundos. Meridian sigue intentándolo.\n\n1. Acerca el teléfono y la pulsera. Una señal débil provoca esto.\n2. Cierra la app oficial de WHOOP si está en este teléfono.\n3. ¿Se sigue cortando? Abre Ajustes → Bluetooth y olvida tu WHOOP. Toca la pulsera hasta que las luces parpadeen en azul, vuelve aquí y toca Conectar.</string>
-    <string name="hs_subtitle">Un minuto sin moverte</string>
     <string name="hs_how">Cómo se mide</string>
     <string name="hs_save">Guardar</string>
     <string name="hs_saved">Guardado</string>
@@ -3242,4 +3239,9 @@
     <string name="water_oz_label">Onzas líquidas (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Deshacer (%1$s)</string>
     <string name="nap_already_asleep">No se añadió. Esa hora ya forma parte de un sueño registrado.</string>
+    <string name="hs_collected">Latidos: %1$d</string>
+    <string name="hs_waiting">Tu pulsera envía los latidos a ráfagas, solo mientras la muñeca está quieta. Sigue en reposo, puede tardar hasta tres minutos.</string>
+    <string name="hs_idle">Quédate quieto y respira normal. Tarda de uno a tres minutos.</string>
+    <string name="hs_subtitle">Sin moverte</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>

@@ -2,7 +2,7 @@
 
 **A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
 
-![Meridian: keep your heartbeat to yourself](docs/assets/meridian/hero.jpg)
+![Meridian, an Android app for WHOOP straps, on a phone](docs/assets/meridian/hero.jpg)
 
 > **1.0-beta is the public build. Version 1.0 is not released yet.** This is a hobby project and an early test version.
 > Expect faults, and keep a backup.
@@ -149,12 +149,15 @@ Meridian installs next to NOOP and does not replace it.
 
 ## Known limits
 
-- Tested on a real strap: the double tap, its buzz answers, the wake alarm, and reconnecting after an app update and after
-  26 minutes out of range, without losing a second of data. Not tested on a strap yet: reconnecting after a phone restart,
-  the HRV reading on the wrist and water reminders.
+- Tested on a real strap: the double tap, its buzz answers, the wake alarm, the HRV reading, and reconnecting after an
+  app update and after 26 minutes out of range, without losing a second of data. Not tested on a strap yet: reconnecting
+  after a phone restart and water reminders.
+- A WHOOP 5.0 sends single heartbeats only while your wrist is still. An HRV reading takes one to three minutes at rest,
+  and live HRV is empty while you move.
 - On a WHOOP 5.0 the phone sends the wake buzz, so it must be near you. Keep a normal alarm for anything you cannot miss.
 - Recording walks by itself is new. Its rule was checked against one day of raw steps, a day without a walk of ten minutes.
 - The interval timer runs only while its page is open.
+- Some small labels are still in English when another language is chosen.
 - Sleep stages and breathing rate are estimates. Charge, vitality and body age need four nights of data.
 - Sleep time, night HRV, resting pulse, heartbeats, steps and skin temperature were checked against the raw data of one
   strap on 24 December 2026.

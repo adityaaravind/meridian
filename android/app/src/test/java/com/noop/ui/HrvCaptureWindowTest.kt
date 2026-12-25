@@ -1,7 +1,9 @@
 package com.noop.ui
 
 import com.noop.analytics.HrvAnalyzer
+import com.noop.analytics.SpotHrvReading
 import com.noop.ble.LiveState
+import com.noop.ble.rrFollows
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,9 +40,48 @@ class HrvCaptureWindowTest {
     @Test
     fun ingestWindowClosesExactlyAtTheDeadline() {
         assertTrue(captureWindowOpen(0))
-        assertTrue(captureWindowOpen(59_999))
-        assertFalse(captureWindowOpen(60_000))
-        assertFalse(captureWindowOpen(75_000))
+        assertTrue(captureWindowOpen(179_999))
+        assertFalse(captureWindowOpen(180_000))
+        assertFalse(captureWindowOpen(195_000))
+    }
+
+    // ── A WHOOP 5.0 sends beats in bursts: half a minute of them, some missed (made-up numbers) ─────
+
+    private val burst = listOf(
+        815, 823, 798, 835, 846, 804, 796, 793, 787, 836, 855, 1644, 792, 813, 851, 853, 831, 820,
+        1614, 798, 818, 812, 788, 818, 819, 809, 806, 824, 822, 832, 796, 1656, 834, 849, 816,
+    )
+
+    @Test
+    fun oneBurstIsEnoughForANumber() {
+        assertFalse("not before the minute is over", captureComplete(burst, 59_000))
+        assertTrue(captureComplete(burst, 60_000))
+        assertTrue(SpotHrvReading.compute(burst) is SpotHrvReading.Outcome.Reading)
+    }
+
+    @Test
+    fun aMinuteWithTooFewBeatsGoesOnUntilTheDeadline() {
+        val few = burst.take(12)
+        assertFalse(captureComplete(few, 60_000))
+        assertFalse(captureComplete(few, 179_000))
+        assertTrue(captureComplete(few, 180_000))
+        assertTrue(captureComplete(few + 0 + burst, 100_000))
+    }
+
+    @Test
+    fun aPauseIsNotAHeartbeat() {
+        assertTrue(rrFollows(2_100, listOf(1640, 800)))
+        assertTrue(rrFollows(960, listOf(780)))
+        assertFalse(rrFollows(65_000, listOf(689)))
+        // 700 ms before the pause and 1000 ms after it: no difference between the two may enter the number.
+        val even = List(20) { 700 } + 0 + List(20) { 1000 }
+        assertEquals(0.0, HrvAnalyzer.analyzeRaw(even.map { it.toDouble() }).rmssd!!, 1e-9)
+    }
+
+    @Test
+    fun aPacketAfterAPauseStartsTheRowAgain() {
+        val held = LiveState().withRRIntervals(listOf(700, 710)).withRRIntervals(listOf(900), follows = false)
+        assertEquals(listOf(900), held.rrRecent)
     }
 
     // ── Packet stream: identical consecutive packets both count ─────────────

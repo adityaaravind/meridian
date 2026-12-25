@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 // MARK: - WheelPickerField — a tap-to-open number selector (replaces +/- stepper tap-spamming)
@@ -143,6 +145,7 @@ fun WheelPicker(
     if (options.isEmpty()) return
     val listState = rememberLazyListState()
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
+    val scope = rememberCoroutineScope()
     // Centre the initial selection once (scrollToItem aligns the item to the content-area start, which the
     // vertical contentPadding pushes to the middle row). Guarded so a recomposition doesn't yank the wheel.
     LaunchedEffect(Unit) { listState.scrollToItem(selectedIndex.coerceIn(0, options.lastIndex)) }
@@ -173,7 +176,8 @@ fun WheelPicker(
             modifier = Modifier.fillMaxWidth(),
         ) {
             itemsIndexed(options) { i, label ->
-                Box(Modifier.height(itemHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // A tapped row turns to the middle, where the selection is read.
+                Box(Modifier.height(itemHeight).fillMaxWidth().clickable { scope.launch { listState.animateScrollToItem(i) } }, contentAlignment = Alignment.Center) {
                     Text(
                         label,
                         style = NoopType.bodyNumber,

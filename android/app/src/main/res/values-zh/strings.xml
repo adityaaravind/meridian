@@ -2894,7 +2894,6 @@
     <string name="live_disconnect">断开连接</string>
     <string name="live_record">记录</string>
     <string name="live_hrv">HRV 测量</string>
-    <string name="live_hrv_value">1 分钟</string>
     <string name="live_hrv_note">静坐，正常呼吸</string>
     <string name="live_needs_strap">请先连接手环</string>
     <string name="workouts_first">你的运动</string>
@@ -3109,7 +3108,6 @@
     <string name="nt_buzz_3">三次</string>
     <string name="nt_buzz_long">长震</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Meridian 每天向 GitHub 查询一次最新版本号，有新版本时在“更新”里留一条提示。不会发送任何关于你的信息，也从不自动安装。</string>
-    <string name="hs_idle">静坐，正常呼吸一分钟。</string>
     <string name="hs_connect">请先连接手环。</string>
     <string name="hs_running">手腕放松，保持不动。</string>
     <string name="hs_done">完成。保存后可在趋势中查看。</string>
@@ -3130,7 +3128,6 @@
     <string name="cl_beta_first">Meridian 起步：全新设计，四个空间：夜晚、此刻、运动与心灵。</string>
     <string name="cl_beta_noop">基于开源应用 NOOP 构建。</string>
     <string name="link_guide_short_links">手环连上几秒后又断开。Meridian 会继续尝试。\n\n1. 让手机和手环靠近。信号弱时会这样。\n2. 如果这部手机上有 WHOOP 官方应用，请退出它。\n3. 仍然断开？打开“设置”→“蓝牙”，忘记你的 WHOOP。轻敲手环直到灯闪蓝光，然后回到这里点按“连接”。</string>
-    <string name="hs_subtitle">静坐一分钟</string>
     <string name="hs_how">测量方式</string>
     <string name="hs_save">保存</string>
     <string name="hs_saved">已保存</string>
@@ -3206,4 +3203,9 @@
     <string name="water_oz_label">液盎司 (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">撤销 (%1$s)</string>
     <string name="nap_already_asleep">未添加。这段时间已包含在已记录的睡眠中。</string>
+    <string name="hs_collected">心跳：%1$d</string>
+    <string name="hs_waiting">手环只在手腕静止时分批传送心跳。请继续静息，最多可能需要三分钟。</string>
+    <string name="hs_idle">静坐，正常呼吸。需要一到三分钟。</string>
+    <string name="hs_subtitle">静坐测量</string>
+    <string name="live_hrv_value">1–3 分钟</string>
 </resources>

@@ -299,7 +299,7 @@ object StrapTouch {
         fun tens(score: Double) = (score / 10).roundToInt().let { listOf(it) to uiString(R.string.touch_of_ten, it) }
         val now = LocalTime.now()
         if (action == DoubleTapAction.HAPTIC_CLOCK) return TouchTalk.clock(now.hour * 60 + now.minute) to ClockPrefs.timeLabel(app, now.hour * 60 + now.minute)
-        if (action == DoubleTapAction.ASK_HEART) return app.ble.state.value.heartRate?.let { bpm -> listOf((bpm / 10.0).roundToInt()) to uiString(R.string.touch_bpm, bpm) }
+        if (action == DoubleTapAction.ASK_HEART) return app.ble.state.value.let { it.heartRate.takeIf { _ -> it.connected && it.worn } }?.let { bpm -> listOf((bpm / 10.0).roundToInt()) to uiString(R.string.touch_bpm, bpm) }
         if (action == DoubleTapAction.DRINK) {
             NoopPrefs.setHydrationTracking(app, true)
             HydrationStore.log(app.repository, HydrationGoal.CUP_ML)

@@ -2918,7 +2918,6 @@
     <string name="live_disconnect">Desligar</string>
     <string name="live_record">Gravar</string>
     <string name="live_hrv">Leitura de HRV</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Fica quieto e respira normalmente</string>
     <string name="live_needs_strap">Liga primeiro a pulseira</string>
     <string name="workouts_first">Os teus treinos</string>
@@ -3135,7 +3134,6 @@
     <string name="nt_buzz_3">Três vezes</string>
     <string name="nt_buzz_long">Longa</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Uma vez por dia, o Meridian pergunta ao GitHub o número da última versão e deixa uma nota em Atualizações se houver uma mais recente. Nada sobre ti é enviado e nunca instala nada.</string>
-    <string name="hs_idle">Fica quieto e respira normalmente um minuto.</string>
     <string name="hs_connect">Liga primeiro a pulseira.</string>
     <string name="hs_running">Mantém o pulso relaxado e quieto.</string>
     <string name="hs_done">Pronto. Guarda para ficar nas tendências.</string>
@@ -3156,7 +3154,6 @@
     <string name="cl_beta_first">Começa o Meridian: um novo design com quatro espaços: noite, agora, movimento e mente.</string>
     <string name="cl_beta_noop">Baseado na app de código aberto NOOP.</string>
     <string name="link_guide_short_links">A tua pulseira liga-se e cai passados segundos. O Meridian continua a tentar.\n\n1. Aproxima o telemóvel e a pulseira. Um sinal fraco provoca isto.\n2. Fecha a app oficial da WHOOP se estiver neste telemóvel.\n3. Continua a cair? Abre Definições → Bluetooth e esquece o teu WHOOP. Toca na pulseira até as luzes piscarem a azul, volta aqui e toca em Ligar.</string>
-    <string name="hs_subtitle">Um minuto sentado sem mexer</string>
     <string name="hs_how">Como é medido</string>
     <string name="hs_save">Guardar</string>
     <string name="hs_saved">Guardado</string>
@@ -3234,4 +3231,9 @@
     <string name="water_oz_label">Onças líquidas (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Anular (%1$s)</string>
     <string name="nap_already_asleep">Não foi adicionada. Essa hora já faz parte de um sono registado.</string>
+    <string name="hs_collected">Batimentos: %1$d</string>
+    <string name="hs_waiting">A pulseira envia os batimentos em grupos, só enquanto o pulso está quieto. Continua em repouso, pode demorar até três minutos.</string>
+    <string name="hs_idle">Fica quieto e respira normalmente. Demora um a três minutos.</string>
+    <string name="hs_subtitle">Sentado sem mexer</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>

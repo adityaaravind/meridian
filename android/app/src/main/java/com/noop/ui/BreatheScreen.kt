@@ -85,6 +85,8 @@ import com.noop.analytics.BreathStage
 import com.noop.analytics.HrvAnalyzer
 import com.noop.analytics.ResonanceEngine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
@@ -262,7 +264,6 @@ fun BreatheScreen(viewModel: AppViewModel) {
     var breathCount by remember { mutableIntStateOf(0) }
 
     // Rolling R-R buffer + RMSSD (computed by the shared analytics Hrv).
-    val rrBuffer = remember { mutableStateOf<List<Int>>(emptyList()) }
     var rmssd by remember { mutableStateOf<Double?>(null) }
     val rrWindow = 30
 
@@ -387,15 +388,14 @@ fun BreatheScreen(viewModel: AppViewModel) {
         label = "orb",
     )
 
-    // Ingest new R-R intervals into the rolling buffer and recompute RMSSD. rrSeq-keyed: equal
-    // consecutive packets both count (see LiveRrPackets.kt).
+    // RMSSD over the beats in a row the client holds. It empties them when the strap pauses, so no number stays
+    // behind. rrSeq-keyed: equal consecutive packets both count (see LiveRrPackets.kt).
     LaunchedEffect(Unit) {
         viewModel.live
-            .rrPackets()
-            .collect { rr ->
-                val merged = (rrBuffer.value + rr).takeLast(rrWindow)
-                rrBuffer.value = merged
-                val r = HrvAnalyzer.liveRmssd(merged)
+            .map { it.rrSeq to it.rrRecent }
+            .distinctUntilChanged()
+            .collect { (_, beats) ->
+                val r = HrvAnalyzer.liveRmssd(beats.takeLast(rrWindow))
                 rmssd = r
                 // Outcome capture: while running, lock the baseline (first value
                 // inside ~60s when none was available at start) and stream the

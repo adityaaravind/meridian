@@ -211,13 +211,12 @@ private val knownSeriesMetrics: Map<String, MetricSpec> = mapOf(
 private data class SeriesPoint(val day: String, val value: Double)
 
 /** Lightweight ordinal day index for slicing windows without date parsing. The series is
- *  already sorted ascending by day (YYYY-MM-DD), so the trailing N entries are the window;
- *  we slice by RELATIVE-TO-LATEST count, matching the macOS day-distance window closely
- *  enough for the per-day daily cache (one row per day). */
+ *  already sorted ascending by day (YYYY-MM-DD), so the window is the N days up to the latest
+ *  one, matching the macOS day-distance window. Days without a reading count too. */
 private fun List<SeriesPoint>.windowFor(range: ExploreRange): List<SeriesPoint> {
     val days = range.days ?: return this
-    if (isEmpty()) return emptyList()
-    return takeLast(days)
+    val from = windowStart(lastOrNull()?.day ?: return this, days)
+    return filter { it.day >= from }
 }
 
 // MARK: - Summary stats over a window

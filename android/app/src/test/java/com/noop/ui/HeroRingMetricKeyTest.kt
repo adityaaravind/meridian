@@ -3,6 +3,7 @@ package com.noop.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * #1995: the Effort and Rest hero rings open their own vital detail, so the ring and the metric card
@@ -54,5 +55,17 @@ class HeroRingMetricKeyTest {
     @Test fun theRestSeriesKeyIsNotADetailKey() {
         assertTrue("sleep_performance is a metricSeries key; the detail resolves 'rest' instead",
             "sleep_performance" !in supportedDetailKeys)
+    }
+
+    /** "Walk 7,000 steps" opened the key "steps", which no branch knows, so its page was always empty. */
+    @Test fun everyKeyWrittenAtACallSiteHasABranchInTheDetailScreen() {
+        val ui = File("src/main/java/com/noop/ui")
+        val branches = Regex("(?m)^ {4}\"(\\w+)\" -> ").findAll(File(ui, "HealthScreen.kt").readText()).map { it.groupValues[1] }.toSet()
+        assertTrue("the branches were not found, the screen's layout changed: $branches", branches.containsAll(supportedDetailKeys))
+        val opened = ui.listFiles { f -> f.extension == "kt" }!!.flatMap { f ->
+            Regex("onOpenMetric\\(\"(\\w+)\"\\)").findAll(f.readText()).map { it.groupValues[1] }.toList()
+        }.toSet()
+        assertTrue("no call site was found", opened.isNotEmpty())
+        assertEquals(emptySet<String>(), opened - branches)
     }
 }

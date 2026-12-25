@@ -1,5 +1,9 @@
 package com.noop.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
@@ -332,9 +336,15 @@ private fun WindowCard(
             Text(title, style = AuraType.cardTitle, color = ink, modifier = Modifier.weight(1f))
             BeadSwitch(enabled, title, onChange)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            WakeTime(uiString(R.string.alarm_earliest), targetMinutes, enabled, Alignment.Start)
-            WakeTime(uiString(R.string.alarm_latest), deadline, enabled, Alignment.End)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Both times get one size: the largest at which they fit side by side, such as 10:00 AM and 10:40 AM.
+            val measurer = rememberTextMeasurer()
+            val needed = listOf(targetMinutes, deadline).sumOf { measurer.measure(wakeTimeText(it, 1f), AuraType.dot(46f), softWrap = false).size.width }
+            val fit = ((constraints.maxWidth - 16 * LocalDensity.current.density) / needed).coerceAtMost(1f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                WakeTime(uiString(R.string.alarm_earliest), targetMinutes, fit, enabled, Alignment.Start)
+                WakeTime(uiString(R.string.alarm_latest), deadline, fit, enabled, Alignment.End)
+            }
         }
         // One dot per minute of the window. The bright end is the alarm that always rings.
         Canvas(Modifier.fillMaxWidth().height(20.dp)) {
@@ -367,17 +377,21 @@ private fun SkipButton(skipped: Boolean, onSkip: (Boolean) -> Unit) = NoopButton
     uiString(if (skipped) R.string.alarm_unskip else R.string.alarm_skip), modifier = Modifier.fillMaxWidth(), kind = NoopButtonKind.Secondary,
 ) { onSkip(!skipped) }
 
+/** The time with a small AM or PM. */
 @Composable
-private fun WakeTime(label: String, minutes: Int, enabled: Boolean, side: Alignment.Horizontal) {
+private fun wakeTimeText(minutes: Int, fit: Float): AnnotatedString {
+    val time = ClockPrefs.timeLabel(LocalContext.current, minutes)
+    return buildAnnotatedString {
+        append(time.substringBefore(' '))
+        if (' ' in time) withStyle(SpanStyle(fontSize = 17.sp * fit)) { append(" " + time.substringAfter(' ')) }
+    }
+}
+
+@Composable
+private fun WakeTime(label: String, minutes: Int, fit: Float, enabled: Boolean, side: Alignment.Horizontal) {
     Column(horizontalAlignment = side) {
         Text(label, style = NoopType.footnote, color = heroText)
-        val time = ClockPrefs.timeLabel(LocalContext.current, minutes)
-        // AM or PM is small, so two times still fit side by side.
-        val text = buildAnnotatedString {
-            append(time.substringBefore(' '))
-            if (' ' in time) withStyle(SpanStyle(fontSize = 17.sp)) { append(" " + time.substringAfter(' ')) }
-        }
-        Text(text, style = AuraType.dot(46f), color = Palette.textPrimary.copy(alpha = if (enabled) 1f else 0.45f), maxLines = 1, softWrap = false)
+        Text(wakeTimeText(minutes, fit), style = AuraType.dot(46f * fit), color = Palette.textPrimary.copy(alpha = if (enabled) 1f else 0.45f), maxLines = 1, softWrap = false)
     }
 }
 

@@ -2836,7 +2836,6 @@
     <string name="live_disconnect">Отключить</string>
     <string name="live_record">Записать</string>
     <string name="live_hrv">Замер HRV</string>
-    <string name="live_hrv_value">1 мин</string>
     <string name="live_hrv_note">Сидите спокойно и дышите ровно</string>
     <string name="live_needs_strap">Сначала подключите браслет</string>
     <string name="workouts_first">Ваши тренировки</string>
@@ -3054,7 +3053,6 @@
     <string name="nt_buzz_3">Три раза</string>
     <string name="nt_buzz_long">Долго</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Раз в день Meridian спрашивает у GitHub номер последней версии и оставляет заметку в «Обновлениях», если есть новая. О вас ничего не отправляется, и ничего не устанавливается.</string>
-    <string name="hs_idle">Сидите спокойно и дышите ровно одну минуту.</string>
     <string name="hs_connect">Сначала подключите браслет.</string>
     <string name="hs_running">Держите запястье расслабленным и неподвижным.</string>
     <string name="hs_done">Готово. Сохраните, чтобы видеть в трендах.</string>
@@ -3075,7 +3073,6 @@
     <string name="cl_beta_first">Meridian начинается: новый дизайн и четыре комнаты: ночь, сейчас, движение и разум.</string>
     <string name="cl_beta_noop">Основано на открытом приложении NOOP.</string>
     <string name="link_guide_short_links">Браслет подключается и через несколько секунд отключается. Meridian продолжает попытки.\n\n1. Поднесите телефон и браслет ближе друг к другу. Так бывает при слабом сигнале.\n2. Закройте официальное приложение WHOOP, если оно есть на этом телефоне.\n3. Всё ещё обрывается? Откройте Настройки → Bluetooth и забудьте WHOOP. Постукивайте по браслету, пока огоньки не замигают синим, затем вернитесь сюда и нажмите «Подключить».</string>
-    <string name="hs_subtitle">Минута сидя без движения</string>
     <string name="hs_how">Как это измеряется</string>
     <string name="hs_save">Сохранить</string>
     <string name="hs_saved">Сохранено</string>
@@ -3154,4 +3151,9 @@
     <string name="water_oz_label">Жидкие унции (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Отменить (%1$s)</string>
     <string name="nap_already_asleep">Не добавлено. Это время уже входит в записанный сон.</string>
+    <string name="hs_collected">Ударов: %1$d</string>
+    <string name="hs_waiting">Браслет передаёт удары сериями, только пока запястье неподвижно. Продолжайте отдыхать, это может занять до трёх минут.</string>
+    <string name="hs_idle">Сидите спокойно и дышите ровно. Это займёт от одной до трёх минут.</string>
+    <string name="hs_subtitle">Сидя без движения</string>
+    <string name="live_hrv_value">1–3 мин</string>
 </resources>

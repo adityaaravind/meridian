@@ -2894,7 +2894,6 @@
     <string name="live_disconnect">Disconnetti</string>
     <string name="live_record">Registra</string>
     <string name="live_hrv">Misura HRV</string>
-    <string name="live_hrv_value">1 min</string>
     <string name="live_hrv_note">Stai fermo e respira normalmente</string>
     <string name="live_needs_strap">Prima connetti il cinturino</string>
     <string name="workouts_first">I tuoi workout</string>
@@ -3111,7 +3110,6 @@
     <string name="nt_buzz_3">Tre volte</string>
     <string name="nt_buzz_long">Lunga</string>
     <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Una volta al giorno Meridian chiede a GitHub il numero dell’ultima versione e lascia una nota in Aggiornamenti se ce n’è una più recente. Di te non viene inviato nulla e non installa mai niente.</string>
-    <string name="hs_idle">Resta fermo e respira normalmente per un minuto.</string>
     <string name="hs_connect">Collega prima il cinturino.</string>
     <string name="hs_running">Tieni il polso rilassato e fermo.</string>
     <string name="hs_done">Fatto. Salvalo per tenerlo nelle tendenze.</string>
@@ -3132,7 +3130,6 @@
     <string name="cl_beta_first">Nasce Meridian: un nuovo design con quattro stanze: notte, ora, movimento e mente.</string>
     <string name="cl_beta_noop">Basato sull’app open source NOOP.</string>
     <string name="link_guide_short_links">Il cinturino si collega e si interrompe dopo pochi secondi. Meridian continua a provare.\n\n1. Avvicina telefono e cinturino. Un segnale debole provoca questo.\n2. Chiudi l’app ufficiale WHOOP se è su questo telefono.\n3. Si interrompe ancora? Apri Impostazioni → Bluetooth e dimentica il tuo WHOOP. Tocca il cinturino finché le luci lampeggiano in blu, poi torna qui e tocca Connetti.</string>
-    <string name="hs_subtitle">Un minuto da fermo</string>
     <string name="hs_how">Come si misura</string>
     <string name="hs_save">Salva</string>
     <string name="hs_saved">Salvato</string>
@@ -3210,4 +3207,9 @@
     <string name="water_oz_label">Once liquide (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Annulla (%1$s)</string>
     <string name="nap_already_asleep">Non aggiunto. Quest’ora fa già parte di un sonno registrato.</string>
+    <string name="hs_collected">Battiti: %1$d</string>
+    <string name="hs_waiting">Il cinturino invia i battiti a gruppi, solo mentre il polso è fermo. Resta a riposo, possono volerci fino a tre minuti.</string>
+    <string name="hs_idle">Resta fermo e respira normalmente. Ci vogliono da uno a tre minuti.</string>
+    <string name="hs_subtitle">Da fermo</string>
+    <string name="live_hrv_value">1–3 min</string>
 </resources>
