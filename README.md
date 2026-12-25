@@ -2,10 +2,16 @@
 
 **A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
 
+[![Download Meridian 1.0 for Android](https://img.shields.io/badge/Download-Meridian_1.0_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk)
+
+**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk)** ·
+[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.apk) ·
+[How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
+
 ![Meridian, an Android app for WHOOP straps, on a phone](docs/assets/meridian/hero.jpg)
 
-> **1.0-beta is the public build. Version 1.0 is not released yet.** This is a hobby project and an early test version.
-> Expect faults, and keep a backup.
+> **Version 1.0 is out.** It is a hobby project, tested by one person with one WHOOP 5.0. Read the
+> [known limits](#known-limits), and keep a backup.
 
 Meridian pairs with a WHOOP 4.0 or 5.0 strap over Bluetooth and works out sleep, recovery and strain on the phone. It is
 a redesign of the Android app of [NOOP](https://github.com/ryanbr/noop). The strap protocol, the scores and the
@@ -139,9 +145,10 @@ Ask the strap without looking at the phone.
 
 You need Android 8.0 or newer.
 
-1. Download the app from [Releases](https://github.com/adityaaravind/meridian/releases). Take `meridian-1.0.apk` for your strap, or
-   `meridian-demo-1.0.apk` to look around with sample data and no strap. These files appear when version 1.0 is released.
-   Until then, the 1.0-beta files are on the same page.
+1. Download [meridian-1.0.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk) for your
+   strap. It installs over 1.0-beta and keeps your data. To look around without a strap, take
+   [meridian-demo-1.0.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.apk). All versions
+   are under [Releases](https://github.com/adityaaravind/meridian/releases).
 2. Open the file. Android asks you to allow installs from your browser or file manager.
 3. Close the official WHOOP app, then follow the setup.
 

@@ -1,8 +1,8 @@
 # Meridian changelog
 
-## 1.0 (not released yet)
+## 1.0 (25 December 2026)
 
-Version 1.0 is the next stable release. It is not released yet.
+The first stable release.
 
 **New**
 - Strength log with 29 exercises, sets with weight and repeats, and a rest timer that buzzes.
