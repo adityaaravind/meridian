@@ -3157,6 +3157,9 @@
     <string name="hs_left">noch %1$d s · %2$d Schläge</string>
     <string name="upd_new_title">Neu in Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s ist da. Tippe, um zu sehen, was sich geändert hat.</string>
+    <string name="cl_101_title">Läuft neben NOOP</string>
+    <string name="cl_101_name">Ein eigener Name in Android. Ein Telefon mit NOOP lehnte Meridian ab, weil beide Apps denselben internen Namen hatten.</string>
+    <string name="cl_101_move">Du kommst von 1.0 oder der Beta? Öffne in der alten App Einstellungen, Sicherung &amp; Wiederherstellung und exportiere. Importiere die Datei hier, prüfe deine Daten und wähle deinen Sicherungsordner neu. Deinstalliere erst dann die alte App.</string>
     <string name="cl_100_title">Das erste stabile Meridian</string>
     <string name="cl_100_date">Dezember 2026</string>
     <string name="cl_100_link">Bleibt bei deinem Band. Nach einem Abbruch versucht es die App sofort wieder. Auch während dein Telefon schläft und nach einem Neustart.</string>
@@ -3227,6 +3230,8 @@
     <string name="wk_recent">Zuletzt</string>
     <string name="wk_time">Zeit</string>
     <string name="wk_each">Im Schnitt</string>
+    <string name="wk_calories_weeks">Kalorien pro Tag, letzte 13 Wochen</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Daraus wird ein Workout: %1$s, %2$s. Die einzelnen werden ersetzt.</string>
     <string name="wk_merge_gap">Nur Workouts mit weniger als einer Stunde Abstand können eins werden.</string>
     <string name="wk_effort_in">Effort, %1$s</string>

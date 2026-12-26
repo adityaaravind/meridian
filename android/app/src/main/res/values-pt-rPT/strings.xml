@@ -3142,6 +3142,9 @@
     <string name="hs_left">faltam %1$d s · %2$d batimentos</string>
     <string name="upd_new_title">Novidades do Meridian %1$s</string>
     <string name="upd_new_body">O Meridian %1$s chegou. Toca para ver o que mudou.</string>
+    <string name="cl_101_title">Instala-se ao lado do NOOP</string>
+    <string name="cl_101_name">Um nome próprio no Android. Um telemóvel com o NOOP recusava o Meridian, porque as duas apps usavam o mesmo nome interno.</string>
+    <string name="cl_101_move">Vens da 1.0 ou da beta? Na app antiga, abre Definições, Cópia de segurança e restauro, e exporta. Importa esse ficheiro aqui, verifica os teus dados e escolhe de novo a pasta das cópias. Só depois desinstala a app antiga.</string>
     <string name="cl_100_title">O primeiro Meridian estável</string>
     <string name="cl_100_date">Dezembro de 2026</string>
     <string name="cl_100_link">Fica com a tua pulseira. Depois de uma quebra, a app tenta logo outra vez. Também com o telemóvel a dormir e depois de reiniciar.</string>
@@ -3213,6 +3216,8 @@
     <string name="wk_recent">Recentes</string>
     <string name="wk_time">Tempo</string>
     <string name="wk_each">Média</string>
+    <string name="wk_calories_weeks">Calorias por dia, últimas 13 semanas</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Tornam-se um só treino: %1$s, %2$s. Os separados são substituídos.</string>
     <string name="wk_merge_gap">Só se podem juntar treinos com menos de uma hora de intervalo.</string>
     <string name="wk_effort_in">Effort, %1$s</string>
@@ -3227,7 +3232,7 @@
     <string name="l10n_hydration_screen_enter_any_amount_from_1_to_a85a639e">Introduz qualquer quantidade até %1$s.</string>
     <string name="say_water_fact">%1$s de %2$s hoje.</string>
     <string name="water_of">de %1$s</string>
-    <string name="water_oz">%1$s fl oz</string>
+    <string name="water_oz">%1$s onças fl.</string>
     <string name="water_oz_label">Onças líquidas (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Anular (%1$s)</string>
     <string name="nap_already_asleep">Não foi adicionada. Essa hora já faz parte de um sono registado.</string>

@@ -3116,6 +3116,9 @@
     <string name="hs_left">还剩 %1$d 秒 · %2$d 次心跳</string>
     <string name="upd_new_title">Meridian %1$s 新功能</string>
     <string name="upd_new_body">Meridian %1$s 来了。点按查看更新内容。</string>
+    <string name="cl_101_title">可与 NOOP 同时安装</string>
+    <string name="cl_101_name">在 Android 中有了自己的名称。以前两个应用的内部名称相同，装有 NOOP 的手机会拒绝安装 Meridian。</string>
+    <string name="cl_101_move">从 1.0 或测试版升级？请在旧应用中打开“设置”里的“备份与恢复”并导出，然后在这里导入该文件，检查数据，并重新选择备份文件夹。完成后再卸载旧应用。</string>
     <string name="cl_100_title">首个稳定版 Meridian</string>
     <string name="cl_100_date">2026 年 12 月</string>
     <string name="cl_100_link">与手环保持连接。断开后应用会立即重试，手机休眠时和重启后也会继续。</string>
@@ -3185,6 +3188,8 @@
     <string name="wk_recent">最近</string>
     <string name="wk_time">时间</string>
     <string name="wk_each">平均</string>
+    <string name="wk_calories_weeks">每日卡路里，最近 13 周</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">它们将合并为一次锻炼：%1$s，%2$s。原来的记录会被替换。</string>
     <string name="wk_merge_gap">只有间隔不到一小时的锻炼才能合并。</string>
     <string name="wk_effort_in">Effort，%1$s</string>

@@ -3149,6 +3149,9 @@
     <string name="hs_left">encore %1$d s · %2$d battements</string>
     <string name="upd_new_title">Nouveautés de Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s est arrivé. Touche pour voir ce qui a changé.</string>
+    <string name="cl_101_title">S’installe à côté de NOOP</string>
+    <string name="cl_101_name">Un nom à lui dans Android. Un téléphone avec NOOP refusait Meridian, car les deux apps utilisaient le même nom interne.</string>
+    <string name="cl_101_move">Tu viens de la 1.0 ou de la bêta ? Dans l’ancienne app, ouvre Paramètres, Sauvegarde et restauration, et exporte. Importe ce fichier ici, vérifie tes données et choisis à nouveau ton dossier de sauvegarde. Ensuite seulement, désinstalle l’ancienne app.</string>
     <string name="cl_100_title">Le premier Meridian stable</string>
     <string name="cl_100_date">Décembre 2026</string>
     <string name="cl_100_link">Reste avec ton bracelet. Après une coupure, l’app réessaie aussitôt. Même quand le téléphone est en veille, et après un redémarrage.</string>
@@ -3220,6 +3223,8 @@
     <string name="wk_recent">Récents</string>
     <string name="wk_time">Temps</string>
     <string name="wk_each">Moyenne</string>
+    <string name="wk_calories_weeks">Calories par jour, 13 dernières semaines</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Elles deviennent une seule séance : %1$s, %2$s. Les séances séparées sont remplacées.</string>
     <string name="wk_merge_gap">Seules des séances à moins d’une heure d’écart peuvent être réunies.</string>
     <string name="wk_effort_in">Effort, %1$s</string>

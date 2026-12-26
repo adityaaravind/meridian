@@ -1134,7 +1134,10 @@ object HealthConnectImporter {
      * Empty [selfPackage] (origin undeterminable) never skips, so we err toward keeping data.
      */
     internal fun isSelfWritten(originPackage: String, selfPackage: String): Boolean =
-        selfPackage.isNotEmpty() && originPackage == selfPackage
+        selfPackage.isNotEmpty() && (originPackage == selfPackage || originPackage == ID_BEFORE_1_0_1)
+
+    /** Meridian's own id up to 1.0. What that install shared to Health Connect stays there after the move. */
+    private const val ID_BEFORE_1_0_1 = "com.noop.whoop.staging"
 
     /**
      * #1002: which local civil day a record belongs to, keyed by the offset the record was RECORDED

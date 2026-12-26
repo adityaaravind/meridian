@@ -333,7 +333,7 @@ private fun EffortGauge(liveStrain: Double, effortScale: EffortScale, modifier: 
 private fun HeartFigure(label: String, bpm: Int) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = AuraType.cardTitle, color = Palette.textPrimary, modifier = Modifier.weight(1f))
-        Text(if (bpm > 0) "$bpm" else "—", style = AuraType.dot(32f), color = Palette.textPrimary)
+        Text(if (bpm > 0) bpm.toString() else "—", style = AuraType.dot(32f), color = Palette.textPrimary)
     }
 }
 
@@ -362,7 +362,11 @@ private fun HeroHeartRate(bpm: Int?, zone: Int) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(bpm?.toString() ?: "—", style = if (bpm != null) AuraType.dot(84f) else NoopType.number(64f), color = ink, maxLines = 1)
-            Text(if (zone >= 1) "bpm, " + uiString(R.string.l10n_live_screen_zone_zone_b8e9c0f9, zone).lowercase() else "bpm", style = NoopType.body, color = Palette.textSecondary)
+            Text(
+                uiString(R.string.today_unit_bpm).let { unit ->
+                    if (zone >= 1) uiString(R.string.l10n_settings_screen_repo_note_0a694b50, unit, uiString(R.string.l10n_live_screen_zone_zone_b8e9c0f9, zone).lowercase()) else unit
+                },
+                style = NoopType.body, color = Palette.textSecondary)
         }
     }
 }

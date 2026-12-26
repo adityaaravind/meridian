@@ -187,9 +187,9 @@ android/
             └── ui/              # NoopTheme, MainActivity, AppViewModel, Compose screens, NavHost
 ```
 
-Root package: `com.noop` · application id: `com.noop.whoop`. Debug builds append `.debug`;
-the `demo` flavor appends `.demo`; the fork staging release appends `.staging` — so all
-install side-by-side.
+Root package: `com.noop` · application id: `io.github.adityaaravind.meridian`. Debug builds append `.debug`;
+the `demo` flavor appends `.demo`; a staging release signed with the debug key appends `.staging` — so
+all install side-by-side, and next to NOOP (`com.noop.whoop`).
 
 ---
 

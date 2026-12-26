@@ -1,5 +1,27 @@
 # Meridian changelog
 
+## 1.0.1 (December 2026)
+
+**Fixed**
+- "App not installed" on a phone that has NOOP. Meridian 1.0 used the same Android app id as NOOP's own release,
+  `com.noop.whoop.staging`, but was signed with another key, and Android refuses that. Meridian's id is now
+  `io.github.adityaaravind.meridian`, so both can be installed.
+- Some texts on the Breathe, Live workout, Workouts and Water pages were always in English.
+
+**Moving from 1.0 or 1.0-beta**
+
+To Android, 1.0.1 is a new app. It does not update the old one, and it starts empty.
+
+1. In the old app, open Settings, Backup & restore, and export a backup. Then force stop the old app, so that it does not
+   take new readings from the strap.
+2. In 1.0.1, open Settings, Backup & restore, and import the file.
+3. Check your data.
+4. Choose your backup folder again.
+5. Only then uninstall the old app. That deletes its data.
+
+A backup holds your data, profile and units. Alarms, notifications, touch patterns and the order of your pages have to be
+set again.
+
 ## 1.0 (25 December 2026)
 
 The first stable release.

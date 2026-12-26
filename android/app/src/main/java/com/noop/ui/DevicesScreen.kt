@@ -918,7 +918,7 @@ private fun BatteryDial(pct: Int?, device: PairedDeviceRow) {
             val ink = Color(0xFF23262A)
             if (pct == null) Icon(deviceIcon(device), contentDescription = null, tint = ink, modifier = Modifier.size(40.dp))
             else {
-                Text("${pct.coerceIn(0, 100)}", style = AuraType.dot(44f), color = ink)
+                Text(pct.coerceIn(0, 100).toString(), style = AuraType.dot(44f), color = ink)
                 Text(uiString(R.string.l10n_devices_screen_battery_4a9be042), style = NoopType.caption, color = ink)
             }
         }

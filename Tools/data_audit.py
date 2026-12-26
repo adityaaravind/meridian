@@ -148,13 +148,20 @@ def check_resting_pulse(q, day):
 
 
 def check_steps(q, day):
-    """In bed the app keeps only real walking bouts, so its count lies between the steps outside sleep and all of them."""
+    """A day runs from falling asleep to the next time, or from midnight without a night. The stored count may be some
+    minutes old, and in bed the app keeps only real walking bouts, so it lies between two bounds."""
     nights = q("select startTs,endTs from sleepSession")
+    onsets = sorted((v, d) for d, v in q("select day,value from metricSeries where key='day_cycle_onset_ts'"))
+    last = (q("select max(ts) from stepSample") or [(0,)])[0][0] or 0
+
+    def cycle_day(ts):
+        return next((d for v, d in reversed(onsets) if v <= ts < v + 36 * 3600), local_day(ts))
+
     outside, every = {}, {}
     for ts, n in walking_steps(q("select ts,counter,activityClass from stepSample order by ts")):
-        d = local_day(ts)
+        d = cycle_day(ts)
         every[d] = every.get(d, 0) + n
-        if not any(a <= ts <= b for a, b in nights):
+        if ts < last - 3600 and not any(a <= ts <= b for a, b in nights):
             outside[d] = outside.get(d, 0) + n
     out = []
     for d, stored in q("select day,steps from dailyMetric order by day"):

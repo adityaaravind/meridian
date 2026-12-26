@@ -18,6 +18,10 @@ class HealthConnectSelfWriteSkipTest {
         assertTrue(HealthConnectImporter.isSelfWritten(self, self))
     }
 
+    @Test fun skipsWhatMeridianWroteUnderItsOldId() {
+        assertTrue(HealthConnectImporter.isSelfWritten("com.noop.whoop.staging", "io.github.adityaaravind.meridian"))
+    }
+
     @Test fun keepsRecordsFromOtherSources() {
         assertFalse(HealthConnectImporter.isSelfWritten("com.google.android.apps.fitness", self))
         assertFalse(HealthConnectImporter.isSelfWritten("com.sec.android.app.shealth", self))

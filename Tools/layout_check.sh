@@ -7,7 +7,7 @@
 # Needs a running emulator or a phone, and the demo debug build on it (./gradlew :app:installDemoDebug).
 # The font size of the device and the language of the demo app are put back afterwards.
 set -euo pipefail
-APP=com.noop.whoop.demo.debug
+APP=io.github.adityaaravind.meridian.demo.debug
 adb="${ADB:-adb}"
 old_font=$($adb shell settings get system font_scale | tr -d '\r')
 [ "$old_font" = null ] && old_font=1.0

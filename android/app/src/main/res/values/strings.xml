@@ -3171,6 +3171,9 @@
     <string name="hs_left">%1$d s left · %2$d beats</string>
     <string name="upd_new_title">What\'s new in Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s is here. Tap to see what changed.</string>
+    <string name="cl_101_title">Installs next to NOOP</string>
+    <string name="cl_101_name">Its own name in Android. A phone with NOOP on it refused to install Meridian, because both apps used the same internal name.</string>
+    <string name="cl_101_move">Coming from 1.0 or the beta? In the old app, open Settings, Backup &amp; restore and export. Import that file here, check your data, and choose your backup folder again. Only then uninstall the old app.</string>
     <string name="cl_100_title">The first stable Meridian</string>
     <string name="cl_100_date">December 2026</string>
     <string name="cl_100_link">Stays with your strap. After a drop the app tries again at once. It keeps trying while your phone sleeps, and after a restart.</string>
@@ -3241,6 +3244,8 @@
     <string name="wk_recent">Recent</string>
     <string name="wk_time">Time</string>
     <string name="wk_each">Average</string>
+    <string name="wk_calories_weeks">Calories a day, last 13 weeks</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">They become one workout: %1$s, %2$s. The single ones are replaced.</string>
     <string name="wk_merge_gap">Only workouts less than an hour apart can become one.</string>
     <string name="wk_effort_in">Effort, %1$s</string>

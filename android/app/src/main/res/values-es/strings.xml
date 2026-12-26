@@ -3150,6 +3150,9 @@
     <string name="hs_left">quedan %1$d s · %2$d latidos</string>
     <string name="upd_new_title">Novedades de Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s ya está aquí. Toca para ver qué ha cambiado.</string>
+    <string name="cl_101_title">Se instala junto a NOOP</string>
+    <string name="cl_101_name">Un nombre propio en Android. Un teléfono con NOOP rechazaba Meridian, porque las dos apps usaban el mismo nombre interno.</string>
+    <string name="cl_101_move">¿Vienes de la 1.0 o de la beta? En la app antigua, abre Ajustes, Copia de seguridad y restauración, y exporta. Importa ese archivo aquí, revisa tus datos y elige otra vez la carpeta de copias. Solo entonces desinstala la app antigua.</string>
     <string name="cl_100_title">El primer Meridian estable</string>
     <string name="cl_100_date">Diciembre de 2026</string>
     <string name="cl_100_link">Sigue con tu pulsera. Tras un corte, la app lo intenta otra vez enseguida. También mientras el teléfono duerme y después de reiniciarlo.</string>
@@ -3221,6 +3224,8 @@
     <string name="wk_recent">Recientes</string>
     <string name="wk_time">Tiempo</string>
     <string name="wk_each">Media</string>
+    <string name="wk_calories_weeks">Calorías al día, últimas 13 semanas</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Se convierten en un entreno: %1$s, %2$s. Los sueltos se sustituyen.</string>
     <string name="wk_merge_gap">Solo se pueden unir entrenos con menos de una hora entre ellos.</string>
     <string name="wk_effort_in">Effort, %1$s</string>

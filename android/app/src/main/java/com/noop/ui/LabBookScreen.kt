@@ -561,7 +561,7 @@ private fun HistoryRow(markerKey: String, row: LabMarkerRow, onDelete: (String) 
             onDismissRequest = { asking = false },
             containerColor = Palette.surfaceOverlay,
             title = { Text(uiString(R.string.l10n_lab_book_screen_delete_this_reading_b5c92bda), style = NoopType.title2, color = Palette.textPrimary) },
-            text = { Text("${valueLabel(markerKey, row)} · ${labDayFromKey(row.day)}", style = NoopType.subhead, color = Palette.textSecondary) },
+            text = { Text(uiString(R.string.today_source_count_joiner, valueLabel(markerKey, row), labDayFromKey(row.day)), style = NoopType.subhead, color = Palette.textSecondary) },
             confirmButton = {
                 TextButton(onClick = { asking = false; onDelete(row.id) }) {
                     Text(uiString(R.string.l10n_workouts_screen_delete_f6fdbe48), style = NoopType.body, color = Palette.statusCritical)

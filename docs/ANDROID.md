@@ -88,7 +88,7 @@ android/
 ├── gradlew / gradlew.bat        # committed wrapper scripts
 ├── gradle/wrapper/              # gradle-wrapper.{jar,properties} (committed)
 └── app/
-    ├── build.gradle.kts         # namespace com.noop, applicationId com.noop.whoop, Compose + Room
+    ├── build.gradle.kts         # namespace com.noop, applicationId io.github.adityaaravind.meridian, Compose + Room
     ├── proguard-rules.pro       # R8 release rules
     └── src/
         ├── main/
@@ -121,7 +121,7 @@ bump forces matching KSP and Compose-compiler bumps:
 | `compileSdk` / `targetSdk` | `34` | |
 | `minSdk` | `26` | Android 8.0 — the floor for the current BLE permission split |
 | `sourceCompatibility` / `jvmTarget` | `17` | JDK 17 |
-| `applicationId` | `com.noop.whoop` | `.debug` suffix on debug builds |
+| `applicationId` | `io.github.adityaaravind.meridian` | `.debug` suffix on debug builds |
 
 The app declares `INTERNET` for its documented network features (see
 [Permissions](#permissions-and-offline-collection)) and sets `android:allowBackup="false"`.
@@ -204,11 +204,11 @@ cd android
 
 # Assemble a debug APK.
 ./gradlew assembleDebug
-# → app/build/outputs/apk/debug/app-debug.apk  (applicationId com.noop.whoop.debug)
+# → app/build/outputs/apk/debug/app-debug.apk  (applicationId io.github.adityaaravind.meridian.debug)
 
 # Install onto a connected device and launch.
 ./gradlew installDebug
-adb shell am start -n com.noop.whoop.debug/com.noop.ui.MainActivity
+adb shell am start -n io.github.adityaaravind.meridian.debug/com.noop.ui.MainActivity
 
 # Release builds — the two shipped flavours (R8 full mode + resource shrink are enabled).
 ./gradlew assembleFullRelease    # → NOOP-full.apk

@@ -3061,6 +3061,9 @@
     <string name="hs_left">осталось %1$d с · Ударов: %2$d</string>
     <string name="upd_new_title">Что нового в Meridian %1$s</string>
     <string name="upd_new_body">Вышла версия Meridian %1$s. Нажмите, чтобы узнать, что изменилось.</string>
+    <string name="cl_101_title">Работает рядом с NOOP</string>
+    <string name="cl_101_name">Собственное имя в Android. Телефон с NOOP отказывался ставить Meridian, потому что у обоих приложений было одно внутреннее имя.</string>
+    <string name="cl_101_move">Переходите с 1.0 или беты? В старом приложении откройте «Настройки», «Резервная копия и восстановление» и сделайте экспорт. Импортируйте файл здесь, проверьте данные и заново выберите папку для копий. Только потом удалите старое приложение.</string>
     <string name="cl_100_title">Первая стабильная версия Meridian</string>
     <string name="cl_100_date">Декабрь 2026</string>
     <string name="cl_100_link">Не теряет браслет. После обрыва приложение сразу пробует снова. Даже когда телефон спит и после перезагрузки.</string>
@@ -3133,6 +3136,8 @@
     <string name="wk_recent">Недавние</string>
     <string name="wk_time">Время</string>
     <string name="wk_each">В среднем</string>
+    <string name="wk_calories_weeks">Калории в день, последние 13 недель</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Получится одна тренировка: %1$s, %2$s. Отдельные будут заменены.</string>
     <string name="wk_merge_gap">Объединить можно только тренировки с перерывом меньше часа.</string>
     <string name="wk_effort_in">Effort, %1$s</string>
@@ -3147,7 +3152,7 @@
     <string name="l10n_hydration_screen_enter_any_amount_from_1_to_a85a639e">Введите любое количество до %1$s.</string>
     <string name="say_water_fact">Сегодня %1$s из %2$s.</string>
     <string name="water_of">из %1$s</string>
-    <string name="water_oz">%1$s fl oz</string>
+    <string name="water_oz">%1$s жидк. унц.</string>
     <string name="water_oz_label">Жидкие унции (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Отменить (%1$s)</string>
     <string name="nap_already_asleep">Не добавлено. Это время уже входит в записанный сон.</string>

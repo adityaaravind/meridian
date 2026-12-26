@@ -641,7 +641,7 @@ private fun FilterPillMenu(
 private fun DeleteDialog(count: Int, onDismiss: () -> Unit, onDelete: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = Palette.surfaceOverlay,
-    title = { Text(uiString(R.string.l10n_workouts_screen_delete_f6fdbe48) + " ($count)", style = NoopType.title2, color = Palette.textPrimary) },
+    title = { Text(uiString(R.string.wk_action_count, uiString(R.string.l10n_workouts_screen_delete_f6fdbe48), count), style = NoopType.title2, color = Palette.textPrimary) },
     text = { Text(uiString(R.string.workout_gone), style = NoopType.subhead, color = Palette.textSecondary) },
     confirmButton = { TextButton(onClick = onDelete) { Text(uiString(R.string.l10n_workouts_screen_delete_f6fdbe48), style = NoopType.headline, color = Palette.statusCritical) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text(uiString(R.string.l10n_workouts_screen_cancel_77dfd213), style = NoopType.headline, color = Palette.textSecondary) } },
@@ -652,7 +652,7 @@ private fun DeleteDialog(count: Int, onDismiss: () -> Unit, onDelete: () -> Unit
 private fun MergeDialog(rows: List<WorkoutRow>, onDismiss: () -> Unit, onMerge: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = Palette.surfaceOverlay,
-    title = { Text(uiString(R.string.l10n_workouts_screen_merge_ea8f0d02) + " (${rows.size})", style = NoopType.title2, color = Palette.textPrimary) },
+    title = { Text(uiString(R.string.wk_action_count, uiString(R.string.l10n_workouts_screen_merge_ea8f0d02), rows.size), style = NoopType.title2, color = Palette.textPrimary) },
     text = {
         Text(
             uiString(R.string.wk_merge_ask, WorkoutEditing.displaySport(WorkoutMerge.resolvedSport(rows).orEmpty()), timeRangeLabel(rows.minOf { it.startTs }, rows.maxOf { it.endTs })),
@@ -824,7 +824,7 @@ private fun CalorieHeatmapSection(recentDays: List<com.noop.data.DailyMetric>) {
                     Modifier
                         .fillMaxWidth()
                         .height(cell * 7 + gap * 6 + topInset)
-                        .semantics { contentDescription = "Calories a day, last 13 weeks" },
+                        .semantics { contentDescription = uiString(R.string.wk_calories_weeks) },
                 ) {
                     val gapPx = gap.toPx()
                     val cellPx = cell.toPx()
@@ -1139,12 +1139,12 @@ private fun SelectionToolbar(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ToolbarAction(
-            uiString(R.string.l10n_workouts_screen_merge_ea8f0d02) + " (${chosen.size})", Icons.AutoMirrored.Filled.MergeType,
+            uiString(R.string.wk_action_count, uiString(R.string.l10n_workouts_screen_merge_ea8f0d02), chosen.size), Icons.AutoMirrored.Filled.MergeType,
             tint = if (canMerge) Palette.effortColor else Palette.textTertiary,
             enabled = canMerge, onClick = { onMerge(chosen) },
         )
         ToolbarAction(
-            uiString(R.string.l10n_workouts_screen_delete_f6fdbe48) + " (${chosen.size})", Icons.Filled.Delete,
+            uiString(R.string.wk_action_count, uiString(R.string.l10n_workouts_screen_delete_f6fdbe48), chosen.size), Icons.Filled.Delete,
             tint = if (chosen.isEmpty()) Palette.textTertiary else Palette.metricRose,
             enabled = chosen.isNotEmpty(), onClick = { onBulkDelete(chosen) },
         )

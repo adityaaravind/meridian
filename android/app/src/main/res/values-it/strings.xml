@@ -3118,6 +3118,9 @@
     <string name="hs_left">ancora %1$d s · %2$d battiti</string>
     <string name="upd_new_title">Novità di Meridian %1$s</string>
     <string name="upd_new_body">È arrivato Meridian %1$s. Tocca per vedere cosa è cambiato.</string>
+    <string name="cl_101_title">Si installa accanto a NOOP</string>
+    <string name="cl_101_name">Un nome tutto suo in Android. Un telefono con NOOP rifiutava Meridian, perché le due app usavano lo stesso nome interno.</string>
+    <string name="cl_101_move">Vieni dalla 1.0 o dalla beta? Nella vecchia app apri Impostazioni, Backup e ripristino, ed esporta. Importa qui quel file, controlla i tuoi dati e scegli di nuovo la cartella di backup. Solo dopo disinstalla la vecchia app.</string>
     <string name="cl_100_title">Il primo Meridian stabile</string>
     <string name="cl_100_date">Dicembre 2026</string>
     <string name="cl_100_link">Resta con il tuo cinturino. Dopo un’interruzione l’app riprova subito. Anche mentre il telefono dorme e dopo un riavvio.</string>
@@ -3189,6 +3192,8 @@
     <string name="wk_recent">Recenti</string>
     <string name="wk_time">Tempo</string>
     <string name="wk_each">Media</string>
+    <string name="wk_calories_weeks">Calorie al giorno, ultime 13 settimane</string>
+    <string name="wk_action_count">%1$s (%2$d)</string>
     <string name="wk_merge_ask">Diventano un solo allenamento: %1$s, %2$s. Quelli singoli vengono sostituiti.</string>
     <string name="wk_merge_gap">Si possono unire solo allenamenti a meno di un’ora di distanza.</string>
     <string name="wk_effort_in">Effort, %1$s</string>
@@ -3203,7 +3208,7 @@
     <string name="l10n_hydration_screen_enter_any_amount_from_1_to_a85a639e">Inserisci una quantità fino a %1$s.</string>
     <string name="say_water_fact">%1$s su %2$s oggi.</string>
     <string name="water_of">di %1$s</string>
-    <string name="water_oz">%1$s fl oz</string>
+    <string name="water_oz">%1$s once fl.</string>
     <string name="water_oz_label">Once liquide (fl oz)</string>
     <string name="l10n_hydration_screen_undo_last_last_ml_330befc5">Annulla (%1$s)</string>
     <string name="nap_already_asleep">Non aggiunto. Quest’ora fa già parte di un sonno registrato.</string>

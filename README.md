@@ -2,15 +2,16 @@
 
 **A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
 
-[![Download Meridian 1.0 for Android](https://img.shields.io/badge/Download-Meridian_1.0_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk)
+[![Download Meridian 1.0.1 for Android](https://img.shields.io/badge/Download-Meridian_1.0.1_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk)
 
-**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk)** ·
-[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.apk) ·
+**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk)** ·
+[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.1.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
 ![Meridian, an Android app for WHOOP straps, on a phone](docs/assets/meridian/hero.jpg)
 
-> **Version 1.0 is out.** It is a hobby project, tested by one person with one WHOOP 5.0. Read the
+> **Version 1.0.1 is out.** It can be installed on a phone that has NOOP. Coming from 1.0 or the beta? See
+> [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
 > [known limits](#known-limits), and keep a backup.
 
 Meridian pairs with a WHOOP 4.0 or 5.0 strap over Bluetooth and works out sleep, recovery and strain on the phone. It is
@@ -145,14 +146,40 @@ Ask the strap without looking at the phone.
 
 You need Android 8.0 or newer.
 
-1. Download [meridian-1.0.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.apk) for your
-   strap. It installs over 1.0-beta and keeps your data. To look around without a strap, take
-   [meridian-demo-1.0.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.apk). All versions
+1. Download [meridian-1.0.1.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk) for your
+   strap. To look around without a strap, take
+   [meridian-demo-1.0.1.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.1.apk). All versions
    are under [Releases](https://github.com/adityaaravind/meridian/releases).
 2. Open the file. Android asks you to allow installs from your browser or file manager.
 3. Close the official WHOOP app, then follow the setup.
 
-Meridian installs next to NOOP and does not replace it.
+Meridian installs next to NOOP and does not replace it. Only one app can hold the strap at a time, so force stop the
+other one.
+
+### "App not installed"
+
+Meridian 1.0 and 1.0-beta used the same internal name as NOOP, with a different signature. Android refuses that, so they
+could not be installed on a phone that has NOOP. Take 1.0.1: it has a name of its own. You do not need to remove NOOP.
+
+### Moving from 1.0 or the beta
+
+Android treats 1.0.1 as a new app, so it does not update the old one and starts empty. Your data moves with a backup:
+
+1. In the old app, open Settings, Backup & restore, and tap **Export**. Then force stop the old app in Android's
+   settings, so that it does not take new readings from the strap.
+2. Install 1.0.1 and open it. In Settings, Backup & restore, tap **Import** and choose the file.
+3. Check that your nights and workouts are there.
+4. Choose your backup folder again. The daily backup needs it.
+5. Only now uninstall the old app. That deletes its data.
+
+A backup holds your data, your profile and your units. Set alarms, notifications, touch patterns and the order of your
+pages again. If you have both apps on the phone, they have the same name and icon. Android's app info shows the version.
+
+### iPhone
+
+Meridian is Android only. The iOS code in this repository is NOOP's, unchanged. On an iPhone you can use NOOP: download
+its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) and sideload it, as described in
+[the iOS guide](docs/IOS.md).
 
 ## Known limits
 

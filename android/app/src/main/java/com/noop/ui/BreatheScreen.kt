@@ -570,9 +570,9 @@ fun BreatheScreen(viewModel: AppViewModel) {
                     style = NoopType.display(if (guided && running) 28f else 52f).copy(fontWeight = FontWeight.Light), color = Color.White, textAlign = TextAlign.Center,
                 )
                 if (bpm != null) {
-                    Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-                        Text("$bpm", style = AuraType.dot(30f), color = Color.White)
-                        Text(" BPM", style = NoopType.caption, color = Color.White.copy(alpha = 0.78f))
+                    Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                        Text(bpm.toString(), style = AuraType.dot(30f), color = Color.White)
+                        Text(uiString(R.string.today_unit_bpm).uppercase(), style = NoopType.caption, color = Color.White.copy(alpha = 0.78f))
                     }
                 }
             }
