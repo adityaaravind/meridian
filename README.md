@@ -8,7 +8,9 @@
 [Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.1.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
-![Meridian, an Android app for WHOOP straps, on a phone](docs/assets/meridian/hero.jpg)
+[![The 30-second Meridian film: a phone turns and shows the pages Now, Night, Move and Mind](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/releases/download/v1.0.1/meridian-promo-30s-wide.mp4)
+
+**[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/releases/download/v1.0.1/meridian-promo-30s-wide.mp4)** (27 MB). It shows sample data.
 
 > **Version 1.0.1 is out.** It can be installed on a phone that has NOOP. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
