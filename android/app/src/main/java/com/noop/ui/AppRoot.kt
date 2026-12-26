@@ -87,6 +87,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -576,6 +577,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
         ) { inner ->
             val isTab = BottomBarStyleStore.rooms.any { it.dest == current }
             val goBack: () -> Unit = { if (!nav.popBackStack()) nav.navigateTopLevel(Destination.Today.route) }
+            val linked by StoryLink.week.collectAsState()
             CompositionLocalProvider(LocalScreenBack provides if (isTab) null else goBack, LocalNav provides nav, LocalTopInset provides inner.calculateTopPadding()) {
             NavHost(
                 navController = nav,
@@ -801,6 +803,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                     YouScreen(updateStore.unreadCount, onUpdates = { showUpdatesInbox = true }) { nav.navigate(it.route) }
                 }
             }
+            // After the pages exist: a tap on the Sunday note opens the story of that week.
+            LaunchedEffect(linked) { linked?.let { StoryLink.week.value = null; nav.openFromCard("weekly_story/$it") } }
             }
         }
 

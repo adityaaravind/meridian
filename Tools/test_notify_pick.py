@@ -18,8 +18,15 @@ class NotifyPickTests(unittest.TestCase):
     def test_a_line_comes_back_only_after_all_the_others(self):
         day = datetime.date(2026, 12, 24)
         for moment, lines in self.bank.items():
-            seen = [pick.pick(self.bank, day + datetime.timedelta(n))["lines"][moment] for n in range(len(lines))]
+            seen = [pick.pick(self.bank, day + datetime.timedelta(n))["fresh"][moment] for n in range(len(lines))]
             self.assertEqual(sorted(seen), sorted(lines))
+
+    def test_old_versions_hear_about_the_update_in_a_line_they_accept(self):
+        file = pick.pick(self.bank, datetime.date(2026, 12, 26))
+        self.assertEqual(file["lines"]["calm"], pick.OUTDATED)
+        self.assertNotIn(pick.OUTDATED, file["fresh"].values())
+        self.assertEqual(file["lines"]["bed"], file["fresh"]["bed"])
+        self.assertTrue(8 <= len(pick.OUTDATED) <= 42 and not pick.BAD.search(pick.OUTDATED))
 
     def test_bad_lines_are_refused(self):
         for bad in ("Walk 10,000 steps now.", "Say hi to @someone today.", "See www.example.com today", "Short", "x" * 43):

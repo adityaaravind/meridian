@@ -3101,8 +3101,8 @@
     <string name="say_try">Send me one now</string>
     <string name="say_morning">In the morning</string>
     <string name="say_morning_note">Your night in one line, once the strap has synced.</string>
-    <string name="say_nudge">In the afternoon</string>
-    <string name="say_nudge_note">At most one, and only if something is left to do.</string>
+    <string name="say_nudge">Once a day</string>
+    <string name="say_nudge_note">At most one: in the afternoon, on weekends at midday. On Sunday it is your weekly story.</string>
     <string name="say_workout">After a workout</string>
     <string name="say_workout_note">Effort, time and heart rate.</string>
     <string name="say_effort">When you reach today’s range</string>
@@ -3162,7 +3162,7 @@
     <string name="nt_buzz_2">Twice</string>
     <string name="nt_buzz_3">Three times</string>
     <string name="nt_buzz_long">Long</string>
-    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Once a day, Meridian asks GitHub for the latest version number and puts a note in Updates if there’s a newer one. In English it also reads the notification lines of the day there. Nothing about you is sent, and it never installs anything.</string>
+    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Once a day, Meridian asks GitHub for the latest version number. If there’s a newer one, you get a notification and a message when you open the app. In English it also reads the notification lines of the day there. Nothing about you is sent, and it never installs anything.</string>
     <string name="hs_connect">Connect your strap first.</string>
     <string name="hs_running">Keep your wrist relaxed and still.</string>
     <string name="hs_done">Done. Save it to keep it in your trends.</string>
@@ -3171,6 +3171,16 @@
     <string name="hs_left">%1$d s left · %2$d beats</string>
     <string name="upd_new_title">What\'s new in Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s is here. Tap to see what changed.</string>
+    <string name="update_now">Update</string>
+    <string name="update_have">You have %1$s.</string>
+    <string name="update_tap">Tap to see what is new.</string>
+    <string name="cl_102_title">Tells you about updates</string>
+    <string name="cl_102_tell">When a new Meridian is out, you get a notification and a message when you open the app. You can switch it off in Settings.</string>
+    <string name="story_share_failed">The picture could not be made. Please try again.</string>
+    <string name="cl_102_story">The share button in the weekly story now works: it makes a picture of the card you see. The weekly story card in Trends shows its first story.</string>
+    <string name="say_week">Your week is ready</string>
+    <string name="say_week_fact">%1$s: %2$s, %3$s. Open your story and share it.</string>
+    <string name="cl_102_notes">The day’s note now comes at midday on weekends, and on Sunday it is your weekly story. Notifications carry the Meridian mark.</string>
     <string name="cl_101_title">Installs next to NOOP</string>
     <string name="cl_101_name">Its own name in Android. A phone with NOOP on it refused to install Meridian, because both apps used the same internal name.</string>
     <string name="cl_101_move">Coming from 1.0 or the beta? In the old app, open Settings, Backup &amp; restore and export. Import that file here, check your data, and choose your backup folder again. Only then uninstall the old app.</string>

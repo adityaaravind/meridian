@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher mark for the notification bar, with fewer dots so it stays readable that small. Android draws it in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M14.95,4.29a1.5,1.5 0 1,0 3.0,0a1.5,1.5 0 1,0 -3.0,0zM18.21,7.55a1.5,1.5 0 1,0 3.0,0a1.5,1.5 0 1,0 -3.0,0zM19.40,12.00a1.5,1.5 0 1,0 3.0,0a1.5,1.5 0 1,0 -3.0,0zM18.21,16.45a1.5,1.5 0 1,0 3.0,0a1.5,1.5 0 1,0 -3.0,0zM14.95,19.71a1.5,1.5 0 1,0 3.0,0a1.5,1.5 0 1,0 -3.0,0zM6.60,4.29a0.95,0.95 0 1,0 1.9,0a0.95,0.95 0 1,0 -1.9,0zM3.34,7.55a0.95,0.95 0 1,0 1.9,0a0.95,0.95 0 1,0 -1.9,0zM2.15,12.00a0.95,0.95 0 1,0 1.9,0a0.95,0.95 0 1,0 -1.9,0zM3.34,16.45a0.95,0.95 0 1,0 1.9,0a0.95,0.95 0 1,0 -1.9,0zM6.60,19.71a0.95,0.95 0 1,0 1.9,0a0.95,0.95 0 1,0 -1.9,0z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:pathData="M12,2.6V21.4"/>
+</vector>

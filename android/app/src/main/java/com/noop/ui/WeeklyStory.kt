@@ -1,6 +1,11 @@
 package com.noop.ui
 
+import android.content.Context
+import android.content.Intent
+import java.time.DayOfWeek
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.foundation.Canvas
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,6 +57,7 @@ import com.noop.analytics.WeeklyDigest
 import com.noop.analytics.WeeklyDigestEngine
 import com.noop.analytics.WeeklyMetricSummary
 import com.noop.data.DailyMetric
+import com.noop.data.WhoopRepository
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -99,16 +109,42 @@ private fun StoryKind.meaning(scale: EffortScale) = when (this) {
     StoryKind.CalmestDay -> uiString(R.string.story_means_stress)
 }
 
-private suspend fun loadStory(vm: AppViewModel, weekOffset: Int, scale: EffortScale): Pair<List<StoryDay>, WeeklyDigest> {
-    val days: List<DailyMetric> = vm.repo.daysMerged(vm.activeStrapId)
+private suspend fun loadStory(repo: WhoopRepository, strapId: String, weekOffset: Int, scale: EffortScale): Pair<List<StoryDay>, WeeklyDigest> {
+    val days: List<DailyMetric> = repo.daysMerged(strapId)
     val slept = runCatching {
-        vm.repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99", strapDeviceId = vm.activeStrapId).values.associate { it.first to it.second }
+        repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99", strapDeviceId = strapId).values.associate { it.first to it.second }
     }.getOrDefault(emptyMap())
-    val stress = runCatching { vm.repo.metricSeries("my-whoop", "stress", "0000-01-01", "9999-12-31").associate { it.day to it.value } }.getOrDefault(emptyMap())
+    val stress = runCatching { repo.metricSeries("my-whoop", "stress", "0000-01-01", "9999-12-31").associate { it.day to it.value } }.getOrDefault(emptyMap())
     val digest = buildWeeklyDigest(days, WeeklyDigestEngine.addDays(logicalDayKeyNow(), weekOffset * 7), effortDisplayFactor(scale), slept)
     val rest = days.mapNotNull { d -> (slept[d.day] ?: RestScorer.restFromDaily(d))?.let { d.day to it } }.toMap()
     val effort = days.mapNotNull { d -> d.strain?.let { d.day to it } }.toMap()
     return storyDays(digest.weekStart, rest, effort, stress) to digest
+}
+
+/** The Monday of this week and its first story in one line, for the note on Sunday. Null when the week has none. */
+internal suspend fun storyNote(context: Context, repo: WhoopRepository, strapId: String): Pair<String, String>? {
+    val scale = UnitPrefs.effortScale(context)
+    val (cards, digest) = loadStory(repo, strapId, 0, scale)
+    val d = cards.firstOrNull() ?: return null
+    return digest.weekStart to uiString(R.string.say_week_fact, uiString(d.kind.titleRes), weekDays(digest.weekStart, TextStyle.FULL)[d.index], d.kind.format(scale)(d.value))
+}
+
+/** A notification asks for the story of a week with the day of its Monday. Kept until the pages are there to open it. */
+internal object StoryLink {
+    const val EXTRA = "story"
+    val week = MutableStateFlow<Int?>(null)
+
+    /** Any app can send this, so only a day of this week or an earlier one counts. Taken out, so turning the phone does not open it again. */
+    fun take(intent: Intent) {
+        offset(intent.getStringExtra(EXTRA), LocalDate.now())?.let { week.value = it }
+        intent.removeExtra(EXTRA)
+    }
+
+    fun offset(day: String?, today: LocalDate): Int? {
+        val from = runCatching { LocalDate.parse(day) }.getOrNull()?.with(DayOfWeek.MONDAY) ?: return null
+        val back = ChronoUnit.WEEKS.between(from, today.with(DayOfWeek.MONDAY))
+        return if (back in 0..520) -back.toInt() else null
+    }
 }
 
 /**
@@ -122,7 +158,7 @@ internal fun WeekRecapCard(vm: AppViewModel, days: List<DailyMetric>, onOpen: (I
     var shown by remember { mutableStateOf<Triple<Int, List<StoryDay>, String>?>(null) }
     LaunchedEffect(days) {
         shown = withContext(Dispatchers.Default) {
-            listOf(0, -1).firstNotNullOfOrNull { week -> loadStory(vm, week, scale).let { (cards, digest) -> if (cards.isEmpty()) null else Triple(week, cards, digest.weekStart) } }
+            listOf(0, -1).firstNotNullOfOrNull { week -> loadStory(vm.repo, vm.activeStrapId, week, scale).let { (cards, digest) -> if (cards.isEmpty()) null else Triple(week, cards, digest.weekStart) } }
         }
     }
     val (week, cards, weekStart) = shown ?: return
@@ -162,22 +198,35 @@ private fun PageDots(count: Int, at: Int) {
     }
 }
 
-/** The card that opens the story, with what is in it. */
+/** The card that opens the story, built like the week's scores above it: the first story, its day, its number. */
 @Composable
-fun StoryEntry(modifier: Modifier = Modifier, onOpen: () -> Unit) {
+internal fun StoryEntry(vm: AppViewModel, weekOffset: Int, onOpen: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     var bounds by remember { mutableStateOf<Rect?>(null) }
-    Row(
-        modifier.trackBounds { bounds = it }.liquidPress(press).aura(Aura.Orchid, radius = Metrics.cardRadius)
+    val scale = UnitPrefs.effortScale(LocalContext.current)
+    var first by remember { mutableStateOf<Pair<StoryDay, String>?>(null) }
+    LaunchedEffect(weekOffset) {
+        first = withContext(Dispatchers.Default) { loadStory(vm.repo, vm.activeStrapId, weekOffset, scale).let { (cards, digest) -> cards.firstOrNull()?.to(digest.weekStart) } }
+    }
+    Column(
+        Modifier.fillMaxWidth().trackBounds { bounds = it }.liquidPress(press).aura(Aura.Orchid, radius = Metrics.cardRadius)
             .clickable(press, indication = null, role = Role.Button) { CardMorph.tap(bounds, Aura.Orchid); onOpen() }
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 22.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(uiString(R.string.story_title), style = NoopType.headline, color = Color.White)
-            Text(uiString(R.string.story_inside), style = NoopType.footnote, color = Color.White.copy(alpha = 0.85f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(uiString(R.string.story_title), style = AuraType.cardTitle, color = Color.White)
+                Text(
+                    first?.let { (d, week) -> uiString(d.kind.titleRes) + "\n" + weekDays(week, TextStyle.FULL)[d.index] } ?: uiString(R.string.story_inside),
+                    style = NoopType.footnote, color = Color.White.copy(alpha = 0.85f), minLines = 2,
+                )
+            }
+            Text(first?.let { (d, _) -> d.kind.format(scale)(d.value) }.orEmpty(), style = AuraType.dot(46f), color = Color.White, maxLines = 1)
+            Icon(Icons.Filled.ChevronRight, null, tint = Color.White, modifier = Modifier.size(24.dp))
         }
-        Icon(Icons.Filled.ChevronRight, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+            first?.let { (d, _) -> dotProgress(0f, size.width, size.height / 2, 44, (d.value / d.kind.top()).toFloat()) }
+        }
     }
 }
 
@@ -187,25 +236,34 @@ fun StoryEntry(modifier: Modifier = Modifier, onOpen: () -> Unit) {
 fun WeeklyStoryScreen(vm: AppViewModel, weekOffset: Int, onClose: () -> Unit) {
     val scale = UnitPrefs.effortScale(LocalContext.current)
     var story by remember { mutableStateOf<Pair<List<StoryDay>, WeeklyDigest>?>(null) }
-    LaunchedEffect(weekOffset) { story = loadStory(vm, weekOffset, scale) }
+    LaunchedEffect(weekOffset) { story = loadStory(vm.repo, vm.activeStrapId, weekOffset, scale) }
     val (cards, digest) = story ?: return
     val changes = digest.metrics.filter { it.thisWeek.n > 0 && it.weekOverWeek.previous.n > 0 }
     val count = cards.size + if (changes.isEmpty()) 0 else 1
     val pager = rememberPagerState { count }
     val scope = rememberCoroutineScope()
     val last = pager.currentPage >= count - 1
+    val context = LocalContext.current
+    var pages by remember { mutableStateOf<Rect?>(null) }
+    val side = 16.dp
+    val sidePx = with(LocalDensity.current) { side.toPx() }
     Column(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(uiString(R.string.story_title), style = AuraType.screenTitle, color = Palette.textPrimary)
                 Text(weekRangeLabel(digest), style = NoopType.subhead, color = Palette.textSecondary)
             }
+            if (count > 0) RoundButton(Icons.Filled.IosShare, uiString(R.string.story_share), Modifier.padding(end = 10.dp)) {
+                val card = pages?.let { Rect(it.left + sidePx, it.top, it.right - sidePx, it.bottom) }
+                val picture = card?.let { RecapShare.picture(context, it, uiString(R.string.story_title), weekRangeLabel(digest)) }
+                scope.launch { RecapShare.share(context, picture, digest.weekStart) }
+            }
             RoundButton(Icons.Filled.Close, uiString(R.string.story_close)) { onClose() }
         }
         if (count == 0) {
             Text(uiString(R.string.story_empty), style = NoopType.body, color = Palette.textSecondary, modifier = Modifier.weight(1f).padding(24.dp))
         } else {
-            HorizontalPager(pager, Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { page ->
+            HorizontalPager(pager, Modifier.weight(1f).onGloballyPositioned { pages = it.boundsInWindow() }, contentPadding = PaddingValues(horizontal = side), pageSpacing = 12.dp) { page ->
                 if (page < cards.size) StoryCard(cards[page], digest.weekStart, scale) else ChangeCard(changes, scale)
             }
             PageDots(count, pager.currentPage)

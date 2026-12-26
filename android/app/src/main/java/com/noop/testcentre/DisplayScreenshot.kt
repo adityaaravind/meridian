@@ -4,8 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.PixelCopy
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Captures the current screen as PNG bytes for the Display & Performance test mode's export bundle
@@ -25,21 +30,33 @@ object DisplayScreenshot {
     /**
      * Capture the current Activity's decor view as PNG bytes, or null if there is no Activity / the draw
      * failed. Called on the main thread (the Report button tap path), so it can draw the view directly.
-     * Drawing the decor view into a software Bitmap shows exactly what is on screen (including the
-     * possibly-broken frame the user is reporting), with no async PixelCopy round-trip.
+     * The pixels come from the window itself, so they are exactly what is on screen (including the
+     * possibly-broken frame the user is reporting).
      */
     fun capturePNG(context: Context): ByteArray? = runCatching {
-        val activity = context.findActivity() ?: return null
-        val view = activity.window?.decorView ?: return null
-        val w = view.width
-        val h = view.height
-        if (w <= 0 || h <= 0) return null
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
+        val bitmap = screen(context) ?: return null
         val out = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         bitmap.recycle()
         out.toByteArray()
+    }.getOrNull()
+
+    /**
+     * What is on screen, or the part of it inside [area] (in window pixels). Null when it can't be read.
+     * Not `View.draw` into a software bitmap: that throws on the shader the cards are drawn with.
+     */
+    fun screen(context: Context, area: Rect? = null): Bitmap? = runCatching {
+        val window = context.findActivity()?.window ?: return null
+        val from = Rect(0, 0, window.decorView.width, window.decorView.height)
+        if (area != null && !from.intersect(area)) return null
+        val bitmap = Bitmap.createBitmap(from.width(), from.height(), Bitmap.Config.ARGB_8888)
+        val thread = HandlerThread("screen copy").apply { start() }
+        try {
+            val done = CountDownLatch(1)
+            var result = PixelCopy.ERROR_TIMEOUT
+            PixelCopy.request(window, from, bitmap, { result = it; done.countDown() }, Handler(thread.looper))
+            bitmap.takeIf { done.await(2, TimeUnit.SECONDS) && result == PixelCopy.SUCCESS }
+        } finally { thread.quitSafely() }
     }.getOrNull()
 
     /** Walk the ContextWrapper chain to the hosting Activity, or null (e.g. an application context). */

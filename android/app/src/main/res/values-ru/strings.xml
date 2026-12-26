@@ -2991,8 +2991,8 @@
     <string name="say_try">Прислать одно сейчас</string>
     <string name="say_morning">Утром</string>
     <string name="say_morning_note">Ваша ночь в одной строке, как только браслет синхронизируется.</string>
-    <string name="say_nudge">Днём</string>
-    <string name="say_nudge_note">Не больше одного и только если что-то осталось сделать.</string>
+    <string name="say_nudge">Раз в день</string>
+    <string name="say_nudge_note">Не больше одного: после обеда, а в выходные в полдень. В воскресенье это история недели.</string>
     <string name="say_workout">После тренировки</string>
     <string name="say_workout_note">Усилие, время и пульс.</string>
     <string name="say_effort">Когда вы достигли цели дня</string>
@@ -3052,7 +3052,7 @@
     <string name="nt_buzz_2">Два раза</string>
     <string name="nt_buzz_3">Три раза</string>
     <string name="nt_buzz_long">Долго</string>
-    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Раз в день Meridian спрашивает у GitHub номер последней версии и оставляет заметку в «Обновлениях», если есть новая. О вас ничего не отправляется, и ничего не устанавливается.</string>
+    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Раз в день Meridian спрашивает у GitHub номер последней версии. Если есть новая, вы получаете уведомление и сообщение при открытии приложения. О вас ничего не отправляется, и ничего не устанавливается.</string>
     <string name="hs_connect">Сначала подключите браслет.</string>
     <string name="hs_running">Держите запястье расслабленным и неподвижным.</string>
     <string name="hs_done">Готово. Сохраните, чтобы видеть в трендах.</string>
@@ -3061,6 +3061,16 @@
     <string name="hs_left">осталось %1$d с · Ударов: %2$d</string>
     <string name="upd_new_title">Что нового в Meridian %1$s</string>
     <string name="upd_new_body">Вышла версия Meridian %1$s. Нажмите, чтобы узнать, что изменилось.</string>
+    <string name="update_now">Обновить</string>
+    <string name="update_have">У вас %1$s.</string>
+    <string name="update_tap">Нажмите, чтобы узнать, что нового.</string>
+    <string name="cl_102_title">Сообщает об обновлениях</string>
+    <string name="cl_102_tell">Когда выходит новый Meridian, вы получаете уведомление и сообщение при открытии приложения. Это можно отключить в настройках.</string>
+    <string name="story_share_failed">Не удалось создать картинку. Попробуйте ещё раз.</string>
+    <string name="cl_102_story">Кнопка «Поделиться» в истории недели теперь работает: она делает картинку открытой карточки. Карточка в «Трендах» показывает первую историю.</string>
+    <string name="say_week">Ваша неделя готова</string>
+    <string name="say_week_fact">%1$s: %2$s, %3$s. Откройте историю недели и поделитесь ею.</string>
+    <string name="cl_102_notes">В выходные заметка дня приходит в полдень, а в воскресенье это история недели. На уведомлениях теперь знак Meridian.</string>
     <string name="cl_101_title">Работает рядом с NOOP</string>
     <string name="cl_101_name">Собственное имя в Android. Телефон с NOOP отказывался ставить Meridian, потому что у обоих приложений было одно внутреннее имя.</string>
     <string name="cl_101_move">Переходите с 1.0 или беты? В старом приложении откройте «Настройки», «Резервная копия и восстановление» и сделайте экспорт. Импортируйте файл здесь, проверьте данные и заново выберите папку для копий. Только потом удалите старое приложение.</string>

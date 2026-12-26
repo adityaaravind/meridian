@@ -66,6 +66,11 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(AppLanguagePrefs.wrap(newBase))
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        StoryLink.take(intent)
+    }
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             // Permission results flow back into the BLE client's own runtime checks;
@@ -93,6 +98,7 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        StoryLink.take(intent)
         // Load the saved "Card transparency" so every frosted card renders at the chosen opacity from launch.
         CardAppearance.init(this)
 
@@ -1600,11 +1606,13 @@ fun NoopRoot() {
     // requestSync(FOREGROUND) is a safe no-op when nothing's connected/bonded yet (e.g. during
     // onboarding), so this is placed above the onboarding gate rather than duplicated below them.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var opened by remember { mutableStateOf(0) }
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, appViewModel) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 appViewModel.ble.onForeground()
                 com.noop.notif.Nudge.opened(context)
+                opened++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1623,18 +1631,21 @@ fun NoopRoot() {
     // bell in the Today header surfaces it; the inbox row deep-links to the full changelog read.
     LaunchedEffect(onboarded) {
         if (onboarded) UpdateStore.from(context).seedWhatsNewIfNeeded()
+    }
+
+    // Each time the app comes to the front, not only at launch: with the strap connected, one launch can last for days.
+    var newVersion by remember { mutableStateOf<com.noop.update.UpdateCheck.Result.Available?>(null) }
+    LaunchedEffect(onboarded, opened) {
         // #1659: a sideloaded build has no store to update it, so the most NOOP can do is NOTICE a
         // release and say so in the same inbox. On by default and switchable off in Settings — see
-        // UpdateAvailability.DEFAULT_ENABLED.
+        // UpdateAvailability.DEFAULT_ENABLED. A newer version also comes up over the page, below.
         //
         // Gated on onboarding: a default-on check must not reach the network during first run.
         //
-        // No re-entrancy guard here, unlike the Swift twin's `inFlight`: LaunchedEffect does not re-run on
-        // recomposition, only when its key changes, so this cannot fire twice for one launch. `.onAppear`
-        // gives no such promise, which is why the Swift side needs the flag. Moving this call anywhere
-        // that re-runs (a plain composable body, a keyless effect) would need the guard back.
+        // `runIfDue` lets one check run at a time, so opening the app twice in a row asks GitHub once.
         if (onboarded) {
             com.noop.update.UpdateWatch.runIfDue(context, BuildConfig.VERSION_NAME)
+            newVersion = com.noop.update.UpdateWatch.toAsk(context, BuildConfig.VERSION_NAME)
         }
     }
 
@@ -1680,5 +1691,7 @@ fun NoopRoot() {
                 )
             }
         }
+    } else newVersion?.let {
+        UpdateDialog(it) { com.noop.update.UpdateWatch.later(context, it.version); newVersion = null }
     }
 }

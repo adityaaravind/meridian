@@ -1,5 +1,22 @@
 # Meridian changelog
 
+## 1.0.2 (December 2026)
+
+Installs over 1.0.1, and your data stays.
+
+**New**
+- When a new Meridian is out, you get a notification, and a message when you open the app. "Update" opens the release page.
+  "Not now" is good for three days. The app asks GitHub once a day, also when it is closed. "Check automatically" in
+  Settings switches all of it off.
+- The day's note comes at midday on weekends. On Sunday it is your weekly story, and a tap opens it.
+- The weekly story card in Trends shows the first story, its day and its number.
+
+**Fixed**
+- Sharing the weekly story did nothing. The button is now on the story itself and makes a picture of the card you see. The
+  screenshot in a bug report had the same fault.
+- Notifications showed NOOP's heart. They now carry the Meridian mark.
+- The day's note could replace a battery warning, because both used the same number.
+
 ## 1.0.1 (December 2026)
 
 **Fixed**

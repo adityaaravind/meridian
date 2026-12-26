@@ -4,53 +4,51 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.view.View
+import android.graphics.Paint
+import android.graphics.RectF
 import android.widget.Toast
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toAndroidRect
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.core.content.FileProvider
+import com.noop.R
+import com.noop.testcentre.DisplayScreenshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/**
- * Share the weekly-recap card as a PNG. The image sibling of [RouteExportShare] / [TrendsReportShare]; the
- * Swift twin is `TrendsReportRenderer.exportPNG`.
- *
- * Capture uses the app's established [com.noop.testcentre.DisplayScreenshot] technique — draw the Compose
- * host [View] into a software Bitmap (no Compose-1.7 `GraphicsLayer` API, which this Compose 1.6.8 build
- * lacks) — then crop to the card's on-screen bounds. The card sits on the screen's `surfaceBase`, so the
- * crop is already opaque.
- */
+/** Shares a card of the weekly story as a PNG. */
 object RecapShare {
+    private const val ADDRESS = "github.com/adityaaravind/meridian"
 
-    /** Draw [view] (the Compose host) and crop to [bounds] (the card, in the view's coordinate space).
-     *  Returns null on any failure. Runs on the main thread — cheap for a single tap. */
-    fun captureCropped(view: View, bounds: Rect): Bitmap? = runCatching {
-        if (view.width <= 0 || view.height <= 0) return null
-        val full = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(full))
-        // Crop the INTERSECTION of the card with the view — if the card is partially scrolled off, this
-        // captures only its visible part instead of over-running past its edge into content below.
-        val left = bounds.left.toInt().coerceIn(0, full.width)
-        val top = bounds.top.toInt().coerceIn(0, full.height)
-        val right = bounds.right.toInt().coerceIn(left, full.width)
-        val bottom = bounds.bottom.toInt().coerceIn(top, full.height)
-        val w = right - left
-        val h = bottom - top
-        if (w < 1 || h < 1) return null
-        val cropped = Bitmap.createBitmap(full, left, top, w, h)
-        if (cropped !== full) full.recycle()
-        cropped
-    }.getOrNull()
+    /** The card inside [bounds] (in window pixels) on an upright 9:16 picture, the size a story post has. Null when the screen can't be read. */
+    fun picture(context: Context, bounds: Rect, title: String, dates: String): Bitmap? {
+        val card = DisplayScreenshot.screen(context, bounds.roundToIntRect().toAndroidRect()) ?: return null
+        val out = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Palette.surfaceBase.toArgb())
+        fun write(text: String, size: Float, y: Float, color: Color) = canvas.drawText(text, 104f, y, AuraFonts.paint(context, size, color))
+        write(title, 68f, 158f, Palette.textPrimary)
+        write(dates, 40f, 216f, Palette.textSecondary)
+        val scale = minOf(936f / card.width, 1530f / card.height)
+        val left = (1080 - card.width * scale) / 2
+        canvas.drawBitmap(card, null, RectF(left, 264f, left + card.width * scale, 264f + card.height * scale), Paint(Paint.FILTER_BITMAP_FLAG))
+        write("Meridian", 48f, 1862f, Palette.textPrimary)
+        val address = AuraFonts.paint(context, 26f, Palette.textSecondary)
+        canvas.drawText(ADDRESS, 976f - address.measureText(ADDRESS), 1860f, address)
+        return out
+    }
 
-    suspend fun share(context: Context, bitmap: Bitmap, anchorDay: String) {
+    suspend fun share(context: Context, bitmap: Bitmap?, week: String) {
         runCatching {
-            val filename = "meridian-recap-$anchorDay.png"
+            val filename = "meridian-week-$week.png"
             // Encode + write off the main thread — never block the UI on bitmap compression or file IO.
             val file = withContext(Dispatchers.IO) {
                 val bytes = ByteArrayOutputStream().use { s ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, s)
+                    bitmap!!.compress(Bitmap.CompressFormat.PNG, 100, s)
                     s.toByteArray()
                 }
                 File(File(context.cacheDir, "recaps").apply { mkdirs() }, filename)
@@ -60,12 +58,12 @@ object RecapShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Meridian weekly recap")
+                putExtra(Intent.EXTRA_SUBJECT, uiString(R.string.story_title))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Share recap"))
+            context.startActivity(Intent.createChooser(send, uiString(R.string.story_share)))
         }.onFailure {
-            Toast.makeText(context, "Couldn't share the recap: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, uiString(R.string.story_share_failed), Toast.LENGTH_LONG).show()
         }
     }
 }

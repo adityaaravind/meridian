@@ -9,6 +9,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.noop.R
 import com.noop.ui.NoopPrefs
+import com.noop.ui.StoryLink
 import com.noop.ui.appLaunchIntent
 import com.noop.ui.uiString
 import java.net.HttpURLConnection
@@ -28,7 +29,8 @@ enum class Moment(val key: String, @StringRes val plain: Int, @ArrayRes val line
     Calm("calm", R.string.say_calm, R.array.wit_calm),
     Journal("journal", R.string.say_journal, R.array.wit_journal),
     Bed("bed", R.string.say_bed, R.array.wit_bed),
-    Away("away", R.string.say_away, R.array.wit_away);
+    Away("away", R.string.say_away, R.array.wit_away),
+    Week("week", R.string.say_week, R.array.wit_week);
 
     companion object {
         /** The bands the Night page uses for the same score. */
@@ -68,7 +70,8 @@ object Wit {
         val file = JSONObject(raw ?: return emptyMap())
         val age = today.toEpochDay() - LocalDate.parse(file.getString("day")).toEpochDay()
         if (age !in -1..MAX_AGE_DAYS) return emptyMap()
-        val lines = file.getJSONObject("lines")
+        // "lines" is what versions up to 1.0.1 read, and it tells them about the update.
+        val lines = file.optJSONObject("fresh") ?: file.getJSONObject("lines")
         Moment.entries.mapNotNull { m -> lines.optString(m.key).takeIf(::fits)?.let { m.key to it } }.toMap()
     }.getOrDefault(emptyMap())
 
@@ -100,18 +103,22 @@ internal object Say {
     private const val SILENT = "noop_scheduled_reports"
     private const val HEARD = "noop_nudge"
 
-    /** False when notifications are off, so the caller can try again later instead of counting it as said. */
-    fun post(context: Context, id: Int, title: String, body: String, heard: Boolean = false): Boolean {
+    /**
+     * False when notifications are off, so the caller can try again later instead of counting it as said.
+     * With [story], the Monday of a week, a tap opens the story of that week.
+     */
+    fun post(context: Context, id: Int, title: String, body: String, heard: Boolean = false, story: String? = null): Boolean {
         val notes = context.getSystemService(NotificationManager::class.java)
         if (!notes.areNotificationsEnabled()) return false
         return runCatching {
             val channel = if (heard) NotificationChannel(HEARD, uiString(R.string.say_nudge), NotificationManager.IMPORTANCE_DEFAULT)
                 else NotificationChannel(SILENT, uiString(R.string.say_title), NotificationManager.IMPORTANCE_LOW)
             notes.createNotificationChannel(channel)
-            val open = PendingIntent.getActivity(context, 3, appLaunchIntent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // Its own number for the story: two intents that differ only in their extras would share one.
+            val open = PendingIntent.getActivity(context, if (story == null) 3 else 8, appLaunchIntent(context).putExtra(StoryLink.EXTRA, story), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             notes.notify(
                 id,
-                NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(title).setContentText(body)
+                NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_meridian).setContentTitle(title).setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body)).setContentIntent(open).setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_STATUS).build(),
             )

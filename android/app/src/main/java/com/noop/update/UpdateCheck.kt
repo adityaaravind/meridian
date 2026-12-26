@@ -86,7 +86,8 @@ object UpdateCheck {
      *  "Downloads"/footer boilerplate, strip the heaviest markdown markers, and cap the length. */
     fun cleanNotes(body: String): String {
         var s = body.substringBefore("Downloads")
-        for (marker in listOf("**", "## ", "# ")) s = s.replace(marker, "")
+        s = s.replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")   // a link reads as its words
+        for (marker in listOf("**", "## ", "# ", "`")) s = s.replace(marker, "")
         s = s.trim()
         return if (s.length > 700) s.take(700).trim() + "…" else s
     }

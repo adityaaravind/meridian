@@ -20,7 +20,10 @@ import com.noop.ui.resolveTodayRow
 import com.noop.ui.stepGoal
 import com.noop.ui.uiString
 import com.noop.ui.waterDay
+import com.noop.ui.storyNote
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -30,14 +33,19 @@ import kotlinx.coroutines.launch
 /** What is known in the afternoon. [walk] and [water] are how much of the day's aim is done, null when it cannot be said. */
 internal class Afternoon(val awayDays: Int, val walk: Double?, val water: Double?, val calm: Boolean, val written: Boolean)
 
-/** One note in the afternoon at most, about something today's plan still has open. Nothing open means no note. */
+/**
+ * One note a day at most, about something today's plan still has open. Nothing open means no note, and on a Sunday
+ * it is the story of the week instead. On weekends it comes at midday: in a trial with 1,255 people that was when a
+ * notification brought the most of them back (Bidargaddi et al. 2018, doi 10.2196/10123).
+ */
 object Nudge {
     private const val ON = "say.nudge"
     private const val LAST = "say.lastNudge"
     private const val OPENED = "say.openedMs"
-    private const val NOTE = 4211
+    private const val NOTE = 4221
     private const val REQUEST = 7420
-    private val AT = LocalTime.of(17, 30)
+    private val WORKDAY = LocalTime.of(17, 30)
+    private val WEEKEND = LocalTime.of(12, 30)
 
     /** After this long without opening the app the note is about coming back, on these days only, then it stops for good. */
     private val AWAY_DAYS = setOf(2, 5, 14)
@@ -66,6 +74,11 @@ object Nudge {
         return if (open.isEmpty()) null else open[Math.floorMod(today.toEpochDay(), open.size.toLong()).toInt()]
     }
 
+    private fun weekend(day: LocalDate) = day.dayOfWeek >= DayOfWeek.SATURDAY
+
+    internal fun next(now: LocalDateTime): LocalDateTime =
+        listOf(now.toLocalDate(), now.toLocalDate().plusDays(1)).map { it.atTime(if (weekend(it)) WEEKEND else WORKDAY) }.first { it > now }
+
     /** Runs at every app start, which includes after a boot. An alarm that is still waiting is left alone. */
     fun ensureScheduled(context: Context) {
         if (on(context) && intent(context, PendingIntent.FLAG_NO_CREATE) == null) schedule(context)
@@ -79,8 +92,7 @@ object Nudge {
         val fire = intent(context, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
         alarms.cancel(fire)
         if (!on(context)) return fire.cancel()
-        val day = if (LocalTime.now() < AT) LocalDate.now() else LocalDate.now().plusDays(1)
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, day.atTime(AT).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), fire)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(LocalDateTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), fire)
     }
 
     internal suspend fun fire(context: Context) {
@@ -104,8 +116,16 @@ object Nudge {
             walk = steps?.let { it / goal.toDouble() },
             water = if (logsWater) drunk / waterGoal else null,
             calm = Practice.entries.any { (PracticeStore.minutesByDay(repo, it)[day] ?: 0.0) > 0 },
-            written = repo.journal(JOURNAL_DEVICE_ID, day, day).isNotEmpty(),
+            // At midday there is no day to write down yet.
+            written = weekend(LocalDate.now()) || repo.journal(JOURNAL_DEVICE_ID, day, day).isNotEmpty(),
         )
+        if (LocalDate.now().dayOfWeek == DayOfWeek.SUNDAY && a.awayDays < AWAY_DAYS.min()) {
+            val story = storyNote(context, repo, app.activeDeviceId)
+            if (story != null) {
+                Say.post(context, NOTE, Wit.title(context, Moment.Week), story.second, heard = true, story = story.first)
+                return
+            }
+        }
         val m = choose(a, Moment.entries.firstOrNull { it.key == prefs.getString(LAST, null) }, LocalDate.now()) ?: return
         val fact = when (m) {
             Moment.Walk -> uiString(R.string.say_walk_fact, "%,d".format(steps), "%,d".format(goal))

@@ -46,4 +46,9 @@
         <item>Haben wir etwas Falsches gesagt?</item>
         <item>Es ist still hier. Zu still.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Deine Woche will eine Fortsetzung.</item>
+        <item>Wochenrückblick. Ganz ohne Popcorn.</item>
+        <item>Eine Woche geschafft. Hier der Beweis.</item>
+    </string-array>
 </resources>

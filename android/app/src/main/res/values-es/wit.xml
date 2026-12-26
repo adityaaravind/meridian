@@ -46,4 +46,9 @@
         <item>¿Hemos dicho algo malo?</item>
         <item>Esto está tranquilo. Demasiado.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Tu semana pide una segunda parte.</item>
+        <item>Resumen semanal. Sin palomitas.</item>
+        <item>Una semana hecha. Aquí las pruebas.</item>
+    </string-array>
 </resources>

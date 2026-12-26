@@ -102,7 +102,7 @@ object WindDownScheduler {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_heart)
+                .setSmallIcon(R.drawable.ic_stat_meridian)
                 .setContentTitle(Wit.title(context, Moment.Bed))
                 .setContentText(uiString(R.string.say_bed_fact))
                 .setContentIntent(open)

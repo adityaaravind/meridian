@@ -1,7 +1,9 @@
 package com.noop.notif
 
 import java.io.File
+import com.noop.ui.StoryLink
 import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +32,11 @@ class WitTest {
         assertTrue(Wit.parse(raw, day.plusDays(4)).isEmpty())
         assertTrue(Wit.parse(raw, day.minusDays(2)).isEmpty())
         listOf(null, "", "[]", "{}", "<html>", """{"day":"soon","lines":{}}""").forEach { assertTrue(Wit.parse(it, day).isEmpty()) }
+    }
+
+    @Test fun theLineForOldVersionsIsNotForThisOne() {
+        val raw = """{"day":"2026-12-24","lines":{"calm":"A new Meridian is out: see Updates"},"fresh":{"calm":"Your shoulders are near your ears."}}"""
+        assertEquals(mapOf("calm" to "Your shoulders are near your ears."), Wit.parse(raw, day))
     }
 
     @Test fun everyBuiltInLineKeepsTheSameRules() {
@@ -69,5 +76,21 @@ class WitTest {
         val said = (2..60).filter { Nudge.choose(at(away = it, walk = 0.1), null, day) != null }
         assertEquals(listOf(2, 5, 14), said)
         assertEquals(Moment.Away, Nudge.choose(at(away = 5), Moment.Away, day))
+    }
+
+    @Test fun theNoteComesInTheAfternoonAndAtMiddayOnWeekends() {
+        fun next(s: String) = Nudge.next(LocalDateTime.parse(s)).toString()
+        assertEquals("2026-12-24T17:30", next("2026-12-24T09:00"))   // a Thursday
+        assertEquals("2026-12-25T17:30", next("2026-12-24T17:30"))
+        assertEquals("2026-12-26T12:30", next("2026-12-25T18:00"))
+        assertEquals("2026-12-27T12:30", next("2026-12-26T12:30:01"))
+        assertEquals("2026-12-28T17:30", next("2026-12-27T13:00"))
+    }
+
+    @Test fun aStoryLinkOpensOnlyAWeekThatCanExist() {
+        val monday = LocalDate.parse("2026-12-28")
+        assertEquals(0, StoryLink.offset("2026-12-28", monday))
+        assertEquals(-1, StoryLink.offset("2026-12-21", monday))
+        listOf(null, "", "soon", "2027-01-04", "1900-01-01").forEach { assertNull(StoryLink.offset(it, monday)) }
     }
 }

@@ -23,16 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalView
-import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
@@ -165,6 +158,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenStory: (Int) -> Unit = {}) {
         item {
             Column(modifier = Modifier.staggeredAppear(index = 0)) {
                 WeeklyDigestNav(
+                    vm = vm,
                     days = days,
                     weekOffset = weekOffset,
                     minWeekOffset = minWeekOffset,
@@ -297,6 +291,7 @@ private fun minWeekOffset(days: List<DailyMetric>): Int {
  */
 @Composable
 private fun WeeklyDigestNav(
+    vm: AppViewModel,
     days: List<DailyMetric>,
     weekOffset: Int,
     minWeekOffset: Int,
@@ -316,11 +311,6 @@ private fun WeeklyDigestNav(
     val digest = remember(days, anchorDay, scale, restByDay) {
         buildWeeklyDigest(days, anchorDay, effortDisplayFactor(scale), restByDay)
     }
-    // "Share recap" capture: track the card's on-screen bounds, then draw the Compose host view + crop
-    // (RecapShare.captureCropped) — the Compose-1.7 GraphicsLayer capture API isn't in this 1.6.8 build.
-    val scope = rememberCoroutineScope()
-    val hostView = LocalView.current
-    var cardBounds by remember { mutableStateOf<Rect?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WeekNavBar(weekOffset, minWeekOffset, weekRangeLabel(digest), onStep)
@@ -330,14 +320,8 @@ private fun WeeklyDigestNav(
                 body = stringResource(R.string.trends_no_readings_body),
             )
         } else {
-            Box(modifier = Modifier.onGloballyPositioned { cardBounds = it.boundsInRoot() }) { WeekStack(digest, scale) }
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), verticalAlignment = Alignment.CenterVertically) {
-                StoryEntry(Modifier.weight(1f)) { onOpenStory(weekOffset) }
-                RoundButton(Icons.Filled.IosShare, uiString(R.string.story_share), size = 66.dp) {
-                    val bmp = cardBounds?.let { RecapShare.captureCropped(hostView, it) }
-                    if (bmp != null) scope.launch { RecapShare.share(context, bmp, anchorDay) }
-                }
-            }
+            WeekStack(digest, scale)
+            StoryEntry(vm, weekOffset) { onOpenStory(weekOffset) }
         }
     }
 }

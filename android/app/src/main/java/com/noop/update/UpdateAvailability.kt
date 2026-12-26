@@ -1,5 +1,12 @@
 package com.noop.update
 
+import android.app.NotificationManager
+import android.content.Context
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
 /**
  * When may NOOP look for a newer release on its own, and when is that worth telling the user about?
  *
@@ -10,9 +17,9 @@ package com.noop.update
  * looking, which is exactly the state the issue describes. Android sideloads share the problem, minus the
  * seven-day re-sign.
  *
- * So the most the app can honestly do is NOTICE and SAY SO. It posts into the Updates inbox the app
- * already has, which means no new surface and no interruption: the bell picks up an unread row, the same
- * way What's New does after an update.
+ * So the most the app can honestly do is NOTICE and SAY SO. It posts into the Updates inbox, and on
+ * Android it also asks when the app is opened ([shouldAsk]) and sends one notification per version when
+ * [UpdateWorker] finds it first.
  *
  * Swift twin: `UpdateAvailability`.
  */
@@ -72,6 +79,14 @@ object UpdateAvailability {
         return latest != lastPostedVersion
     }
 
+    /** After "Not now" the same version is left alone this long. A newer one asks at once. */
+    const val ASK_AGAIN_MS = 3L * CHECK_INTERVAL_MS
+
+    /** May the message about [latest] come up over the page now? [laterVersion] is the one last answered with "Not now". */
+    fun shouldAsk(latest: String, current: String, laterVersion: String?, laterAtMs: Long, nowMs: Long): Boolean =
+        UpdateCheck.isNewer(latest, current) &&
+            (latest != laterVersion || nowMs < laterAtMs || nowMs - laterAtMs >= ASK_AGAIN_MS)
+
     /**
      * Has the install CAUGHT UP with a version we previously announced?
      *
@@ -123,16 +138,37 @@ object UpdateWatch {
     const val KEY_ENABLED = "updates.autoCheck"
     const val KEY_LAST_CHECKED_AT = "updates.lastCheckedAt"
     const val KEY_LAST_POSTED_VERSION = "updates.lastPostedVersion"
+    private const val KEY_URL = "updates.availableUrl"
+    private const val KEY_NOTES = "updates.availableNotes"
+    private const val KEY_LATER_VERSION = "updates.laterVersion"
+    private const val KEY_LATER_AT = "updates.laterAt"
+    private const val RELEASES = "https://github.com/adityaaravind/meridian/releases/latest"
+    private const val NOTE = 4223
 
-    fun isEnabled(context: android.content.Context): Boolean =
+    /** The app being opened and [UpdateWorker] can ask at the same moment. The second waits and finds the answer. */
+    private val one = Mutex()
+
+    fun isEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_ENABLED, UpdateAvailability.DEFAULT_ENABLED)
 
-    fun setEnabled(context: android.content.Context, on: Boolean) {
+    fun setEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, on).apply()
     }
 
-    private fun prefs(context: android.content.Context) =
-        context.getSharedPreferences(com.noop.ui.NoopPrefs.NAME, android.content.Context.MODE_PRIVATE)
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(com.noop.ui.NoopPrefs.NAME, Context.MODE_PRIVATE)
+
+    /** The newer version to ask about now, or null. Reads only what [runIfDue] kept, so it works offline. */
+    fun toAsk(context: Context, currentVersion: String, nowMs: Long = System.currentTimeMillis()): UpdateCheck.Result.Available? {
+        val p = prefs(context)
+        val latest = p.getString(KEY_LAST_POSTED_VERSION, null) ?: return null
+        val ask = isEnabled(context) &&
+            UpdateAvailability.shouldAsk(latest, currentVersion, p.getString(KEY_LATER_VERSION, null), p.getLong(KEY_LATER_AT, 0L), nowMs)
+        return if (ask) UpdateCheck.Result.Available(latest, p.getString(KEY_URL, null) ?: RELEASES, p.getString(KEY_NOTES, null).orEmpty()) else null
+    }
+
+    fun later(context: Context, version: String) =
+        prefs(context).edit().putString(KEY_LATER_VERSION, version).putLong(KEY_LATER_AT, System.currentTimeMillis()).apply()
 
     /**
      * Run a check if one is due, and post to the inbox if the result is worth saying.
@@ -142,12 +178,18 @@ object UpdateWatch {
      * path: it reports "couldn't check", because there a human is waiting on an answer.
      *
      * [nowMs] is injected so the caller's clock is the only one, and tests need no real one.
+     * [notify] is for a check nobody is looking at: with the app open, the message on the page says it.
+     *
+     * Not cancellable: the day's slot is used up first, so a check cut off halfway would lose the day.
      */
     suspend fun runIfDue(
-        context: android.content.Context,
+        context: Context,
         currentVersion: String,
         nowMs: Long = System.currentTimeMillis(),
-    ) {
+        notify: Boolean = false,
+    ) = withContext(NonCancellable) { one.withLock { check(context, currentVersion, nowMs, notify) } }
+
+    private suspend fun check(context: Context, currentVersion: String, nowMs: Long, notify: Boolean) {
         val p = prefs(context)
         // Runs before every guard below, including the toggle: a stale announcement must not outlive the
         // feature that posted it (see [UpdateAvailability.shouldPruneAnnouncement]).
@@ -158,6 +200,7 @@ object UpdateWatch {
             store.items.filter { it.kind == com.noop.ui.UpdateKind.NEW_VERSION }
                 .forEach { store.remove(it.id) }
             p.edit().remove(KEY_LAST_POSTED_VERSION).apply()
+            context.getSystemService(NotificationManager::class.java).cancel(NOTE)
         }
         if (!UpdateAvailability.shouldCheckNow(
                 enabled = isEnabled(context),
@@ -173,6 +216,7 @@ object UpdateWatch {
         com.noop.notif.Wit.refresh(context)
         val result = runCatching { UpdateCheck.check(currentVersion) }.getOrNull()
         val available = result as? UpdateCheck.Result.Available ?: return
+        p.edit().putString(KEY_URL, available.url).putString(KEY_NOTES, available.notes).apply()
         if (!UpdateAvailability.shouldPost(
                 latest = available.version,
                 current = currentVersion,
@@ -184,11 +228,12 @@ object UpdateWatch {
         // only assembles what it is handed. No sideload sentence on Android: an APK has no seven-day
         // re-sign and no AltStore, so the iOS-only advice would be noise. That is the one place the
         // twins legitimately differ.
+        val title = context.getString(com.noop.R.string.l10n_updates_noop_1s_is_available_05d8ef55, available.version)
+        if (notify) com.noop.notif.Say.post(context, NOTE, title, context.getString(com.noop.R.string.update_tap))
         com.noop.ui.UpdateStore.from(context).post(
             com.noop.ui.UpdateItem(
                 kind = com.noop.ui.UpdateKind.NEW_VERSION,
-                title = context.getString(
-                    com.noop.R.string.l10n_updates_noop_1s_is_available_05d8ef55, available.version),
+                title = title,
                 message = UpdateAvailability.composeMessage(
                     body = context.getString(
                         com.noop.R.string.l10n_updates_youre_on_1s_open_settings_and_35b9e135,

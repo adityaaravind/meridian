@@ -3046,8 +3046,8 @@
     <string name="say_try">现在发一条</string>
     <string name="say_morning">早上</string>
     <string name="say_morning_note">手环同步后，用一句话告诉你昨晚睡得怎样。</string>
-    <string name="say_nudge">下午</string>
-    <string name="say_nudge_note">最多一条，而且只在还有事没做时才发。</string>
+    <string name="say_nudge">每天一次</string>
+    <string name="say_nudge_note">最多一条：平日下午，周末中午。周日是你的每周回顾。</string>
     <string name="say_workout">训练后</string>
     <string name="say_workout_note">负荷、时长和心率。</string>
     <string name="say_effort">达到今天的目标范围时</string>
@@ -3107,7 +3107,7 @@
     <string name="nt_buzz_2">两次</string>
     <string name="nt_buzz_3">三次</string>
     <string name="nt_buzz_long">长震</string>
-    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Meridian 每天向 GitHub 查询一次最新版本号，有新版本时在“更新”里留一条提示。不会发送任何关于你的信息，也从不自动安装。</string>
+    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Meridian 每天向 GitHub 查询一次最新版本号。有新版本时，你会收到通知，打开应用时也会看到提示。不会发送任何关于你的信息，也从不自动安装。</string>
     <string name="hs_connect">请先连接手环。</string>
     <string name="hs_running">手腕放松，保持不动。</string>
     <string name="hs_done">完成。保存后可在趋势中查看。</string>
@@ -3116,6 +3116,16 @@
     <string name="hs_left">还剩 %1$d 秒 · %2$d 次心跳</string>
     <string name="upd_new_title">Meridian %1$s 新功能</string>
     <string name="upd_new_body">Meridian %1$s 来了。点按查看更新内容。</string>
+    <string name="update_now">更新</string>
+    <string name="update_have">当前版本 %1$s。</string>
+    <string name="update_tap">点按查看新内容。</string>
+    <string name="cl_102_title">有更新会告诉你</string>
+    <string name="cl_102_tell">Meridian 有新版本时，你会收到通知，打开应用时也会看到提示。可在设置中关闭。</string>
+    <string name="story_share_failed">无法生成图片，请重试。</string>
+    <string name="cl_102_story">每周回顾里的分享按钮现在可以用了：它会把你看到的卡片做成图片。趋势页的卡片会直接显示第一项。</string>
+    <string name="say_week">你的一周已准备好</string>
+    <string name="say_week_fact">%1$s：%2$s，%3$s。打开每周回顾并分享。</string>
+    <string name="cl_102_notes">周末的每日提示改在中午发送，周日则是你的每周回顾。通知使用 Meridian 标志。</string>
     <string name="cl_101_title">可与 NOOP 同时安装</string>
     <string name="cl_101_name">在 Android 中有了自己的名称。以前两个应用的内部名称相同，装有 NOOP 的手机会拒绝安装 Meridian。</string>
     <string name="cl_101_move">从 1.0 或测试版升级？请在旧应用中打开“设置”里的“备份与恢复”并导出，然后在这里导入该文件，检查数据，并重新选择备份文件夹。完成后再卸载旧应用。</string>

@@ -1,5 +1,6 @@
 package com.noop.update
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,4 +33,6 @@ class UpdateCheckTest {
         assertFalse(UpdateCheck.isNewer("garbage", "1.0-beta"))
         assertFalse(UpdateCheck.isNewer("garbage", "1.39"))   // unparseable → not newer (no false alarm)
     }
+
+    @Test fun notesReadAsPlainWords() = assertEquals("Get meridian.apk, id a.b", UpdateCheck.cleanNotes("**Get** [meridian.apk](https://x.y/z.apk), id `a.b`"))
 }

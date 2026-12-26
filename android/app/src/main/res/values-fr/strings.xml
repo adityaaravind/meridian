@@ -2470,7 +2470,7 @@
     <string name="breathe_connect">Connectez votre bracelet pour sentir chaque souffle par une vibration.</string>
     <string name="workouts_filter">Filtrer</string>
     <string name="story_share">Partager la semaine</string>
-    <string name="story_title">Votre semaine</string>
+    <string name="story_title">Ta semaine</string>
     <string name="story_close">Fermer</string>
     <string name="story_next">Suivant</string>
     <string name="story_done">Terminé</string>
@@ -3079,8 +3079,8 @@
     <string name="say_try">Envoie-m’en une</string>
     <string name="say_morning">Le matin</string>
     <string name="say_morning_note">Ta nuit en une ligne, dès que le bracelet est synchronisé.</string>
-    <string name="say_nudge">L’après-midi</string>
-    <string name="say_nudge_note">Une au plus, et seulement s’il reste quelque chose à faire.</string>
+    <string name="say_nudge">Une fois par jour</string>
+    <string name="say_nudge_note">Une au plus : l’après-midi, et à midi le week-end. Le dimanche, c’est ta semaine.</string>
     <string name="say_workout">Après une séance</string>
     <string name="say_workout_note">Effort, durée et pouls.</string>
     <string name="say_effort">Quand tu atteins la zone du jour</string>
@@ -3140,7 +3140,7 @@
     <string name="nt_buzz_2">Deux fois</string>
     <string name="nt_buzz_3">Trois fois</string>
     <string name="nt_buzz_long">Longue</string>
-    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Une fois par jour, Meridian demande à GitHub le numéro de la dernière version et laisse une note dans Mises à jour s’il y en a une plus récente. Rien sur toi n’est envoyé, et rien n’est jamais installé.</string>
+    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Une fois par jour, Meridian demande à GitHub le numéro de la dernière version. S’il y en a une plus récente, tu reçois une notification et un message à l’ouverture de l’app. Rien sur toi n’est envoyé, et rien n’est jamais installé.</string>
     <string name="hs_connect">Connecte d’abord ton bracelet.</string>
     <string name="hs_running">Garde le poignet détendu et immobile.</string>
     <string name="hs_done">Terminé. Enregistre-le pour le garder dans tes tendances.</string>
@@ -3149,6 +3149,16 @@
     <string name="hs_left">encore %1$d s · %2$d battements</string>
     <string name="upd_new_title">Nouveautés de Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s est arrivé. Touche pour voir ce qui a changé.</string>
+    <string name="update_now">Mettre à jour</string>
+    <string name="update_have">Tu as la %1$s.</string>
+    <string name="update_tap">Touche pour voir les nouveautés.</string>
+    <string name="cl_102_title">Te prévient des mises à jour</string>
+    <string name="cl_102_tell">Quand un nouveau Meridian sort, tu reçois une notification et un message à l’ouverture de l’app. Tu peux le désactiver dans Paramètres.</string>
+    <string name="story_share_failed">L’image n’a pas pu être créée. Réessaie.</string>
+    <string name="cl_102_story">Le bouton de partage de « Ta semaine » fonctionne maintenant : il crée une image de la carte affichée. La carte dans Tendances montre déjà la première.</string>
+    <string name="say_week">Ta semaine est prête</string>
+    <string name="say_week_fact">%1$s : %2$s, %3$s. Ouvre ta semaine et partage-la.</string>
+    <string name="cl_102_notes">La note du jour arrive à midi le week-end, et le dimanche c’est ta semaine. Les notifications portent le symbole de Meridian.</string>
     <string name="cl_101_title">S’installe à côté de NOOP</string>
     <string name="cl_101_name">Un nom à lui dans Android. Un téléphone avec NOOP refusait Meridian, car les deux apps utilisaient le même nom interne.</string>
     <string name="cl_101_move">Tu viens de la 1.0 ou de la bêta ? Dans l’ancienne app, ouvre Paramètres, Sauvegarde et restauration, et exporte. Importe ce fichier ici, vérifie tes données et choisis à nouveau ton dossier de sauvegarde. Ensuite seulement, désinstalle l’ancienne app.</string>

@@ -55,4 +55,10 @@
         <item>It is quiet here. Too quiet.</item>
         <item>Long time no tap.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Your week called. It wants a sequel.</item>
+        <item>Weekly recap. No popcorn needed.</item>
+        <item>Your week, now with bars.</item>
+        <item>You did a week. Here is the evidence.</item>
+    </string-array>
 </resources>

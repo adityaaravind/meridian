@@ -3080,8 +3080,8 @@
     <string name="say_try">Envíame uno ahora</string>
     <string name="say_morning">Por la mañana</string>
     <string name="say_morning_note">Tu noche en una línea, cuando la correa se sincroniza.</string>
-    <string name="say_nudge">Por la tarde</string>
-    <string name="say_nudge_note">Una como mucho, y solo si queda algo por hacer.</string>
+    <string name="say_nudge">Una vez al día</string>
+    <string name="say_nudge_note">Una como mucho: por la tarde, y a mediodía los fines de semana. El domingo es tu semana.</string>
     <string name="say_workout">Después de entrenar</string>
     <string name="say_workout_note">Esfuerzo, tiempo y pulso.</string>
     <string name="say_effort">Cuando alcanzas el rango de hoy</string>
@@ -3141,7 +3141,7 @@
     <string name="nt_buzz_2">Dos veces</string>
     <string name="nt_buzz_3">Tres veces</string>
     <string name="nt_buzz_long">Larga</string>
-    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Una vez al día, Meridian pregunta a GitHub por el número de la última versión y deja una nota en Actualizaciones si hay una más nueva. No se envía nada sobre ti y nunca instala nada.</string>
+    <string name="l10n_settings_screen_once_a_day_noop_asks_github_5683aad3">Una vez al día, Meridian pregunta a GitHub por el número de la última versión. Si hay una más nueva, recibes una notificación y un aviso al abrir la app. No se envía nada sobre ti y nunca instala nada.</string>
     <string name="hs_connect">Conecta primero tu pulsera.</string>
     <string name="hs_running">Mantén la muñeca relajada y quieta.</string>
     <string name="hs_done">Listo. Guárdalo para verlo en tus tendencias.</string>
@@ -3150,6 +3150,16 @@
     <string name="hs_left">quedan %1$d s · %2$d latidos</string>
     <string name="upd_new_title">Novedades de Meridian %1$s</string>
     <string name="upd_new_body">Meridian %1$s ya está aquí. Toca para ver qué ha cambiado.</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_have">Tienes la %1$s.</string>
+    <string name="update_tap">Toca para ver las novedades.</string>
+    <string name="cl_102_title">Te avisa de las novedades</string>
+    <string name="cl_102_tell">Cuando sale un Meridian nuevo, recibes una notificación y un aviso al abrir la app. Puedes desactivarlo en Ajustes.</string>
+    <string name="story_share_failed">No se pudo crear la imagen. Inténtalo de nuevo.</string>
+    <string name="cl_102_story">El botón de compartir de «Tu semana» ya funciona: crea una imagen de la tarjeta que ves. La tarjeta en Tendencias ya muestra lo primero.</string>
+    <string name="say_week">Tu semana está lista</string>
+    <string name="say_week_fact">%1$s: %2$s, %3$s. Abre tu semana y compártela.</string>
+    <string name="cl_102_notes">La nota del día llega a mediodía los fines de semana, y el domingo es tu semana. Las notificaciones llevan el símbolo de Meridian.</string>
     <string name="cl_101_title">Se instala junto a NOOP</string>
     <string name="cl_101_name">Un nombre propio en Android. Un teléfono con NOOP rechazaba Meridian, porque las dos apps usaban el mismo nombre interno.</string>
     <string name="cl_101_move">¿Vienes de la 1.0 o de la beta? En la app antigua, abre Ajustes, Copia de seguridad y restauración, y exporta. Importa ese archivo aquí, revisa tus datos y elige otra vez la carpeta de copias. Solo entonces desinstala la app antigua.</string>

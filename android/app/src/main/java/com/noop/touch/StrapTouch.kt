@@ -380,7 +380,7 @@ object StrapTouch {
         runCatching {
             notes.notify(
                 WATER_NOTE,
-                NotificationCompat.Builder(app, WATER_CHANNEL).setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(uiString(R.string.water_note))
+                NotificationCompat.Builder(app, WATER_CHANNEL).setSmallIcon(R.drawable.ic_stat_meridian).setContentTitle(uiString(R.string.water_note))
                     .setContentText(uiString(R.string.water_note_so_far, waterDay(total, units), waterDay(goal.toDouble(), units))).setContentIntent(open)
                     .addAction(0, uiString(R.string.water_note_cup, waterDrink(HydrationGoal.CUP_ML, units)), cup)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).setTimeoutAfter(water.every * 60_000L).build(),
@@ -488,7 +488,7 @@ object StrapTouch {
         runCatching {
             notes.notify(
                 NOTE,
-                NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat_heart).setContentTitle(uiString(R.string.touch_timer_done))
+                NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat_meridian).setContentTitle(uiString(R.string.touch_timer_done))
                     .setContentIntent(open).setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setTimeoutAfter(120_000).build(),
             )
         }

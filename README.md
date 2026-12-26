@@ -2,18 +2,18 @@
 
 **A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
 
-[![Download Meridian 1.0.1 for Android](https://img.shields.io/badge/Download-Meridian_1.0.1_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk)
+[![Download Meridian 1.0.2 for Android](https://img.shields.io/badge/Download-Meridian_1.0.2_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.2.apk)
 [![Downloads of the app so far, all versions](https://img.shields.io/github/downloads/adityaaravind/meridian/total?style=for-the-badge&label=Downloads&labelColor=16161a&color=e2ff4a)](https://github.com/adityaaravind/meridian/releases)
 
-**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk)** ·
-[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.1.apk) ·
+**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.2.apk)** ·
+[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.2.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
-[![The 30-second Meridian film: a phone turns and shows the pages Now, Night, Move and Mind](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/media/meridian-promo-30s.mp4)
+[![The 30-second Meridian film: a phone turns and shows the pages Now, Night, Move and Mind](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-30s/meridian-promo-30s.mp4)
 
-**[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/media/meridian-promo-30s.mp4)** (9 MB). It shows sample data.
+**[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/film-30s/meridian-promo-30s.mp4)** (9 MB). It shows sample data.
 
-> **Version 1.0.1 is out.** It can be installed on a phone that has NOOP. Coming from 1.0 or the beta? See
+> **Version 1.0.2 is out.** It tells you about new versions, and your weekly story can be shared. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
 > [known limits](#known-limits), and keep a backup.
 
@@ -36,7 +36,9 @@ The changes in each version are listed in [MERIDIAN_CHANGELOG.md](MERIDIAN_CHANG
   when pulse and movement agree, and asked about when it is less clear.
 - **Reconnects by itself** after you walk away, after an app update, and while the phone sleeps. The strap keeps
   its data and hands it over when it is back.
-- **Notifications.** Short lines that can be refreshed once a day.
+- **Notifications.** At most one note a day about what is left to do, and on Sunday your weekly story. Funny or plain.
+- **Weekly story.** Your best night, hardest day and calmest day, each ready to share as a picture.
+- **Tells you about updates** with a notification and a message when you open the app.
 - Nine languages.
 
 ## A tour of the app
@@ -149,9 +151,9 @@ Ask the strap without looking at the phone.
 
 You need Android 8.0 or newer.
 
-1. Download [meridian-1.0.1.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.1.apk) for your
+1. Download [meridian-1.0.2.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.2.apk) for your
    strap. To look around without a strap, take
-   [meridian-demo-1.0.1.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.1.apk). All versions
+   [meridian-demo-1.0.2.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.2.apk). All versions
    are under [Releases](https://github.com/adityaaravind/meridian/releases).
 2. Open the file. Android asks you to allow installs from your browser or file manager.
 3. Close the official WHOOP app, then follow the setup.
@@ -162,15 +164,16 @@ other one.
 ### "App not installed"
 
 Meridian 1.0 and 1.0-beta used the same internal name as NOOP, with a different signature. Android refuses that, so they
-could not be installed on a phone that has NOOP. Take 1.0.1: it has a name of its own. You do not need to remove NOOP.
+could not be installed on a phone that has NOOP. Take the newest version: since 1.0.1 it has a name of its own. You do not need to remove NOOP.
 
 ### Moving from 1.0 or the beta
 
-Android treats 1.0.1 as a new app, so it does not update the old one and starts empty. Your data moves with a backup:
+Android treats 1.0.1 and later as a new app, so it does not update the old one and starts empty. (From 1.0.1, just install
+the new version over it: your data stays.) Your data moves with a backup:
 
 1. In the old app, open Settings, Backup & restore, and tap **Export**. Then force stop the old app in Android's
    settings, so that it does not take new readings from the strap.
-2. Install 1.0.1 and open it. In Settings, Backup & restore, tap **Import** and choose the file.
+2. Install the newest version and open it. In Settings, Backup & restore, tap **Import** and choose the file.
 3. Check that your nights and workouts are there.
 4. Choose your backup folder again. The daily backup needs it.
 5. Only now uninstall the old app. That deletes its data.

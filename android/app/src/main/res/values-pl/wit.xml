@@ -46,4 +46,9 @@
         <item>Czy padło coś nie tak?</item>
         <item>Cicho tu. Za cicho.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Twój tydzień prosi o ciąg dalszy.</item>
+        <item>Skrót tygodnia. Popcorn zbędny.</item>
+        <item>Tydzień zaliczony. Oto dowody.</item>
+    </string-array>
 </resources>

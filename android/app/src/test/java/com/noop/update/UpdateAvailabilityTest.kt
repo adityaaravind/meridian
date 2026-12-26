@@ -130,4 +130,18 @@ class UpdateAvailabilityTest {
     fun `compose treats blank notes as none`() {
         assertEquals("A.", UpdateAvailability.composeMessage("A.", null, "   \n  "))
     }
+
+    // --- when it asks over the page ---
+
+    @Test
+    fun `not now is good for three days, and only for that version`() {
+        val t = 1_000_000_000L
+        fun ask(latest: String, now: Long) = UpdateAvailability.shouldAsk(latest, "1.0.2", "1.0.3", t, now)
+        assertTrue(UpdateAvailability.shouldAsk("1.0.3", "1.0.2", null, 0L, t))
+        assertFalse(ask("1.0.3", t + UpdateAvailability.ASK_AGAIN_MS - 1))
+        assertTrue(ask("1.0.3", t + UpdateAvailability.ASK_AGAIN_MS))
+        assertTrue(ask("1.0.4", t + 1))
+        assertFalse("already installed", ask("1.0.2", t + UpdateAvailability.ASK_AGAIN_MS))
+        assertTrue("clock set back", ask("1.0.3", t - 1))
+    }
 }

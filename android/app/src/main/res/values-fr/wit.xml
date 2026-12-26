@@ -46,4 +46,9 @@
         <item>On a dit quelque chose de mal ?</item>
         <item>C’est calme ici. Trop calme.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Ta semaine réclame une suite.</item>
+        <item>Résumé de la semaine. Sans popcorn.</item>
+        <item>Une semaine de faite. Voici la preuve.</item>
+    </string-array>
 </resources>

@@ -13,7 +13,9 @@ import pathlib
 import re
 
 LINES = pathlib.Path(__file__).with_name("lines.txt")
-MOMENTS = ["good_night", "okay_night", "rough_night", "walk", "water", "calm", "journal", "bed", "away"]
+MOMENTS = ["good_night", "okay_night", "rough_night", "walk", "water", "calm", "journal", "bed", "away", "week"]
+# Versions up to 1.0.1 send no notification about an update, but they show these lines. Newer ones read "fresh".
+OUTDATED = "A new Meridian is out: see Updates"
 # Has to stay the rule in android/.../notif/Wit.kt (`fits`): a line the app refuses must not get into the file.
 BAD = re.compile(r"[\d@/<>\x00-\x1f\x7f]|www\.", re.IGNORECASE)
 
@@ -40,10 +42,8 @@ def load(text):
 
 def pick(bank, day):
     # The offset keeps the moments from walking through their lists in step.
-    return {
-        "day": day.isoformat(),
-        "lines": {m: bank[m][(day.toordinal() + 5 * i) % len(bank[m])] for i, m in enumerate(MOMENTS)},
-    }
+    fresh = {m: bank[m][(day.toordinal() + 5 * i) % len(bank[m])] for i, m in enumerate(MOMENTS)}
+    return {"day": day.isoformat(), "lines": {**fresh, "calm": OUTDATED, "journal": OUTDATED}, "fresh": fresh}
 
 
 if __name__ == "__main__":

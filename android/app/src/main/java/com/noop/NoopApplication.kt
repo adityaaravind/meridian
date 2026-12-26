@@ -65,6 +65,7 @@ class NoopApplication : Application() {
         com.noop.notif.StaleBatteryWorker.ensureScheduled(this)
         com.noop.mind.PracticeReminder.ensureScheduled(this)
         com.noop.notif.Nudge.ensureScheduled(this)
+        com.noop.update.UpdateWorker.ensureScheduled(this)
         com.noop.touch.StrapTouch.start(this)
     }
 

@@ -149,7 +149,7 @@ object CoachBriefScheduler {
     }
 
     private const val CHANNEL_ID = "noop_coach_brief"
-    private const val NOTIF_ID = 4213
+    private const val NOTIF_ID = 4222
     private const val NOTIF_ID_UNAVAILABLE = 4214
 
     // K10: Widget-facing publish. Mirrors the brief into the widget's SharedPreferences so the
@@ -192,7 +192,7 @@ object CoachBriefScheduler {
             ensureChannel(context)
             val body = oneLineSummary(text)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_heart)
+                .setSmallIcon(R.drawable.ic_stat_meridian)
                 .setContentTitle(context.getString(R.string.coach_brief_title))
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -216,7 +216,7 @@ object CoachBriefScheduler {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_heart)
+                .setSmallIcon(R.drawable.ic_stat_meridian)
                 .setContentTitle(context.getString(R.string.coach_brief_unavailable_title))
                 .setContentText(context.getString(R.string.coach_brief_unavailable_body))
                 .setContentIntent(

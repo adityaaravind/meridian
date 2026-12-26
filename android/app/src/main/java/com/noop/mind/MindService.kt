@@ -100,7 +100,7 @@ class MindService : Service() {
             PendingIntent.getService(this, action.hashCode(), Intent(this, MindService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
         ).build()
         val running = p?.running == true
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_heart)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_meridian)
             .setContentTitle(p?.title ?: uiString(R.string.nav_meditate)).setContentText(uiString(R.string.nav_meditate))
             .setContentIntent(PendingIntent.getActivity(this, 0, appLaunchIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(running).setCategory(Notification.CATEGORY_TRANSPORT)

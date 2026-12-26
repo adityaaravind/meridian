@@ -62,7 +62,7 @@ object PracticeReminder {
         runCatching {
             notes.notify(
                 4390 + p.ordinal,
-                NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_heart)
+                NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_meridian)
                     .setContentTitle(uiString(if (p == Practice.Breathe) R.string.mind_reminder_breathe else R.string.mind_reminder_meditate))
                     .setContentIntent(open).setCategory(NotificationCompat.CATEGORY_REMINDER).setAutoCancel(true).build(),
             )

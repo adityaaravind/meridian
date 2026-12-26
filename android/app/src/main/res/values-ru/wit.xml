@@ -46,4 +46,9 @@
         <item>Мы что-то не то сказали?</item>
         <item>Здесь тихо. Слишком тихо.</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>Ваша неделя просит продолжения.</item>
+        <item>Итоги недели. Попкорн не нужен.</item>
+        <item>Неделя прожита. Вот доказательства.</item>
+    </string-array>
 </resources>

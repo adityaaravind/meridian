@@ -168,7 +168,10 @@ read `https://api.github.com/repos/ryanbr/noop/releases/latest`.
   it was previously undocumented here, which is why this section is new rather than merely amended.
 - **"Check automatically"**, beside it. At most once a day, after onboarding and the
   Terms gate, NOOP reads that endpoint and — if a newer release exists — puts a row in the Updates
-  inbox. **On by default**, and switchable off, at which point it makes no request at all.
+  inbox. **On by default**, and switchable off, at which point it makes no request at all. Meridian
+  (Android) also runs this check while the app is closed, still at most once a day, sends one
+  notification per version, and shows a message when the app is opened. There is no push server:
+  nothing can be sent to a phone, the app has to ask.
 
 What is sent: an unauthenticated `GET` of a public URL, with normal HTTP headers but no app-added
 user/account identifier or biometric data. What comes back is a version number and the

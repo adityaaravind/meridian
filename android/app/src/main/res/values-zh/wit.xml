@@ -46,4 +46,9 @@
         <item>是我们说错话了吗？</item>
         <item>这里很安静，太安静了。</item>
     </string-array>
+    <string-array name="wit_week">
+        <item>你的一周想要续集。</item>
+        <item>每周回顾，不用准备爆米花。</item>
+        <item>一周过完了，证据在这里。</item>
+    </string-array>
 </resources>

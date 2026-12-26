@@ -777,7 +777,7 @@ class WhoopConnectionService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_heart)
+            .setSmallIcon(R.drawable.ic_stat_meridian)
             .setContentTitle(title)
             .setContentText(detail)
             .setContentIntent(openApp)
