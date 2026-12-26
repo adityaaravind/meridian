@@ -83,6 +83,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.noop.analytics.Baselines
 import com.noop.ble.WhoopModel
+import com.noop.data.DataBackup
 import com.noop.data.ImportSummary
 import com.noop.ingest.AppleHealthImporter
 import com.noop.ingest.HealthConnectImporter
@@ -452,9 +453,20 @@ private fun HistoryPage(viewModel: AppViewModel, alerts: Boolean, onAlerts: (Boo
         }
     }
 
+    // One picker for both: a backup and a WHOOP export are zip files, and easy to mix up.
     val whoopImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) runImport { WhoopCsvImporter.importZip(context, uri, viewModel.repo) } }
+    ) { uri ->
+        if (uri != null) runImport {
+            if (!DataBackup.isBackup(context, uri)) WhoopCsvImporter.importZip(context, uri, viewModel.repo)
+            // A restore that lands restarts the app, so only a failure comes back.
+            else when (val r = withContext(Dispatchers.Main) { restoreAndRestart(context, uri) }) {
+                is DataBackup.ImportResult.Failed -> ImportSummary.failure(importLabel, r.message)
+                is DataBackup.ImportResult.TooLarge -> ImportSummary.failure(importLabel, r.message)
+                is DataBackup.ImportResult.NeedsRestart -> ImportSummary.failure(importLabel, importingText)
+            }
+        }
+    }
 
     val appleImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -514,6 +526,7 @@ private fun HistoryPage(viewModel: AppViewModel, alerts: Boolean, onAlerts: (Boo
             }
         }
     }
+    source(uiString(R.string.l10n_backup_sync_screen_restore_from_a_backup_c28917c6), Aura.Ember, !busy) { whoopImportLauncher.launch(arrayOf("*/*")) }
     source(uiString(R.string.l10n_onboarding_screen_import_whoop_export_zip_16f4176b), Aura.Forest, !busy) { whoopImportLauncher.launch(arrayOf("*/*")) }
     // Health Connect first shows what would be read, then imports.
     source(uiString(R.string.l10n_onboarding_screen_import_from_health_connect_35d55e21), Aura.Ocean, !busy && healthConnectAvailable) {

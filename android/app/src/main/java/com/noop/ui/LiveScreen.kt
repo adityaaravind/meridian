@@ -569,7 +569,7 @@ private fun OfflineConnectCallout(scanning: Boolean, onConnect: () -> Unit) {
                     modifier = Modifier.padding(end = 4.dp).size(18.dp),
                 )
                 Text(
-                    if (scanning) "Searching…" else "Scan & Connect",
+                    if (scanning) uiString(R.string.l10n_add_device_wizard_searching_1a6a5ba8) else uiString(R.string.lit_scan_connect),
                     style = NoopType.captionNumber,
                     maxLines = 1,
                     softWrap = false,

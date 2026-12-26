@@ -252,10 +252,14 @@ internal class CsvTable private constructor(
     companion object {
         /** Parse from raw bytes: strip UTF-8 BOM, decode UTF-8 then Latin-1 fallback. */
         fun fromData(data: ByteArray): CsvTable {
+            if (isBinary(data)) return CsvTable(emptyList(), emptyList(), emptyList())
             val clean = Bom.stripUtf8(data)
             val text = decode(clean)
             return fromText(text)
         }
+
+        /** A zip, database or video read as a table becomes millions of strings and takes the app down with it. */
+        fun isBinary(start: ByteArray): Boolean = (0 until minOf(start.size, 1024)).any { start[it] == 0.toByte() }
 
         private fun decode(bytes: ByteArray): String {
             // Try strict UTF-8; on malformed input fall back to Latin-1 (every byte maps).

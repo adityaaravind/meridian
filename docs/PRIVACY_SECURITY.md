@@ -166,7 +166,7 @@ read `https://api.github.com/repos/ryanbr/noop/releases/latest`.
 
 - **"Check for updates"** in Settings → About. Runs only when tapped. It has always existed;
   it was previously undocumented here, which is why this section is new rather than merely amended.
-- **"Check automatically"**, beside it. At most once a day, after onboarding and the
+- **"Check automatically"**, beside it. At most once a day (after an hour if GitHub did not answer), after onboarding and the
   Terms gate, NOOP reads that endpoint and — if a newer release exists — puts a row in the Updates
   inbox. **On by default**, and switchable off, at which point it makes no request at all. Meridian
   (Android) also runs this check while the app is closed, still at most once a day, sends one

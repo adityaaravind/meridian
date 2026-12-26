@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.KeyEvent
@@ -21,6 +22,7 @@ import com.noop.alarm.SmartAlarmScheduler
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
 import com.noop.analytics.SleepMark
+import com.noop.ble.LiveState
 import com.noop.ble.WhoopModel
 import com.noop.mind.MindPlayer
 import com.noop.ui.ClockPrefs
@@ -196,21 +198,28 @@ object StrapTouch {
     /** The first slot keeps the name it had while there was only one. */
     private fun slotKey(i: Int) = if (i == 0) KEY_TAP else "touch.tap${i + 1}"
 
-    /** [taps] counts the strap's double taps, so two that arrive together are still two. */
-    fun listen(taps: Flow<Int>) {
+    /** [LiveState.taps] counts the strap's double taps, so two that arrive together are still two. */
+    fun listen(state: Flow<LiveState>) {
         scope.launch {
-            var seen: Int? = null
-            taps.collect { n ->
-                val new = seen?.let { n - it } ?: 0
-                seen = n
-                repeat(new.coerceIn(0, SLOTS)) { tapped() }
+            var seen: LiveState? = null
+            state.collect { s ->
+                val before = seen ?: s
+                seen = s
+                if (s.worn != before.worn) movedAt = SystemClock.uptimeMillis()
+                repeat((s.taps - before.taps).coerceIn(0, SLOTS)) { tapped() }
             }
         }
     }
 
+    /** When the strap was last put on or taken off, on the clock of [SystemClock.uptimeMillis]. */
+    private var movedAt = 0L
+
+    private fun meant() = TouchTalk.meant(SystemClock.uptimeMillis(), app.ble.quietAt, movedAt, app.ble.state.value.worn)
+
     /** Waits for another double tap only while one more would mean something. */
     private fun tapped() {
         if (waking?.isActive == true) return stopWaking()
+        if (!meant()) return app.ble.externalLog("Double-tap ignored: the strap was buzzing, or was put on or taken off")
         set?.let { return it() }
         stayAwake(TAP_WINDOW_MS + 5_000)
         count = (count + 1).coerceAtMost(SLOTS)
@@ -221,6 +230,8 @@ object StrapTouch {
             if (!last) delay(TAP_WINDOW_MS)
             val n = count
             count = 0
+            // Taking the strap off taps it first and says so a moment later.
+            if (!last && !app.ble.state.value.worn) return@launch
             run(_slots.value[n - 1], n)
         }
     }
@@ -249,6 +260,15 @@ object StrapTouch {
             at = start + loops * 200L
         }
         app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(wave.toLongArray(), -1))
+    }
+
+    /** Ends whatever the strap is saying, and what it was about to answer. */
+    fun hush() {
+        counting?.cancel()
+        count = 0
+        app.ble.play(emptyList())
+        app.ble.stopHaptics()
+        app.getSystemService(Vibrator::class.java)?.cancel()
     }
 
     /** Does what [taps] double taps do. */

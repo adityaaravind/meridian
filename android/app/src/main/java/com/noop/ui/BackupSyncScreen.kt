@@ -65,6 +65,9 @@ internal suspend fun restoreAndRestart(
     val result = withContext(Dispatchers.IO) { DataBackup.importFrom(context, uri, allowOversize) }
     if (result is DataBackup.ImportResult.NeedsRestart) {
         Toast.makeText(context, "Backup restored — restarting Meridian…", Toast.LENGTH_LONG).show()
+        // Restored during setup: the app is set up now. Written at once, since the process ends below.
+        NoopPrefs.of(context).edit().putBoolean(NoopPrefs.KEY_ONBOARDED, true)
+            .putString(NoopPrefs.KEY_LAST_SEEN_CHANGELOG, AppChangelog.CURRENT_VERSION).commit()
         delay(800)   // let the toast render before the process dies
         val ctx = context.applicationContext
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)

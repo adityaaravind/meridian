@@ -551,7 +551,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
                 }
                 when {
                     bpmSelected > 0 -> Text(
-                        String.format(Locale.US, "%.1f br/min", bpmSelected),
+                        uiString(R.string.today_driver_value_br_min, String.format(Locale.US, "%.1f", bpmSelected)),
                         style = NoopType.captionNumber, color = Color.White.copy(alpha = 0.72f),
                     )
                     guided -> Text(
@@ -1025,7 +1025,7 @@ private fun ResonanceMode(
             NoopCard(tint = Palette.restColor) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(sweepLabel ?: "Sweeping…", style = NoopType.headline, color = Palette.textPrimary)
+                        Text(sweepLabel ?: uiString(R.string.lit_sweeping), style = NoopType.headline, color = Palette.textPrimary)
                         Spacer(Modifier.weight(1f))
                         StatePill("Live", tone = StrandTone.Accent, pulsing = true)
                     }

@@ -212,8 +212,8 @@ private fun CoachSetup(vm: CoachViewModel) {
                 CoachKeyField(
                     value = keyInput,
                     onValueChange = { keyInput = it },
-                    placeholder = if (isCustom) "Only if your server requires one"
-                                  else "Paste your ${provider.displayName} key",
+                    placeholder = if (isCustom) uiString(R.string.lit_server_key_hint)
+                                  else uiString(R.string.lit_paste_key, provider.displayName),
                 )
             }
 
@@ -851,7 +851,7 @@ internal fun RefreshModelsButton(
             )
         }
         Text(
-            if (refreshing) "Fetching…" else "Refresh models",
+            if (refreshing) uiString(R.string.lit_fetching) else uiString(R.string.lit_refresh_models),
             style = NoopType.caption,
             color = if (active) Palette.textPrimary else Palette.textTertiary,
         )

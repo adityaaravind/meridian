@@ -364,6 +364,23 @@ object DataBackup {
     fun stagedDatabase(context: Context): File =
         File(context.getDatabasePath(WhoopDatabase.DB_NAME).path + ".import")
 
+    /** Whether [uri] is a backup, as [importFrom] takes it. The other importers' pickers offer every file. */
+    fun isBackup(context: Context, uri: Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(uri)?.buffered()?.use { isBackup(it) } == true
+    }.getOrDefault(false)
+
+    internal fun isBackup(input: java.io.InputStream): Boolean {
+        input.mark(16)
+        val header = ByteArray(16)
+        readFully(input, header)
+        input.reset()
+        if (header.startsWith(SQLITE_MAGIC)) return true
+        if (!header.startsWith(ZIP_MAGIC)) return false
+        val zip = ZipInputStream(input)
+        // The database comes first, or after the small settings and manifest entries.
+        return (0 until 3).any { zip.nextEntry?.name?.substringAfterLast('/') == ZIP_ENTRY_NAME }
+    }
+
     /**
      * Replace the live database with the backup at [uri].
      *

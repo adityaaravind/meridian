@@ -201,11 +201,13 @@ fun DataSourcesScreen(vm: AppViewModel) {
     var confirmDeleteApple by remember { mutableStateOf(false) }
 
     // Run an importer off the main thread, refresh the counts, then toast the result.
-    fun runImport(block: suspend () -> ImportSummary) {
+    val isBackup = uiString(R.string.import_is_backup)
+    fun runImport(uri: android.net.Uri? = null, block: suspend () -> ImportSummary) {
         busy = true
         scope.launch {
             val summary = withContext(Dispatchers.IO) {
-                runCatching { block() }.getOrElse { ImportSummary.failure("Import", it.message ?: "failed") }
+                if (uri != null && DataBackup.isBackup(context, uri)) ImportSummary.failure("Import", isBackup)
+                else runCatching { block() }.getOrElse { ImportSummary.failure("Import", it.message ?: "failed") }
             }
             // Mirror the import into the SAME exported strap log the WHOOP path uses (issue #421 parity),
             // so a tester's file import is captured in a shared debug bundle. On success: brand label +
@@ -234,11 +236,11 @@ fun DataSourcesScreen(vm: AppViewModel) {
     // SAF pickers — the importers auto-detect zip vs csv/xml from the file's content.
     val whoopImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) runImport { WhoopCsvImporter.importZip(context, uri, vm.repo) } }
+    ) { uri -> if (uri != null) runImport(uri) { WhoopCsvImporter.importZip(context, uri, vm.repo) } }
 
     val appleImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) runImport { AppleHealthImporter.importExport(context, uri, vm.repo) } }
+    ) { uri -> if (uri != null) runImport(uri) { AppleHealthImporter.importExport(context, uri, vm.repo) } }
 
     val xiaomiImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -246,13 +248,13 @@ fun DataSourcesScreen(vm: AppViewModel) {
 
     val nutritionImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) runImport { NutritionCsvImporter.importCsv(context, uri, vm.repo) } }
+    ) { uri -> if (uri != null) runImport(uri) { NutritionCsvImporter.importCsv(context, uri, vm.repo) } }
 
     // Lifting: imported workouts also need the Workouts list to reload (runImport only re-counts).
     val liftingImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) runImport {
+        if (uri != null) runImport(uri) {
             LiftingImporter.importExport(context, uri, vm.repo).also { vm.loadWorkouts() }
         }
     }
@@ -260,13 +262,13 @@ fun DataSourcesScreen(vm: AppViewModel) {
     // Oura / Fitbit / Garmin own-data export: daily metrics + sleep sessions under the brand's source.
     val wearableImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) runImport { WearableExportImporter.importExport(context, uri, vm.repo) } }
+    ) { uri -> if (uri != null) runImport(uri) { WearableExportImporter.importExport(context, uri, vm.repo) } }
 
     // Workout file (GPX / TCX / FIT): one imported activity → one workout; reload the Workouts list too.
     val activityFileImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) runImport {
+        if (uri != null) runImport(uri) {
             ActivityFileImporter.importExport(context, uri, vm.repo).also { summary ->
                 vm.loadWorkouts()
                 // #137 (B1): on a SUCCESSFUL import, register `activity-file` as an `activityFile` device
@@ -432,7 +434,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                 "backfills your whole history in about a minute. Working now on Android.",
         ) {
             StatePill(
-                title = if (whoopHasHr) "Streaming locally" else "No samples yet",
+                title = if (whoopHasHr) uiString(R.string.lit_streaming_locally) else uiString(R.string.lit_no_samples),
                 tone = if (whoopHasHr) StrandTone.Positive else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -461,7 +463,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasApple = (appleDays ?: 0) > 0 || (appleWorkouts ?: 0) > 0
             StatePill(
-                title = if (hasApple) "Imported" else "Nothing imported",
+                title = if (hasApple) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasApple) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -575,7 +577,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                     Text(
                         uiString(
                             R.string.l10n_data_sources_screen_last_sync_b793ffab,
-                            if (hcLastSync == 0L) "not yet"
+                            if (hcLastSync == 0L) uiString(R.string.lit_not_yet)
                             else DateUtils.getRelativeTimeSpanString(hcLastSync).toString(),
                         ),
                         style = NoopType.footnote,
@@ -659,7 +661,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasNutrition = (nutritionDays ?: 0) > 0 || (nutritionWeighIns ?: 0) > 0
             StatePill(
-                title = if (hasNutrition) "Imported" else "Nothing imported",
+                title = if (hasNutrition) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasNutrition) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -689,7 +691,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasXiaomi = (xiaomiDays ?: 0) > 0
             StatePill(
-                title = if (hasXiaomi) "Imported" else "Nothing imported",
+                title = if (hasXiaomi) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasXiaomi) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -719,7 +721,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasLifting = (liftingWorkouts ?: 0) > 0
             StatePill(
-                title = if (hasLifting) "Imported" else "Nothing imported",
+                title = if (hasLifting) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasLifting) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -748,7 +750,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasFiles = (activityFiles ?: 0) > 0
             StatePill(
-                title = if (hasFiles) "Imported" else "Nothing imported",
+                title = if (hasFiles) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasFiles) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
@@ -779,7 +781,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         ) {
             val hasDays = (wearableDays ?: 0) > 0
             StatePill(
-                title = if (hasDays) "Imported" else "Nothing imported",
+                title = if (hasDays) uiString(R.string.l10n_data_sources_screen_imported_434eb26f) else uiString(R.string.lit_nothing_imported),
                 tone = if (hasDays) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )

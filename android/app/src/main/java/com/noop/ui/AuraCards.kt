@@ -111,7 +111,7 @@ internal fun HalfCard(
             if (icon != null) Icon(icon, null, tint = ink.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.weight(1f))
-        AutoSizeValue(value, style = AuraType.dot(40f), color = ink)
+        AutoSizeValue(value, style = AuraType.dot(40f), color = ink, minScale = 0.45f)
         Text(note, style = NoopType.footnote, color = ink.copy(alpha = 0.78f), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }

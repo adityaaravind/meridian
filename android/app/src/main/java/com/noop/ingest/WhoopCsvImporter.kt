@@ -196,14 +196,17 @@ object WhoopCsvImporter {
         var total = 0L
         var truncated = false
 
-        // First attempt: treat as a zip. WHOOP exports are zips; this also covers a .zip Uri
-        // whose displayName we cannot read. If the stream is not a valid zip, ZipInputStream
-        // yields no entries and we fall through to single-CSV handling.
-        val firstBytes: ByteArray = context.contentResolver.openInputStream(uri)?.use { it.readAllCapped(MAX_ENTRY_BYTES) }
+        val raw = context.contentResolver.openInputStream(uri)?.buffered()
             ?: throw IllegalStateException("Could not open input stream for $uri")
-
-        if (looksLikeZip(firstBytes)) {
-            firstBytes.inputStream().use { raw ->
+        val firstBytes = raw.use {
+            raw.mark(1024)
+            val head = ByteArray(1024)
+            var n = 0
+            while (n < head.size) { val r = raw.read(head, n, head.size - n); if (r < 0) break; n += r }
+            raw.reset()
+            val start = head.copyOf(n)
+            // A zip is read entry by entry, never whole: the picker takes any file, also one of 100 MB and more.
+            if (looksLikeZip(start)) {
                 ZipInputStream(raw).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
@@ -235,11 +238,13 @@ object WhoopCsvImporter {
                         entry = zis.nextEntry
                     }
                 }
+                return result to truncated
             }
-            if (result.isNotEmpty()) return result to truncated
+            if (CsvTable.isBinary(start)) return result to false
+            raw.readAllCapped(MAX_ENTRY_BYTES)
         }
 
-        // Not a (useful) zip — treat the input as a single CSV. Route by display name; if the
+        // Not a zip — treat the input as a single CSV. Route by display name; if the
         // name is unknown, sniff the header row to identify which WHOOP CSV it is.
         val name = displayName(context, uri)?.lowercase()
         val routed = when {

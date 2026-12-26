@@ -20,6 +20,19 @@ object TouchTalk {
      */
     fun busyMs(loops: Int) = loops * 500 + 700
 
+    /** The strap feels its own motor and can report it as a double tap, up to this long after the buzz. */
+    const val ECHO_MS = 2_000L
+
+    /** Putting the strap on or taking it off shakes it like double taps do, for about this long. */
+    const val SETTLE_MS = 5_000L
+
+    /**
+     * Whether a double tap heard at [now] was a person. Without this an answer could trigger the next one, and the
+     * strap never fell silent. [quietAt] is when its last buzz ends, [movedAt] when it was last put on or taken off.
+     */
+    fun meant(now: Long, quietAt: Long, movedAt: Long, worn: Boolean): Boolean =
+        worn && now >= quietAt + ECHO_MS && (movedAt == 0L || now >= movedAt + SETTLE_MS)
+
     /** The buzzes for [groups], as milliseconds and loops. */
     fun steps(groups: List<Int>): List<Pair<Int, Int>> {
         val said = groups.filter { it > 0 }

@@ -2,6 +2,8 @@ package com.noop.ui
 
 import androidx.compose.material.icons.filled.Vibration
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -832,6 +834,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                         // route table. Before this it fell to `else` and the tap did nothing at all.
                         if (key == UpdateStore.WHATS_NEW_DEEP_LINK) {
                             showWhatsNewFromInbox = true
+                        } else if (key.startsWith("https://github.com/adityaaravind/meridian/")) {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(key))) }
                         } else {
                             val route = when (key) {
                                 "trends" -> Destination.Trends.route

@@ -273,7 +273,7 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
                         // sync", not pulsing, directly above a DISABLED Sync now — on exactly the strap
                         // that cannot sync. Before the button was gated the two agreed (both wrong);
                         // gating one without the other is what made them contradict.
-                        title = if (live.historyReady) "Ready to sync" else "Pairing…",
+                        title = if (live.historyReady) uiString(R.string.lit_ready_to_sync) else uiString(R.string.lit_pairing),
                         tone = StrandTone.Accent,
                         showsDot = true,
                         pulsing = !live.historyReady,
@@ -286,19 +286,18 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
                 // connected+bonded and not already syncing; the gated BLE entry point is a safe no-op
                 // otherwise. (Total pending records are unknowable from the protocol, so no progress %.)
                 NoopButton(
-                    text = if (live.backfilling) "Syncing…" else "Sync now",
+                    text = if (live.backfilling) uiString(R.string.lit_syncing_ellipsis) else uiString(R.string.live_sync_now),
                     leadingIcon = Icons.Filled.Sync,
                     kind = NoopButtonKind.Secondary,
                     fullWidth = true,
                     enabled = canSync,
                     modifier = Modifier.semantics {
                         contentDescription = if (canSync) {
-                            "Sync now. Pulls your strap's stored history immediately, without waiting " +
-                                "for the next automatic sync."
+                            uiString(R.string.lit_sync_now_desc)
                         } else if (live.backfilling) {
-                            "Sync now. A sync is already in progress."
+                            uiString(R.string.lit_sync_busy_desc)
                         } else {
-                            "Sync now. Connect your strap first."
+                            uiString(R.string.lit_sync_no_strap_desc)
                         }
                     },
                     onClick = onSyncNow,
@@ -568,8 +567,8 @@ private fun VitalityHero(
     AgeCard(uiString(R.string.health_vitality), Aura.Orchid, vitality / 100.0, vitality, { it.roundToInt().toString() }) {
         Text(uiString(R.string.health_body_age, bodyAge.roundToInt()), style = NoopType.title2, color = Palette.textPrimary)
         Text(
-            if (delta == 0) "about your age"
-            else "${kotlin.math.abs(delta)} ${yearWord(delta)} ${if (younger) "younger" else "older"}",
+            if (delta == 0) uiString(R.string.lit_about_your_age)
+            else uiPlural(if (younger) R.plurals.lit_years_younger else R.plurals.lit_years_older, kotlin.math.abs(delta), kotlin.math.abs(delta)),
             style = NoopType.subhead, color = if (delta != 0 && younger) (if (Palette.isLight) Palette.textPrimary else Aura.Lime) else heroText,
         )
         if (best != null && best.lnHazard < 0) {
@@ -634,16 +633,15 @@ private fun FitnessAgeHero(
     // is somewhere at or beyond the bound, so "N years younger" would be a floor presented as a
     // measurement; "at least N" is the same number said truthfully. Below the floor with a chronological
     // age at or under it there is no safe distance to state at all, so the card states the bound alone.
+    val years = kotlin.math.abs(deltaYears)
     val deltaWord = when {
-        boundSymbol == "≤" && deltaYears > 0 ->
-            "At least $deltaYears ${yearWord(deltaYears)} younger than your age"
-        boundSymbol == "≤" -> "${FitnessAgeEngine.minAge.roundToInt()} or younger"
-        boundSymbol == "≥" && deltaYears < 0 ->
-            "At least ${kotlin.math.abs(deltaYears)} ${yearWord(deltaYears)} older than your age"
-        boundSymbol == "≥" -> "${FitnessAgeEngine.maxAge.roundToInt()} or older"
-        deltaYears == 0 -> "About your age"
-        younger -> "$deltaYears ${yearWord(deltaYears)} younger than your age"
-        else -> "${kotlin.math.abs(deltaYears)} ${yearWord(deltaYears)} older than your age"
+        boundSymbol == "≤" && deltaYears > 0 -> uiPlural(R.plurals.lit_age_at_least_younger, years, years)
+        boundSymbol == "≤" -> uiString(R.string.lit_age_or_younger, FitnessAgeEngine.minAge.roundToInt())
+        boundSymbol == "≥" && deltaYears < 0 -> uiPlural(R.plurals.lit_age_at_least_older, years, years)
+        boundSymbol == "≥" -> uiString(R.string.lit_age_or_older, FitnessAgeEngine.maxAge.roundToInt())
+        deltaYears == 0 -> uiString(R.string.lit_about_your_age_title)
+        younger -> uiPlural(R.plurals.lit_age_younger, years, years)
+        else -> uiPlural(R.plurals.lit_age_older, years, years)
     }
     // Vessel fill: a bounded, honest reading of the SAME younger/older signal the card already states,
     // mapped across the ±5 yr band the section advertises — "about your age" is half-full, younger fills
@@ -844,8 +842,6 @@ private fun ReadinessRow(item: FitnessReadinessItem, onOpenSettings: (() -> Unit
     }
 }
 
-private fun yearWord(years: Int): String = if (kotlin.math.abs(years) == 1) "year" else "years"
-
 @Composable
 fun VitalSignsScreen(vm: AppViewModel, onVitalClick: (String) -> Unit = {}) {
     val days by vm.recentDays.collectAsStateWithLifecycle()
@@ -946,7 +942,7 @@ private fun HeartRateSection(vm: AppViewModel, hrMax: Int) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(uiString(R.string.l10n_health_screen_heart_rate_dde6e8f7), style = AuraType.cardTitle, color = Palette.textPrimary)
-                Text(if (derived) "Estimated from R-R interval" else zoneLabel(true, zone, fraction), style = NoopType.subhead, color = zoneColor)
+                Text(if (derived) uiString(R.string.lit_rr_estimate) else zoneLabel(true, zone, fraction), style = NoopType.subhead, color = zoneColor)
             }
             Text(displayHr.toString(), style = AuraType.dot(56f), color = Palette.textPrimary, maxLines = 1)
             Text("bpm", style = NoopType.subhead, color = heroText, modifier = Modifier.padding(start = 6.dp))
@@ -1176,12 +1172,12 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(context) }
     val skyBehindCards = remember { NoopPrefs.skyBehindCards(context) }
     ScreenScaffold(
-        title = detail?.title ?: if (isStepsDetail) uiString(R.string.l10n_health_screen_steps_cdde4f20) else "Vital Signs",
+        title = detail?.title ?: if (isStepsDetail) uiString(R.string.l10n_health_screen_steps_cdde4f20) else uiString(R.string.l10n_health_screen_vital_signs_e7d9e1b1),
         subtitle = when {
             isStepsDetail -> uiString(R.string.steps_history)
-            key == "fitness_age" && loadedPoints == 0 -> "What your Fitness Age still needs."
-            loadedPoints == 1 -> "Your latest reading — trend to follow."
-            else -> "Historical trend from cached daily metrics."
+            key == "fitness_age" && loadedPoints == 0 -> uiString(R.string.lit_fitness_age_needs)
+            loadedPoints == 1 -> uiString(R.string.lit_latest_reading)
+            else -> uiString(R.string.lit_cached_trend)
         },
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards needs the full-viewport container too — the band container's status-bar

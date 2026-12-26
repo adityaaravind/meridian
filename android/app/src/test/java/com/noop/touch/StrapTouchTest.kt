@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,23 @@ class StrapTouchTest {
         BuzzPattern.entries.forEach { p -> assertTrue(p.name, noneIsSwallowed(p.steps)) }
         assertTrue(noneIsSwallowed(TouchTalk.breathe))
         assertEquals(BuzzPattern.entries.size, BuzzPattern.entries.map { it.steps }.toSet().size)
+    }
+
+    /** A buzz that counted as a double tap would start the next answer, and so on without end. */
+    @Test
+    fun aBuzzIsNotADoubleTap() {
+        val quiet = 100_000L
+        assertFalse(TouchTalk.meant(quiet - 500, quiet, 0, true))
+        assertFalse(TouchTalk.meant(quiet + 1_000, quiet, 0, true))
+        assertTrue(TouchTalk.meant(quiet + TouchTalk.ECHO_MS, quiet, 0, true))
+    }
+
+    @Test
+    fun puttingTheStrapOnIsNotADoubleTap() {
+        assertFalse(TouchTalk.meant(50_000, 0, 48_000, true))
+        assertFalse(TouchTalk.meant(50_000, 0, 10_000, false))
+        assertTrue(TouchTalk.meant(50_000, 0, 10_000, true))
+        assertTrue(TouchTalk.meant(3_000, 0, 0, true))
     }
 
     @Test

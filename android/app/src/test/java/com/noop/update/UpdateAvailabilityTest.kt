@@ -40,6 +40,14 @@ class UpdateAvailabilityTest {
         assertTrue(UpdateAvailability.shouldCheckNow(true, t, t + day * 3))
     }
 
+    @Test
+    fun `a check without an answer is due again after an hour, not at once`() {
+        val t = day * 100
+        val stamp = UpdateAvailability.stampAfterFailure(t)
+        assertFalse(UpdateAvailability.shouldCheckNow(true, stamp, t + 1))
+        assertTrue(UpdateAvailability.shouldCheckNow(true, stamp, t + UpdateAvailability.RETRY_MS))
+    }
+
     /**
      * A clock that moves BACKWARDS — timezone edit, NTP correction, a restored backup — would otherwise
      * park the next check arbitrarily far in the future. Treating it as due self-heals on the next write.

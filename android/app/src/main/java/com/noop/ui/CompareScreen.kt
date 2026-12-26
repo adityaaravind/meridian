@@ -622,7 +622,7 @@ private fun AddMetricMenu(
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                if (atMax) "Max 4" else "Add metric",
+                if (atMax) uiString(R.string.lit_max_four) else uiString(R.string.lit_add_metric),
                 style = NoopType.subhead,
                 color = tint,
                 maxLines = 1,

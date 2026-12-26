@@ -1,10 +1,10 @@
 <resources>
-    <string name="steps_history">Votre historique de pas.</string>
+    <string name="steps_history">Ton historique de pas.</string>
     <string name="steps_loading">Chargement de l’historique des pas.</string>
     <string name="steps_loading_title">Chargement…</string>
     <string name="steps_empty_title">Aucun relevé de pas pour le moment</string>
     <string name="steps_empty_body">Les nombres de pas enregistrés ou importés apparaîtront ici.</string>
-    <string name="steps_empty_range">Aucun pas enregistré sur cette période. Sélectionnez une période plus longue.</string>
+    <string name="steps_empty_range">Aucun pas enregistré sur cette période. Sélectionne une période plus longue.</string>
     <string name="steps_ranges_hint">Des périodes plus longues seront disponibles à mesure que des jours seront enregistrés.</string>
     <string name="steps_as_of">Au %1$s</string>
     <string name="steps_latest">Dernier relevé</string>

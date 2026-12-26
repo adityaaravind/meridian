@@ -1,6 +1,5 @@
 package com.noop
 
-import kotlinx.coroutines.flow.map
 import android.app.Application
 import android.content.Context
 import androidx.annotation.PluralsRes
@@ -146,7 +145,7 @@ class NoopApplication : Application() {
             // #1881: the same fact seeds the connect gate, closing the launch race where the radio can
             // reach the WHOOP flow before SourceCoordinator has wired up and asserted it.
             if (startupId != activeDeviceId) setWhoopIsActiveDevice(false)
-            com.noop.touch.StrapTouch.listen(state.map { it.taps })
+            com.noop.touch.StrapTouch.listen(state)
             // Apply the persisted "Debug logging" preference at the composition root so the low-level
             // client never has to read the UI/prefs layer. Default OFF — see WhoopBleClient.debugLogcat.
             debugLogcat = NoopPrefs.debugLogging(applicationContext)

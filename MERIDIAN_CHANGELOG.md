@@ -1,5 +1,25 @@
 # Meridian changelog
 
+## 1.0.3 (December 2026)
+
+Installs over 1.0.1 and 1.0.2, and your data stays.
+
+**Better**
+- Labels that were still in English are translated into all nine languages. French says "tu" everywhere.
+- "What's new" starts with the newest version.
+- The row about a new version in Updates opens its page.
+
+**Fixed**
+- Choosing a backup in "Import WHOOP export" read the whole file as one table, ran out of memory and closed the app. The
+  same picker now recognises a backup. First start restores it, Data sources says where to restore it.
+- WHOOP 4.0: scoring read the whole heartbeat history again for every day it looked at. It now stops at once.
+- A strap could buzz without end: it felt its own buzz, reported it as a double tap, and that started the next answer.
+  Double taps now count only when the strap has been quiet for two seconds, and not while it is put on or taken off.
+  Touch has a "Stop buzzing" button.
+- Labels that were cut off in German, French, Spanish and Russian.
+- Without internet, the check for a new version was skipped for a day. It now tries again after an hour.
+- The numbers on "How your scores work" were in another font.
+
 ## 1.0.2 (December 2026)
 
 Installs over 1.0.1, and your data stays.

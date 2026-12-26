@@ -45,6 +45,12 @@ object UpdateAvailability {
      *  spends requests (and a little battery) to learn nothing. */
     const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
+    /** A check that got no answer is tried again after this long, instead of the next day. */
+    const val RETRY_MS = 60L * 60L * 1000L
+
+    /** The stamp to keep after a check at [nowMs] that got no answer, so that the next one is due in [RETRY_MS]. */
+    fun stampAfterFailure(nowMs: Long): Long = nowMs - CHECK_INTERVAL_MS + RETRY_MS
+
     /**
      * May a background check run now?
      *
@@ -208,13 +214,15 @@ object UpdateWatch {
                 nowMs = nowMs,
             )
         ) return
-        // Stamped BEFORE the result is examined, and deliberately: a failed or unparseable read must still
-        // consume the day's slot. Stamping only on success would retry every launch for as long as GitHub
-        // is unreachable, which is the one shape a background check must never take.
+        // Stamped BEFORE the result is known, and deliberately: a failed or unparseable read must not be
+        // retried on every launch for as long as GitHub is unreachable. It gets another try after an hour.
         p.edit().putLong(KEY_LAST_CHECKED_AT, nowMs).apply()
         // The day's fresh notification lines come from the same project page, under the same switch and rhythm.
         com.noop.notif.Wit.refresh(context)
         val result = runCatching { UpdateCheck.check(currentVersion) }.getOrNull()
+        if (result == null || result is UpdateCheck.Result.Failed) {
+            p.edit().putLong(KEY_LAST_CHECKED_AT, UpdateAvailability.stampAfterFailure(nowMs)).apply()
+        }
         val available = result as? UpdateCheck.Result.Available ?: return
         p.edit().putString(KEY_URL, available.url).putString(KEY_NOTES, available.notes).apply()
         if (!UpdateAvailability.shouldPost(
@@ -225,9 +233,8 @@ object UpdateWatch {
         ) return
         p.edit().putString(KEY_LAST_POSTED_VERSION, available.version).apply()
         // Localized HERE, at the platform edge, so the row reads in the user's language; composeMessage
-        // only assembles what it is handed. No sideload sentence on Android: an APK has no seven-day
-        // re-sign and no AltStore, so the iOS-only advice would be noise. That is the one place the
-        // twins legitimately differ.
+        // only assembles what it is handed. The second sentence is iOS's sideload advice; here it says what
+        // a tap does. That is the one place the twins legitimately differ.
         val title = context.getString(com.noop.R.string.l10n_updates_noop_1s_is_available_05d8ef55, available.version)
         if (notify) com.noop.notif.Say.post(context, NOTE, title, context.getString(com.noop.R.string.update_tap))
         com.noop.ui.UpdateStore.from(context).post(
@@ -235,12 +242,11 @@ object UpdateWatch {
                 kind = com.noop.ui.UpdateKind.NEW_VERSION,
                 title = title,
                 message = UpdateAvailability.composeMessage(
-                    body = context.getString(
-                        com.noop.R.string.l10n_updates_youre_on_1s_open_settings_and_35b9e135,
-                        currentVersion, available.version),
-                    sideload = null,
+                    body = context.getString(com.noop.R.string.update_have, currentVersion),
+                    sideload = context.getString(com.noop.R.string.update_tap),
                     notes = available.notes,
                 ),
+                deepLink = available.url,
             )
         )
     }

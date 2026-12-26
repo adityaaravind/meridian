@@ -4691,9 +4691,18 @@ class WhoopBleClient(
      */
     fun buzz(loops: Int = 2) {
         val n = loops.coerceIn(0, 255)
+        quietAt = maxOf(quietAt, android.os.SystemClock.uptimeMillis() + com.noop.touch.TouchTalk.busyMs(n))
         send(CommandNumber.RUN_HAPTICS_PATTERN, byteArrayOf(2, n.toByte(), 0, 0, 0))
         log("Buzz: patternId=2 loops=$n")
     }
+
+    /** When the last buzz this app sent is over, on the clock of [android.os.SystemClock.uptimeMillis]. */
+    @Volatile
+    var quietAt = 0L
+        private set
+
+    /** The strap's times of the last double taps. */
+    private val tapTimes = ArrayList<Long?>()
 
     private val patternToken = Any()
 
@@ -4719,6 +4728,7 @@ class WhoopBleClient(
      * That gate is intentional and unchanged; the maverick buzz alone is the confirmed 5/MG one-shot.
      */
     fun buzzStrapOnce() {
+        quietAt = maxOf(quietAt, android.os.SystemClock.uptimeMillis() + com.noop.touch.TouchTalk.busyMs(com.noop.touch.TouchTalk.NOTHING))
         send(CommandNumber.RUN_HAPTICS_PATTERN, byteArrayOf(2, 3, 0, 0, 0), withResponse = true)
         if (connectedFamily == DeviceFamily.WHOOP5) {
             log("Buzz: one-shot fired (5/MG maverick buzz, acked)")
@@ -9256,7 +9266,12 @@ class WhoopBleClient(
                         if (fresh) {
                             _state.update { it.copy(lastEvent = ev) }
                             when {
-                                ev.startsWith("DOUBLE_TAP") -> _state.update { it.copy(taps = it.taps + 1) }
+                                // A sync hands over a tap that already arrived live once more, with the same time.
+                                ev.startsWith("DOUBLE_TAP") -> if (!backfilling || ts !in tapTimes) {
+                                    if (tapTimes.size == 16) tapTimes.removeAt(0)
+                                    tapTimes += ts
+                                    _state.update { it.copy(taps = it.taps + 1) }
+                                }
                                 ev.startsWith("WRIST_ON") -> {
                                     if (!_state.value.worn) _state.update { it.copy(worn = true) }
                                 }

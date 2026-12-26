@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -122,6 +123,7 @@ private fun AskCard() {
                 style = NoopType.subhead, color = white.copy(alpha = 0.82f),
             )
             if (h?.groups != null) TalkBars(h.groups, h.at, white, Modifier.padding(top = 8.dp))
+            if (h != null) AuraCta(uiString(R.string.touch_hush), Modifier.padding(top = 8.dp), icon = Icons.Filled.Stop) { StrapTouch.hush() }
         }
         slots.forEachIndexed { i, action ->
             val times = uiString(R.string.touch_times, i + 1)

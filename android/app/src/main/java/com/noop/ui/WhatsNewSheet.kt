@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +42,7 @@ import androidx.compose.ui.unit.dp
 //    hairline divider between each region. On phone the panel is presented full-screen
 //    (the integration step wraps this in a Dialog/overlay), so we fill the surface and let
 //    the body scroll. The header → divider → scroll → divider → "Got it" footer order is
-//    preserved exactly, as is the "WHAT TO EXPECT" card then one card per release.
+//    preserved exactly, with the newest release above the "WHAT TO EXPECT" card and the older ones below it.
 //  - The xmark.circle.fill close glyph maps to Icons.Filled.Close; the borderedProminent
 //    "Got it" maps to a Palette.accent Material Button.
 
@@ -80,7 +81,6 @@ fun WhatsNewSheet(onClose: () -> Unit) {
                 contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(Metrics.sectionGap),
             ) {
-                item { ExpectationsCard() }
                 // The newest release is the headline — give it the brand-green wash; the rest stay
                 // frosted-neutral so the latest stands out at a glance.
                 //
@@ -95,6 +95,10 @@ fun WhatsNewSheet(onClose: () -> Unit) {
                 // LazyColumn does not.
                 itemsIndexed(AppChangelog.releases) { index, release ->
                     ReleaseCard(release, isLatest = index == 0)
+                    if (index == 0) {
+                        Spacer(Modifier.height(Metrics.sectionGap))
+                        ExpectationsCard()
+                    }
                 }
             }
 
