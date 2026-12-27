@@ -1,6 +1,10 @@
 # Meridian
 
-**A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
+## Your WHOOP strap, without the subscription.
+
+**Sleep, recovery and strain from the strap you already have, worked out on your Android phone. Free, no account, no cloud.**
+
+Independent project. Not affiliated with WHOOP.
 
 [![Download Meridian 1.0.4 for Android](https://img.shields.io/badge/Download-Meridian_1.0.4_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.4.apk)
 [![Downloads of the app so far, all versions](https://img.shields.io/github/downloads/adityaaravind/meridian/total?style=for-the-badge&label=Downloads&labelColor=16161a&color=e2ff4a)](https://github.com/adityaaravind/meridian/releases)
@@ -12,6 +16,10 @@
 [![The 30-second Meridian film: a 120 day streak of black balls falls apart after one missed day, and in Meridian it stays at 120](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)
 
 **[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)** (15 MB). It shows sample data.
+
+- **No subscription.** The app is free and reads the strap over Bluetooth. You do not need a WHOOP login.
+- **Private.** Your data stays on your phone. There is no server, no account and no tracking.
+- **Kind.** Five good days a week are enough. One missed night a week does not break your streak.
 
 > **Version 1.0.4 is out.** Right numbers after a night without the strap, a limit on every buzz, and goals of the week. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
@@ -193,6 +201,9 @@ its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) 
 - Tested on a real strap: the double tap, its buzz answers, the wake alarm, the HRV reading, and reconnecting after an
   app update and after 26 minutes out of range, without losing a second of data. Not tested on a strap yet: reconnecting
   after a phone restart and water reminders.
+- **Newer strap firmware:** people report that some straps stop handing out their stored history a few weeks after the last
+  contact with the official app, unless there is a membership. The live heart rate keeps working. We have not seen this
+  ourselves ([issue 52](https://github.com/adityaaravind/meridian/issues/52)). If your strap works today, think twice before you update it.
 - A WHOOP 5.0 sends single heartbeats only while your wrist is still. An HRV reading takes one to three minutes at rest,
   and live HRV is empty while you move.
 - On a WHOOP 5.0 the phone sends the wake buzz, so it must be near you. Keep a normal alarm for anything you cannot miss.
