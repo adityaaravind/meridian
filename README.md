@@ -9,9 +9,9 @@
 [Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.4.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
-[![The 30-second Meridian film: a phone turns and shows the pages Now, Night, Move and Mind](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-30s/meridian-promo-30s.mp4)
+[![The 30-second Meridian film: a 120 day streak of black balls falls apart after one missed day, and in Meridian it stays at 120](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)
 
-**[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/film-30s/meridian-promo-30s.mp4)** (9 MB). It shows sample data.
+**[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)** (15 MB). It shows sample data.
 
 > **Version 1.0.4 is out.** Right numbers after a night without the strap, a limit on every buzz, and goals of the week. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
