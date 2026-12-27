@@ -1,0 +1,40 @@
+name: iPhone
+
+# Builds the iPhone app on this branch, opens it in a simulator with sample data and keeps the pictures.
+# The device build is unsigned: whoever installs it signs it with their own Apple ID.
+on:
+  push:
+    branches: [iphone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -scheme NOOPiOS -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            build > build.log 2>&1 || { grep -E 'error:|errors? generated' build.log | sort -u | head -60; tail -5 build.log; exit 1; }
+          grep -c 'warning:' build.log || true
+      - name: Pictures
+        run: bash Tools/iphone-pictures.sh build/dd pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pictures
+          path: |
+            pictures
+            build.log

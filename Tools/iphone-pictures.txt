@@ -1,0 +1,4 @@
+base-today|12|
+base-sleep|12|--demo-screen sleep
+base-trends|12|--demo-screen trends
+base-settings|10|--demo-screen settings
