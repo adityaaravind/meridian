@@ -144,6 +144,9 @@ struct RootTabView: View {
         .task(id: repo.refreshSeq) {
             while !Task.isCancelled {
                 await day.load(app)
+                #if DEBUG
+                if CommandLine.arguments.contains("--story") { showStory = true }
+                #endif
                 try? await Task.sleep(for: .seconds(300))
             }
         }

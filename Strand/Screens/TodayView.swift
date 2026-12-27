@@ -1347,7 +1347,7 @@ struct TodayView: View {
                                 Text("\(min(updateStore.unreadCount, 99))")
                                     .font(StrandFont.doto(10, weight: .bold))
                                     .monospacedDigit()
-                                    .foregroundStyle(StrandPalette.goldDeepText)
+                                    .foregroundStyle(.white)
                                     .padding(.horizontal, 3.5).padding(.vertical, 1)
                                     .frame(minWidth: 14)
                                     .background(Capsule().fill(StrandPalette.statusCritical))

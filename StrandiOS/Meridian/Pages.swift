@@ -85,6 +85,9 @@ struct PageFrame<Content: View>: View {
                 .frame(maxWidth: 700).frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
+            #if DEBUG
+            .defaultScrollAnchor(CommandLine.arguments.contains("--end") ? .bottom : .top)
+            #endif
             .refreshable {
                 ble.syncNow()
                 await repo.refresh()

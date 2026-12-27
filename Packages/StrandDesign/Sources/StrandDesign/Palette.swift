@@ -340,7 +340,8 @@ public enum StrandPalette {
     /// Deep blue — accent low stop (was bronze).
     public static let goldDeep      = Color(light: "#2A5C9E", dark: "#C6C6CC")
     /// Near-black brown — text / icons placed ON gold surfaces (scheme-invariant; gold fills stay gold).
-    public static let goldDeepText  = Color(hex: "#FFFFFF") // white text/icons on accent fills (WHOOP, gold killed)
+    /// Text and icons on an accent fill. Meridian's own accent is white on dark and near black on light.
+    public static var goldDeepText: Color { accentChoice == .mint ? Color(light: "#FFFFFF", dark: "#0B0B0C") : .white }
     /// The bright core dot at a gauge arc tip / sparkline head. White reads as a highlight on the dark
     /// canvas; on light it would vanish into the white card, so it flips to a deep ink that reads as a
     /// crisp centre on the (deepened) coloured tip bead.

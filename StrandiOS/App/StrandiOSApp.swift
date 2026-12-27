@@ -241,6 +241,8 @@ struct StrandiOSApp: App {
                 .environment(\.locale, AppLanguage.activeLocale)
                 .chartStyle(chartStyleRaw)
                 .noopAccent(accentRaw, customHex: accentCustomHex)
+                .tint(StrandPalette.accent)
+                .font(StrandFont.body)
                 // Dynamic Type now scales the prose/label roles (StrandFont). Cap the upper end so the
                 // fixed-geometry tiles/gauges stay legible at the largest accessibility sizes rather than
                 // clipping; the common Larger-Text range still scales fully.
@@ -591,6 +593,12 @@ enum DemoScreens {
         case "explore":  return AnyView(MetricExplorerView())
         case "compare":  return AnyView(CompareView())
         case "settings": return AnyView(SettingsView())
+        case "start":    return AnyView(OnboardingWizard(onFinished: {}))
+        case "breathe":  return AnyView(BreathingView())
+        case "alarms":   return AnyView(MoreDestination.alarms.page)
+        case "lift":     return AnyView(MoreDestination.liftLog.page)
+        case "intervals": return AnyView(MoreDestination.intervals.page)
+        case "sources":  return AnyView(DataSourcesView())
         case "chargebreakdown": return AnyView(ChargeBreakdownDemoHost())
         case "devices":  return AnyView(DevicesView())
         case "devicescatalog": return AnyView(DeviceCardCatalog())
