@@ -31,7 +31,7 @@ enum NoopScratch {
     /// The bundle identifier is per-install and fork-specific, so a collision needs another program
     /// shipping under this app's own identifier. The fallback only applies where there is no bundle id
     /// at all, which in practice is a bare command-line host.
-    static var folderName: String { (Bundle.main.bundleIdentifier ?? "com.noopapp.noop") + ".scratch" }
+    static var folderName: String { (Bundle.main.bundleIdentifier ?? "io.github.adityaaravind.meridian") + ".scratch" }
 
     /// NOOP's scratch folder. Not created; see [directory].
     static func root(in temporaryDirectory: URL = FileManager.default.temporaryDirectory) -> URL {

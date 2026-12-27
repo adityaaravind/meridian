@@ -1,4 +1,10 @@
-base-today|12|
-base-sleep|12|--demo-screen sleep
-base-trends|12|--demo-screen trends
-base-settings|10|--demo-screen settings
+now|14|
+night|12|--room night
+move|12|--room move
+mind|12|--room mind
+you|10|--room you
+sleep|12|--demo-screen sleep
+trends|12|--demo-screen trends
+settings|10|--demo-screen settings
+live|10|--demo-screen live
+workouts|10|--demo-screen workouts

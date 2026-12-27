@@ -33,87 +33,38 @@ public struct BrandMark: View {
     // The open ring sweeps ~80% of a full turn (≈291° of 364, per the logo spec),
     // starting at 12 o'clock and going clockwise — the same orientation as the
     // hero recovery ring, so the two read as one family.
-    private let openFraction: Double = 0.80
-    private var startAngle: Angle { .degrees(-90) }
-
-    // Proportions derived from `size` so the mark is resolution-independent.
-    private var ringInset: CGFloat { size * 0.20 }          // tile edge → ring band
-    private var ringWidth: CGFloat { size * 0.13 }          // THICK gold stroke (matches the icon)
-    private var ringDiameter: CGFloat { size - ringInset * 2 }
-    private var coreDiameter: CGFloat { size * 0.18 }       // centre core dot
-    private var rimWidth: CGFloat { max(1, size * 0.008) }  // ~1px hairline rim
-
+    /// The app icon as a coin: a day of dots, split by the meridian.
     public var body: some View {
-        ZStack {
-            navyTile
-            goldRing
-            coreDot
+        Canvas { context, canvas in
+            let u = canvas.width / 72
+            let mid = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
+            context.fill(Path(ellipseIn: CGRect(origin: .zero, size: canvas)), with: .color(Color(hex: "#5B2A86")))
+            for (x, y, r, hex) in [(66.0, 2.0, 62.0, "#FF7EB6"), (6, 12, 50, "#C04BD0"), (2, 74, 56, "#2A2BB8"), (72, 76, 46, "#FFA26B")] {
+                context.fill(Path(ellipseIn: CGRect(origin: .zero, size: canvas)),
+                             with: .radialGradient(Gradient(colors: [Color(hex: hex), Color(hex: hex).opacity(0)]),
+                                                   center: CGPoint(x: x * u, y: y * u), startRadius: 0, endRadius: r * u))
+            }
+            let shade = Color(hex: "#07030C")
+            context.fill(Path(ellipseIn: CGRect(origin: .zero, size: canvas)),
+                         with: .radialGradient(Gradient(stops: [.init(color: shade, location: 0), .init(color: shade, location: 0.55), .init(color: shade.opacity(0), location: 1)]),
+                                               center: mid, startRadius: 0, endRadius: 36 * u))
+            for i in 0..<24 where i % 12 != 0 && i % 12 != 11 {
+                let angle = (Double(i) + 0.5) / 24 * 2 * .pi
+                let r = i < 12 ? 1.9 * u : 1.15 * u
+                let at = CGPoint(x: mid.x + sin(angle) * 22.5 * u, y: mid.y - cos(angle) * 22.5 * u)
+                context.fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(i < 12 ? 1 : 0.55)))
+            }
+            var hand = Path()
+            hand.move(to: CGPoint(x: mid.x, y: mid.y - 27 * u))
+            hand.addLine(to: CGPoint(x: mid.x, y: mid.y + 27 * u))
+            for w in [12.0, 9, 6.4, 4.5] { context.stroke(hand, with: .color(Color(hex: "#D4F53C").opacity(0.1)), style: StrokeStyle(lineWidth: w * u, lineCap: .round)) }
+            context.stroke(hand, with: .color(Color(hex: "#E2FF4A")), style: StrokeStyle(lineWidth: 2.2 * u, lineCap: .round))
         }
         .frame(width: size, height: size)
+        .clipShape(Circle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("NOOP"))
+        .accessibilityLabel(Text(verbatim: "Meridian"))
         .accessibilityAddTraits(.isImage)
-    }
-
-    // MARK: Deep-navy tile
-
-    /// The navy disc the gold mark sits on — a deep-navy vertical ramp (lifted at
-    /// the top, deeper at the bottom) with a faint cool top sheen and a soft
-    /// hairline rim, matching the app icon. No shadow — flat and clean.
-    private var navyTile: some View {
-        Circle()
-            .fill(
-                LinearGradient(
-                    colors: [Color(hex: "#1A1E24"), Color(hex: "#0E1116")],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            // Faint cool top sheen — a soft light catch across the upper third (flat, no bloom).
-            .overlay(
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: "#2A2F37").opacity(0.5), .clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-                    .opacity(0.6)
-            )
-            // 1px hairline rim so the disc reads cleanly on the navy canvas.
-            .overlay(
-                Circle().strokeBorder(StrandPalette.hairline, lineWidth: rimWidth)
-            )
-    }
-
-    // MARK: Open gold recovery ring
-
-    /// The open ~80% gold arc — round-capped, stroked with the gold ramp via an
-    /// AngularGradient so the metal shifts along the sweep (light → gold → deep),
-    /// matching how the hero recovery ring fills.
-    private var goldRing: some View {
-        RecoveryArc(
-            startAngle: startAngle,
-            spanDegrees: 360 * openFraction,
-            fraction: 1,
-            lineWidth: ringWidth
-        )
-        .stroke(
-            StrandPalette.chargeColor,
-            style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
-        )
-        .frame(width: ringDiameter, height: ringDiameter)
-    }
-
-    // MARK: Solid gold core
-
-    /// The "on-device core" — a solid gold dot at the exact centre, completing the
-    /// open-ring + core-dot lock-up.
-    private var coreDot: some View {
-        Circle()
-            .fill(Color.white)
-            .frame(width: coreDiameter, height: coreDiameter)
     }
 }
 

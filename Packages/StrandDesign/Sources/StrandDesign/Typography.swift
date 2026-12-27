@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -16,8 +17,27 @@ public enum StrandFont {
 
     // MARK: Family
 
-    private static func roundedSystem(_ size: CGFloat, weight: Font.Weight) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    private static func roundedSystem(_ size: CGFloat, weight: Font.Weight) -> Font { doto(size, weight: weight) }
+
+    /// Doto is the only face in Meridian. It is drawn in dots, so the cuts are heavy to stay readable small,
+    /// and their spacing is set tighter in the files themselves (Tools/iphone-fonts.py).
+    /// Letters Doto has no dots for, such as Cyrillic and Chinese, come from the system face.
+    public static func doto(_ size: CGFloat, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle? = nil) -> Font {
+        MeridianFonts.register()
+        let cut: String
+        switch weight {
+        case .bold, .heavy, .black, .semibold: cut = "Bold"
+        case .medium: cut = "Medium"
+        default: cut = "Regular"
+        }
+        if let style { return .custom("MeridianDoto-\(cut)", size: size, relativeTo: style) }
+        return .custom("MeridianDoto-\(cut)", fixedSize: size)
+    }
+
+    /// Round dots, for the big figures.
+    public static func dot(_ size: CGFloat) -> Font {
+        MeridianFonts.register()
+        return .custom("MeridianDoto-Round", fixedSize: size)
     }
 
     // MARK: Scale (§9.2)
@@ -31,7 +51,7 @@ public enum StrandFont {
     /// The tight tracking for big display numbers (≈ -0.04em). Apply alongside
     /// `display(_:)` at the use site, e.g. `.tracking(StrandFont.displayTracking(72))`.
     public static func displayTracking(_ size: CGFloat = 72) -> CGFloat {
-        -size * 0.04
+        0
     }
 
     /// A Helvetica-Neue numeric style at an arbitrary size/weight — the house
@@ -41,25 +61,25 @@ public enum StrandFont {
     }
 
     /// Title1 28 / Bold. Scales with Dynamic Type.
-    public static let title1 = Font.system(.title, design: .rounded, weight: .bold)
+    public static let title1 = doto(28, weight: .bold, relativeTo: .title)
 
     /// Title2 22 / Semibold. Scales with Dynamic Type.
-    public static let title2 = Font.system(.title2, design: .rounded, weight: .semibold)
+    public static let title2 = doto(22, weight: .semibold, relativeTo: .title2)
 
     /// Headline 17 / Semibold. Scales with Dynamic Type.
-    public static let headline = Font.system(.headline, design: .rounded, weight: .semibold)
+    public static let headline = doto(17, weight: .semibold, relativeTo: .headline)
 
     /// Body 15 / Regular. Scales with Dynamic Type.
-    public static let body = Font.system(.body, design: .rounded, weight: .regular)
+    public static let body = doto(15.5, weight: .regular, relativeTo: .body)
 
     /// Subhead 13. Scales with Dynamic Type.
-    public static let subhead = Font.system(.subheadline, design: .rounded, weight: .regular)
+    public static let subhead = doto(14.5, weight: .regular, relativeTo: .subheadline)
 
     /// Caption 12. Scales with Dynamic Type.
-    public static let caption = Font.system(.caption, design: .rounded, weight: .regular)
+    public static let caption = doto(13, weight: .regular, relativeTo: .caption)
 
     /// Footnote 11. Scales with Dynamic Type.
-    public static let footnote = Font.system(.footnote, design: .rounded, weight: .regular)
+    public static let footnote = doto(13, weight: .regular, relativeTo: .footnote)
 
     /// Overline 11 / Bold, +1.4 tracking (apply `.tracking(1.4)` at use site;
     /// `overlineText(_:)` does it for you). Sparing ALL-CAPS labels. Scales with Dynamic Type.
@@ -67,31 +87,15 @@ public enum StrandFont {
     /// Also the face for compact status copy in constrained chrome (the Today header's sync capsule),
     /// used there WITHOUT the tracking — that is sentence case, not an overline, and the letter-spacing
     /// is what makes an overline read as one.
-    public static let overline = Font.system(.caption2, design: .rounded, weight: .semibold)
+    public static let overline = doto(12, weight: .semibold, relativeTo: .caption2)
 
     /// `overline` at a custom point size — same Helvetica face, weight and Dynamic-Type scaling
     /// (relativeTo `.caption2`), just smaller. Passing 11 returns exactly `.overline`. Lets a caller
     /// shrink an ALL-CAPS label to fit a small container without losing accessibility text-scaling.
-    public static func overlineScaled(_ size: CGFloat) -> Font {
-        #if canImport(UIKit)
-        let base = UIFont.systemFont(ofSize: size, weight: .semibold)
-        let descriptor = base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor
-        let rounded = UIFont(descriptor: descriptor, size: size)
-        return Font(UIFontMetrics(forTextStyle: .caption2).scaledFont(for: rounded))
-        #elseif canImport(AppKit)
-        let base = NSFont.systemFont(ofSize: size, weight: .semibold)
-        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
-              let rounded = NSFont(descriptor: descriptor, size: size) else {
-            return Font(base)
-        }
-        return Font(rounded)
-        #else
-        return roundedSystem(size, weight: .semibold)
-        #endif
-    }
+    public static func overlineScaled(_ size: CGFloat) -> Font { doto(size, weight: .semibold, relativeTo: .caption2) }
 
     /// Mono 13 (SF Mono) — raw / log views. Tabular by nature.
-    public static let mono = Font.system(size: 13, weight: .regular, design: .monospaced)
+    public static let mono = doto(13)
 
     // MARK: Numeric variants (tabular digits)
 
@@ -103,14 +107,14 @@ public enum StrandFont {
 
     /// Helvetica-Neue body number — for inline live values that should align. Scales with Dynamic
     /// Type alongside its sibling `body`/`caption` labels so a value and its label stay matched.
-    public static let bodyNumber = Font.system(.body, design: .rounded, weight: .medium).monospacedDigit()
+    public static let bodyNumber = doto(15.5, weight: .medium, relativeTo: .body).monospacedDigit()
 
     /// Helvetica-Neue caption number — for small live values (sparklines, chips). Scales with Dynamic Type.
-    public static let captionNumber = Font.system(.caption, design: .rounded, weight: .medium).monospacedDigit()
+    public static let captionNumber = doto(13, weight: .medium, relativeTo: .caption).monospacedDigit()
 
     /// Mono at an arbitrary size.
     public static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        doto(size, weight: weight)
     }
 
     /// The recommended tracking for overline text (wide ALL-CAPS labels, ≈ 0.13em).
@@ -165,3 +169,14 @@ public extension View {
     .preferredColorScheme(.dark)
 }
 #endif
+
+/// Puts the font files of this package at the disposal of the process, once.
+enum MeridianFonts {
+    private static let done: Void = {
+        for name in ["Regular", "Medium", "Bold", "Round"] {
+            guard let url = Bundle.module.url(forResource: "MeridianDoto-\(name)", withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }()
+    static func register() { _ = done }
+}

@@ -28,11 +28,13 @@ final class UpdateChecker: ObservableObject {
 
     @Published var state: State = .idle
 
-    private static let endpoint = URL(string: "https://api.github.com/repos/ryanbr/noop/releases/latest")!
+    private static let endpoint = URL(string: "https://api.github.com/repos/adityaaravind/meridian/releases?per_page=30")!
 
     /// One release read. Shared by the button and the automatic check (#1659) so there is exactly one
     /// copy of the endpoint, the headers and the parsing — a second copy is how the two would drift into
     /// disagreeing about what "latest" means.
+    private static let page = URL(string: "https://github.com/adityaaravind/meridian/releases")!
+
     struct Release: Equatable {
         let version: String
         let url: URL
@@ -45,8 +47,13 @@ final class UpdateChecker: ObservableObject {
             req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tag = json["tag_name"] as? String,
+                  let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return nil }
+            // Android and iPhone share the releases page, so only one that carries an iPhone file counts.
+            guard let json = list.first(where: { release in
+                      release["draft"] as? Bool != true
+                          && (release["assets"] as? [[String: Any]] ?? []).contains { ($0["name"] as? String)?.hasSuffix(".ipa") == true }
+                  }) else { return Release(version: "0", url: Self.page, notes: "") }
+            guard let tag = json["tag_name"] as? String,
                   let urlString = json["html_url"] as? String,
                   let url = URL(string: urlString) else { return nil }
             let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
@@ -66,7 +73,7 @@ final class UpdateChecker: ObservableObject {
             }
             state = VersionCheck.isNewer(release.version, than: currentVersion)
                 ? .available(version: release.version, url: release.url, notes: release.notes)
-                : .upToDate(version: release.version)
+                : .upToDate(version: currentVersion)
         }
     }
 

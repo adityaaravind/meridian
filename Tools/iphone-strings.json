@@ -1,0 +1,46 @@
+{
+ "ios_cl_title": {
+  "en": "Meridian comes to iPhone",
+  "de": "Meridian kommt aufs iPhone",
+  "es": "Meridian llega al iPhone",
+  "fr": "Meridian arrive sur iPhone",
+  "it": "Meridian arriva su iPhone",
+  "pl": "Meridian na iPhonie",
+  "pt-PT": "O Meridian chega ao iPhone",
+  "ru": "Meridian теперь на iPhone",
+  "zh-Hans": "Meridian 登陆 iPhone"
+ },
+ "ios_cl_look": {
+  "en": "Night, Now, Move and Mind: four pages, live colour, and your day on one dial.",
+  "de": "Nacht, Jetzt, Bewegung und Geist: vier Seiten, lebendige Farben und dein Tag auf einem Zifferblatt.",
+  "es": "Noche, Ahora, Movimiento y Mente: cuatro páginas, color en movimiento y tu día en una esfera.",
+  "fr": "Nuit, Maintenant, Bouger et Esprit : quatre pages, des couleurs vivantes et votre journée sur un cadran.",
+  "it": "Notte, Adesso, Movimento e Mente: quattro pagine, colore vivo e la tua giornata su un quadrante.",
+  "pl": "Noc, Teraz, Ruch i Umysł: cztery strony, żywe kolory i twój dzień na jednej tarczy.",
+  "pt-PT": "Noite, Agora, Movimento e Mente: quatro páginas, cor viva e o seu dia num mostrador.",
+  "ru": "Ночь, Сейчас, Движение и Разум: четыре страницы, живой цвет и весь день на одном циферблате.",
+  "zh-Hans": "夜晚、现在、运动、心灵：四个页面，流动的色彩，一天尽在一个表盘。"
+ },
+ "ios_cl_strap": {
+  "en": "Reads your WHOOP strap directly over Bluetooth. No account and no cloud: your numbers stay on this iPhone.",
+  "de": "Liest dein WHOOP-Band direkt über Bluetooth. Kein Konto, keine Cloud: Deine Werte bleiben auf diesem iPhone.",
+  "es": "Lee tu pulsera WHOOP directamente por Bluetooth. Sin cuenta y sin nube: tus datos se quedan en este iPhone.",
+  "fr": "Lit votre bracelet WHOOP directement en Bluetooth. Ni compte ni cloud : vos chiffres restent sur cet iPhone.",
+  "it": "Legge la tua fascia WHOOP direttamente via Bluetooth. Nessun account e nessun cloud: i tuoi dati restano su questo iPhone.",
+  "pl": "Odczytuje twoją opaskę WHOOP bezpośrednio przez Bluetooth. Bez konta i bez chmury: twoje dane zostają na tym iPhonie.",
+  "pt-PT": "Lê a sua pulseira WHOOP diretamente por Bluetooth. Sem conta e sem nuvem: os seus números ficam neste iPhone.",
+  "ru": "Читает ваш браслет WHOOP напрямую по Bluetooth. Без аккаунта и без облака: ваши данные остаются на этом iPhone.",
+  "zh-Hans": "通过蓝牙直接读取你的 WHOOP 手环。无需账号，没有云端：数据只留在这部 iPhone 上。"
+ },
+ "ios_cl_beta": {
+  "en": "This is a first test version. Meditation, Touch and the sounds are on Android only for now.",
+  "de": "Dies ist eine erste Testversion. Meditation, Touch und die Klänge gibt es vorerst nur auf Android.",
+  "es": "Esta es una primera versión de prueba. La meditación, Touch y los sonidos están por ahora solo en Android.",
+  "fr": "Ceci est une première version de test. La méditation, Touch et les sons n’existent pour l’instant que sur Android.",
+  "it": "Questa è una prima versione di prova. Meditazione, Touch e i suoni per ora sono solo su Android.",
+  "pl": "To pierwsza wersja testowa. Medytacja, Touch i dźwięki są na razie tylko na Androidzie.",
+  "pt-PT": "Esta é uma primeira versão de teste. A meditação, o Touch e os sons existem por agora só no Android.",
+  "ru": "Это первая тестовая версия. Медитации, Touch и звуки пока есть только на Android.",
+  "zh-Hans": "这是首个测试版。冥想、触碰和声音目前仅在 Android 上提供。"
+ }
+}

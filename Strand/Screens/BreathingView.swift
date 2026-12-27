@@ -751,6 +751,10 @@ private struct BreathingContent: View {
         // actually buzzing, so a stop on an idle trainer stays silent.
         if wasRunning { model.stopHaptics() }
         if wasRunning { captureOutcome() }
+        if wasRunning {
+            let seconds = sessionSeconds
+            Task { await model.repo.logPractice(seconds: seconds) }
+        }
         if reduceMotion {
             orbProgress = 0
         } else {

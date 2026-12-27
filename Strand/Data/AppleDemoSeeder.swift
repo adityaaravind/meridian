@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import WhoopStore
+import WhoopProtocol
 
 // MARK: - DEBUG-only demo seed (Apple parity with Android's DemoSeeder)
 // Seeds a comprehensive, self-contained synthetic dataset so a DEBUG build can walk every screen —
@@ -226,9 +227,39 @@ enum AppleDemoSeeder {
         _ = try await store.upsertSleepSessions(sleeps, deviceId: whoop)
         _ = try await store.upsertMetricSeries(series, deviceId: whoop)
         _ = try await store.upsertAppleDaily(appleRows, deviceId: apple)
+        workouts.removeAll { $0.endTs > Int(Date().timeIntervalSince1970) }
+        try await seedPulse(into: store, sleeps: sleeps, workouts: workouts, cal: cal)
+        var calm: [MetricPoint] = [], mood: [MetricPoint] = []
+        for (i, row) in daily.suffix(14).enumerated() {
+            if i % 3 != 1 { calm.append(MetricPoint(day: row.day, key: Practice.breathe, value: Double(3 + i % 4 * 2))) }
+            if i < 13 { mood.append(MetricPoint(day: row.day, key: MoodStore.moodKey, value: Double(2 + (i * 7) % 4))) }
+        }
+        _ = try await store.upsertMetricSeries(calm, deviceId: Practice.source)
+        _ = try await store.upsertMetricSeries(mood, deviceId: MoodStore.moodDeviceId)
         if !workouts.isEmpty { _ = try await store.upsertWorkouts(workouts, deviceId: whoop) }
         if !journal.isEmpty { _ = try await store.upsertJournal(journal, deviceId: whoop) }
         NSLog("AppleDemoSeeder: seeded \(daily.count) days, \(workouts.count) workouts.")
+    }
+
+    /// Eight days of pulse, one reading every ten seconds: low in sleep, high in workouts, a slow wave in between.
+    private static func seedPulse(into store: WhoopStore, sleeps: [CachedSleepSession], workouts: [WorkoutRow], cal: Calendar) async throws {
+        let now = Int(Date().timeIntervalSince1970)
+        let from = Int(cal.date(byAdding: .day, value: -7, to: cal.startOfDay(for: Date()))!.timeIntervalSince1970)
+        var hr: [HRSample] = []
+        for ts in stride(from: from, to: now, by: 10) {
+            let t = Double(ts)
+            let noise = sin(t / 97) * 2 + sin(t / 411) * 3
+            let bpm: Double
+            if let w = workouts.first(where: { $0.startTs <= ts && ts < $0.endTs }) {
+                bpm = Double(w.avgHr ?? 135) + noise * 3
+            } else if sleeps.suffix(9).contains(where: { $0.startTs <= ts && ts < $0.endTs }) {
+                bpm = 53 + sin(t / 2700) * 3 + noise * 0.4
+            } else {
+                bpm = 76 + sin(t / 5200) * 9 + sin(t / 1900) * 7 + noise
+            }
+            hr.append(HRSample(ts: ts, bpm: Int(bpm.rounded())))
+        }
+        _ = try await store.insert(Streams(hr: hr), deviceId: whoop)
     }
 
     // MARK: - helpers

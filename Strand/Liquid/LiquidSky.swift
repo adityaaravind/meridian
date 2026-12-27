@@ -251,7 +251,11 @@ struct LiquidScaffoldSky: View {
 }
 
 func liquidScaffoldSky(height: CGFloat = 240) -> AnyView {
+    #if os(iOS)
+    AnyView(AuraBackdrop())
+    #else
     AnyView(LiquidScaffoldSky(height: height))
+    #endif
 }
 
 /// A STATIC time-of-day sky, rendered ONCE (no TimelineView → CoreAnimation caches it as a stable layer,
