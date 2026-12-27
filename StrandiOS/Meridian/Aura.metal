@@ -100,7 +100,7 @@ float side(float d, float inset, float blur) {
     float lip = 1.0 - smoothstep(0.0, 1.0 * 1.3, abs(d + 1.0 * 0.7));
     col += lip * (0.12 + lit) * look.x;
 
-    return half4(clamp(col, 0.0, 1.0), 1.0);
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0h);
 }
 
 [[ stitchable ]] half4 meridianFlow(float2 frag, half4 under, float2 size, float3 clock, float3 a, float3 b, float3 c, float3 base, float4 orb, float2 fade) {
@@ -130,5 +130,5 @@ float side(float d, float inset, float blur) {
     vis *= 1.0 - smoothstep(fade.x, fade.y, uv.y);
     col = mix(base, col, vis);
     col += (hash(floor(frag / max(1.0 * 0.5, 1.0)) + 0.5) - 0.5) * (0.006 + 0.04 * dot(col, float3(0.3, 0.5, 0.2)));
-    return half4(clamp(col, 0.0, 1.0), 1.0);
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0h);
 }

@@ -2560,8 +2560,8 @@ struct SettingsView: View {
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
 
-                // Project home — NOOP's code, releases, issues and wiki live on GitHub.
-                Link(destination: URL(string: "https://github.com/ryanbr/noop")!) {
+                // Project home: Meridian's code, releases, issues and wiki live on GitHub.
+                Link(destination: ProjectInfo.home) {
                     HStack(spacing: 10) {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
                             .foregroundStyle(StrandPalette.accent)
@@ -2614,6 +2614,7 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Built on").strandOverline()
+                    attribution(repo: "ryanbr/noop", note: "NOOP")
                     attribution(repo: "johnmiddleton12/my-whoop", note: String(localized: "WHOOP 4.0 protocol"))
                     attribution(repo: "b-nnett/goose", note: String(localized: "WHOOP 5.0 protocol"))
                 }

@@ -107,7 +107,15 @@ public struct OnboardingWizard: View {
 
     // MARK: Backgrounds
 
-    private var background: some View {
+    @ViewBuilder private var background: some View {
+        #if os(iOS)
+        AuraBackdrop(flow: .welcome)
+        #else
+        glowBackground
+        #endif
+    }
+
+    private var glowBackground: some View {
         ZStack {
             StrandPalette.surfaceBase
             // A slow ambient bloom that breathes — the substrate feels alive. Kept subtle
