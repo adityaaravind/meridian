@@ -173,32 +173,14 @@ internal object PhysiologicalStepCycleEngine {
             }
         }
 
-        // Resolve the open tail through the shared day-cycle policy. Step storage proves strap coverage,
-        // not wakefulness: a missed sleep detection has the same endpoints. Until a dedicated, validated
-        // awake signal exists, unknown therefore takes the safe midnight fallback.
-        boundaries.maxByOrNull { it.onset }?.let { latest ->
-            val wakeDay = dayBySleepId[latest.sleepId]
-            val owner = ownerBySleepId[latest.sleepId]
-            if (wakeDay != null && owner != null) {
-                val active = DayCycleResolver.activeWindow(
-                    mode = dayCycleMode,
-                    latestSleep = DayCycleWindow(
-                        id = latest.sleepId,
-                        startInclusive = latest.onset,
-                        endExclusive = nowSeconds,
-                        displayDay = wakeDay,
-                        source = DayCycleWindow.Source.DETECTED_SLEEP,
-                    ),
-                    now = nowSeconds,
-                    tzOffsetSeconds = tzOffsetSeconds,
-                )
-                if (active.source == DayCycleWindow.Source.SYNTHETIC_MIDNIGHT) {
-                    val synthetic = PhysiologicalSteps.CycleBoundary(active.id, active.startInclusive)
-                    boundaries += synthetic
-                    dayBySleepId[synthetic.sleepId] = active.displayDay
-                    ownerBySleepId[synthetic.sleepId] = owner
-                }
-            }
+        // Days without a main sleep, between two sleeps or after the last, start at their own midnight.
+        val onsetByDay = boundaries.mapNotNull { b -> dayBySleepId[b.sleepId]?.let { it to b.onset } }.toMap()
+        for ((day, start) in DayCycleResolver.daysWithoutSleep(onsetByDay, nowSeconds, tzOffsetSeconds)) {
+            val before = boundaries.filter { it.onset < start }.maxByOrNull { it.onset } ?: continue
+            val synthetic = PhysiologicalSteps.CycleBoundary("synthetic:$day", start)
+            ownerBySleepId[synthetic.sleepId] = ownerBySleepId[before.sleepId] ?: continue
+            dayBySleepId[synthetic.sleepId] = day
+            boundaries += synthetic
         }
 
         val stepsByWakeDay = HashMap<String, Int>()

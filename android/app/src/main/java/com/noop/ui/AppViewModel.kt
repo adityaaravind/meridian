@@ -221,18 +221,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  coordinator so it can only ever reach the ring that is the live source. */
     fun reconnectOuraRing() = noopApp.sourceCoordinator.reconnectActiveRing()
 
-    /** WHOOP-style day streak (#569): consecutive local days that carry a Charge score, computed on
-     *  device from the merged daily metrics. A day "qualifies" when its [com.noop.data.DailyMetric] has a
-     *  non-null `recovery`. Pure math lives in [com.noop.analytics.StreakCalculator] (Swift/Kotlin twin). */
+    /** The streak of nights (#569): local days with a measured sleep, from the merged daily metrics, where one
+     *  missed night a week is forgiven. Pure math lives in [com.noop.analytics.StreakCalculator] (Swift/Kotlin twin). */
     val streaks: StateFlow<com.noop.analytics.StreakCalculator.Streaks> =
         repository.daysMergedFlow(noopApp.activeDeviceId)
             .map { days ->
                 val nowSec = System.currentTimeMillis() / 1000L
                 val tz = java.util.TimeZone.getDefault().getOffset(nowSec * 1000L) / 1000L
                 val today = com.noop.analytics.AnalyticsEngine.dayString(nowSec, tz)
-                com.noop.analytics.StreakCalculator.streaks(
+                com.noop.analytics.StreakCalculator.forgiving(
                     dayKeys = days.map { it.day },
-                    qualified = days.map { it.recovery != null },
+                    qualified = days.map { it.totalSleepMin != null },
                     today = today,
                 )
             }
@@ -1072,7 +1071,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             reportDay = todayRow.day,
                             chargePct = todayRow.recovery.scorePctOrNull(),
                             restPct = repo.restScore(todayRow, activeStrapId).scorePctOrNull(),
-                            plain = _healthAlert.value != null,
+                            plain = _healthAlert.value != null || (todayRow.recovery ?: 100.0) < 34,
                         )
                     }
                     // #593: once-a-day optimal-strain-reached nudge. Convert the stored 0-100 Effort to the

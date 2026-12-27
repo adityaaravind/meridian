@@ -193,7 +193,6 @@ fun CoupledScreen(
     // including turning OFF with the day-cycle setting.) Read once; SharedPreferences isn't reactive.
     val skyCtx = androidx.compose.ui.platform.LocalContext.current
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(skyCtx) }
-    val skyBehindCards = remember { NoopPrefs.skyBehindCards(skyCtx) }
     ScreenScaffold(
         title = uiString(R.string.l10n_coupled_screen_day_987b9ced),
         subtitle = subtitleToday(),
@@ -203,10 +202,10 @@ fun CoupledScreen(
         // The Android equivalent of the iOS `ScreenScaffold(topBackground: liquidScaffoldSky())`; it replaces
         // the classic flat-canvas backdrop with the liquid day-of-sky (LiquidSkyStatic — no per-frame cost on
         // this scrolling column). The other liquid screens drop in the SAME LiquidScreenSky() slot verbatim.
-        topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
+        topBackground = screenBackdropSlot(showDayCycleBackground),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).
-        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
+        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground),
     ) {
         HeroCard(
             recovery = recovery,

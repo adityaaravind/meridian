@@ -469,7 +469,6 @@ fun BreatheScreen(viewModel: AppViewModel) {
     // including turning OFF with the day-cycle setting.) Read once; SharedPreferences isn't reactive.
     val skyCtx = androidx.compose.ui.platform.LocalContext.current
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(skyCtx) }
-    val skyBehindCards = remember { NoopPrefs.skyBehindCards(skyCtx) }
     ScreenScaffold(
         title = uiString(R.string.l10n_breathe_screen_breathe_282be568),
         subtitle = "Haptic-paced breathing · find your pace · calm down",
@@ -477,10 +476,10 @@ fun BreatheScreen(viewModel: AppViewModel) {
         // into the theme canvas behind the header + top card and bleeds full-width up behind the status bar
         // via the scaffold's topBackground plumbing. The Android equivalent of the iOS
         // `ScreenScaffold(topBackground: liquidScaffoldSky())`; the cards float OVER it on the flat canvas.
-        topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
+        topBackground = screenBackdropSlot(showDayCycleBackground),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).
-        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
+        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground),
     ) {
         // Mode switch — Breathe / Resonance / Calm me.
         SegmentedPillControl(

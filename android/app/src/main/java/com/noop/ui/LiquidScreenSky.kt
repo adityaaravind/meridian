@@ -56,19 +56,16 @@ import androidx.compose.ui.unit.dp
  *  snapshot-backed, so toggling/removing the image in Settings re-picks the backdrop live. */
 fun screenBackdropSlot(
     showDayCycleBackground: Boolean,
-    skyBehindCards: Boolean,
 ): (@Composable () -> Unit)? = when {
     BackgroundImageStore.isActive -> { { BackgroundImageBackdrop() } }
-    showDayCycleBackground -> { { LiquidScreenSky(fillHeight = skyBehindCards) } }
+    showDayCycleBackground -> { { LiquidScreenSky(fillHeight = true) } }
     else -> null
 }
 
-/** `fullBleedBackground` for the same precedence: a custom image always bleeds behind the whole scroll;
- *  the sky only when "Sky behind cards" is on. */
+/** `fullBleedBackground` for the same precedence: an image or the sky bleeds behind the whole scroll. */
 fun screenBackdropFullBleed(
     showDayCycleBackground: Boolean,
-    skyBehindCards: Boolean,
-): Boolean = BackgroundImageStore.isActive || (showDayCycleBackground && skyBehindCards)
+): Boolean = BackgroundImageStore.isActive || showDayCycleBackground
 
 /** The reusable liquid sky backdrop for a liquid screen's top region. Drop it into a scaffold's
  *  `topBackground` slot. [height] is the sky band; the sky fades into the theme canvas within it, so the

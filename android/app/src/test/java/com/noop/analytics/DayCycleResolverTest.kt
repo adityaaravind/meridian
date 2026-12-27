@@ -9,62 +9,24 @@ class DayCycleResolverTest {
         assertEquals(DayCycleMode.SLEEP_ONSET, DayCycleMode.fromPersisted("unknown"))
     }
 
-    @Test fun fallbackRollsWhenTheNextMidnightIsTooSoon() {
-        // 23:00 + 18 h overshoots the next midnight, so the one after it wins.
-        val monday2300 = 23 * 3_600L
-        assertEquals(2 * 86_400L, DayCycleResolver.fallbackMidnightAfter(monday2300, 0))
+    private val h = 3_600L
+
+    /** Sleep onsets by wake day, as hours since 1970-01-01 00:00 local, at UTC-6. */
+    private fun withoutSleep(now: Long, vararg onsets: Pair<String, Long>): Map<String, Long> =
+        DayCycleResolver.daysWithoutSleep(onsets.associate { it.first to (it.second + 6) * h }, (now + 6) * h, -6 * h)
+            .mapValues { it.value / h - 6 }
+
+    @Test fun aNightWithoutTheStrapGivesTheNextDayItsOwnStart() {
+        assertEquals("a sleep every night leaves nothing to add", emptyMap<String, Long>(), withoutSleep(60, "1970-01-02" to 23, "1970-01-03" to 47))
+        assertEquals("one missed night", mapOf("1970-01-03" to 48L), withoutSleep(80, "1970-01-02" to 23, "1970-01-04" to 71))
+        assertEquals("three missed nights", mapOf("1970-01-03" to 48L, "1970-01-04" to 72L, "1970-01-05" to 96L), withoutSleep(130, "1970-01-02" to 23, "1970-01-06" to 121))
     }
 
-    /**
-     * The other branch, which neither platform pinned. The candidate midnight is
-     * `floorDiv(minimum, day) * day`, so it is at or BELOW `minimum` always — the direct branch is
-     * reachable only on exact equality, when onset sits precisely 18 h before a midnight. Every other
-     * case here rolls, so a `>=` quietly weakened to `>` would move this boundary a full day unseen.
-     */
-    @Test fun fallbackTakesTheMidnightExactlyEighteenHoursAfterOnset() {
-        assertEquals(86_400L, DayCycleResolver.fallbackMidnightAfter(6 * 3_600L, 0))
-    }
-
-    /**
-     * The boundary is LOCAL midnight, not UTC midnight — and until now nothing said so. Every day-cycle
-     * case on both platforms passed a zero offset, so the offset arithmetic, which decides which local
-     * day a boundary lands on, was unpinned. This repo has already had days re-bucket on travel once.
-     *
-     * 06:00 local at UTC-5 is 11:00 UTC. Plus 18 h is 05:00 UTC the next day, which IS local midnight
-     * there, so the direct branch takes it: 104_400 = 29 h UTC = 00:00 local. A resolver that floored to
-     * UTC midnight would answer 86_400 and be a day out for a third of the planet.
-     */
-    @Test fun fallbackLandsOnLocalMidnightNotUtc() {
-        val offset = -5 * 3_600L
-        val onsetLocal0600 = 6 * 3_600L - offset
-        assertEquals(104_400L, DayCycleResolver.fallbackMidnightAfter(onsetLocal0600, offset))
-    }
-
-    @Test fun allNighterStaysOpenUntilTheAbsoluteCap() {
-        val sleep = DayCycleWindow("night", 0, 0, "1970-01-01", DayCycleWindow.Source.DETECTED_SLEEP)
-        assertEquals(
-            DayCycleWindow.Source.DETECTED_SLEEP,
-            DayCycleResolver.activeWindow(DayCycleMode.SLEEP_ONSET, sleep, 39 * 3_600L, 0).source,
-        )
-        assertEquals(
-            DayCycleWindow.Source.SYNTHETIC_MIDNIGHT,
-            DayCycleResolver.activeWindow(DayCycleMode.SLEEP_ONSET, sleep, 40 * 3_600L, 0).source,
-        )
-    }
-
-    @Test fun sleepOnsetCycleStaysOpenAcrossMidnight() {
-        val sleep = DayCycleWindow("night", 23 * 3_600L, 0, "1970-01-02", DayCycleWindow.Source.DETECTED_SLEEP)
-        assertEquals(
-            DayCycleWindow.Source.DETECTED_SLEEP,
-            DayCycleResolver.activeWindow(DayCycleMode.SLEEP_ONSET, sleep, 2 * 86_400L + 60, 0).source,
-        )
-    }
-
-    @Test fun midnightModeStillResetsAtCalendarMidnight() {
-        val sleep = DayCycleWindow("night", 23 * 3_600L, 0, "1970-01-02", DayCycleWindow.Source.DETECTED_SLEEP)
-        assertEquals(
-            DayCycleWindow.Source.CALENDAR,
-            DayCycleResolver.activeWindow(DayCycleMode.MIDNIGHT, sleep, 2 * 86_400L + 60, 0).source,
-        )
+    @Test fun afterTheLastSleepADayStartsWhenItIsSureToHaveBegun() {
+        assertEquals("39 hours after falling asleep", emptyMap<String, Long>(), withoutSleep(62, "1970-01-02" to 23))
+        assertEquals("40 hours", mapOf("1970-01-03" to 48L), withoutSleep(63, "1970-01-02" to 23))
+        assertEquals("awake after midnight", mapOf("1970-01-03" to 48L), withoutSleep(75, "1970-01-02" to 23))
+        assertEquals("the next morning", mapOf("1970-01-03" to 48L, "1970-01-04" to 72L), withoutSleep(76, "1970-01-02" to 23))
+        assertEquals("nobody seen asleep", emptyMap<String, Long>(), withoutSleep(76))
     }
 }

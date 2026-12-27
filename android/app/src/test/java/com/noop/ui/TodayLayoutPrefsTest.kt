@@ -158,7 +158,7 @@ class TodayLayoutPrefsTest {
                 "hero", "liveSession", "synthesis", "keyMetrics",
                 "workouts", "heartRate", "recoveryVitals", "yourCards", "menstrualCycle", "journal",
                 "addedCards",
-                "week", "checkIn", "heartbeats", "movePlan", "trendEffort", "trainingLoad", "trendHrv", "trendRestingHr", "sources", "practice", "zen", "stressToday",
+                "week", "weekGoals", "checkIn", "heartbeats", "movePlan", "trendEffort", "trainingLoad", "trendHrv", "trendRestingHr", "sources", "practice", "zen", "stressToday",
                 "touchTap", "touchPatterns", "touchTimer", "touchCues", "touchWater", "touchHour",
             ),
             raws,

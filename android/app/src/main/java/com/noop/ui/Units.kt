@@ -103,21 +103,17 @@ enum class SleepChartStyle(val raw: String) {
      *  timestamped segments, else falls back to CLASSIC. */
     FILLED("filled"),
 
-    /** The same filled chart drawn in Garmin's blue/magenta ramp. */
-    GARMIN_FILLED("garminFilled"),
-
     /** The stepped chart drawn as a slim RIBBON (a uniform band at each stage level, not filled to the
      *  baseline), in Oura's cream/blue ramp. */
     RIBBON("ribbon");
 
-    /** Whether the stepped chart fills to the baseline (Fill / Garmin Fill) or draws a slim ribbon. */
-    val isFilled: Boolean get() = this == FILLED || this == GARMIN_FILLED
+    /** Whether the stepped chart fills to the baseline (Fill) or draws a slim ribbon. */
+    val isFilled: Boolean get() = this == FILLED
 
     /** The stage-colour ramp this style draws with. */
     val stagePalette: SleepStagePalette
         get() = when (this) {
             CLASSIC, FILLED -> SleepStagePalette.NOOP
-            GARMIN_FILLED -> SleepStagePalette.GARMIN
             RIBBON -> SleepStagePalette.OURA
         }
 
@@ -127,7 +123,7 @@ enum class SleepChartStyle(val raw: String) {
 }
 
 /** Which stage-colour ramp a sleep chart draws with. Twin of the Swift `SleepStagePalette`. */
-enum class SleepStagePalette { NOOP, OURA, GARMIN }
+enum class SleepStagePalette { NOOP, OURA }
 
 /**
  * Reads the display preferences and resolves backwards-compatible fallbacks. SharedPreferences isn't

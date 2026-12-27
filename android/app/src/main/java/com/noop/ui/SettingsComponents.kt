@@ -29,9 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.noop.R
+
+/** The name above a group of cards. */
+@Composable
+internal fun SettingsGroupTitle(text: String) =
+    Text(text, style = NoopType.title2, color = Palette.textPrimary, modifier = Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() })
 
 // MARK: - Section card (ports SettingsView's private SettingsSection)
 
@@ -60,7 +66,7 @@ internal fun SettingsCard(
 // MARK: - Labelled toggle row (title + detail + trailing Switch)
 
 /**
- * A title with a [BeadSwitch], and one line of [detail] under it. A tap on the text shows the whole detail.
+ * A title with a [BeadSwitch], and [detail] under it. A tap on the text shows a long detail in full.
  * Screen readers always get all of it.
  */
 @Composable
@@ -81,7 +87,7 @@ internal fun SettingsToggleRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(title, style = NoopType.subhead, color = Palette.textPrimary)
-            Text(detail, style = NoopType.footnote, color = Palette.textTertiary, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = NoopType.footnote, color = Palette.textTertiary, maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
         }
         BeadSwitch(checked, title, onCheckedChange)
     }

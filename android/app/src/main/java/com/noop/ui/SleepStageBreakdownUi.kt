@@ -566,23 +566,13 @@ internal object BrandSleepRamp {
     const val OURA_REM_DARK = 0xFF90D0F0
     const val OURA_LIGHT_DARK = 0xFF40B0E0
     const val OURA_DEEP_DARK = 0xFF206080
-    const val GARMIN_AWAKE_DARK = 0xFFF26FE8
-    const val GARMIN_REM_DARK = 0xFFE22DD0
-    const val GARMIN_LIGHT_DARK = 0xFF4AA6F2
-    const val GARMIN_DEEP_DARK = 0xFF2472D8
     const val OURA_AWAKE_LIGHT = 0xFFAD9153
     const val OURA_REM_LIGHT = 0xFF1A8AC2
     const val OURA_LIGHT_LIGHT = 0xFF176B8E
     const val OURA_DEEP_LIGHT = 0xFF12374A
-    const val GARMIN_AWAKE_LIGHT = 0xFFEF52E3
-    const val GARMIN_REM_LIGHT = 0xFFD91EC7
-    const val GARMIN_LIGHT_LIGHT = 0xFF3099F0
-    const val GARMIN_DEEP_LIGHT = 0xFF2168C5
 
     val ouraDark = listOf(OURA_AWAKE_DARK, OURA_REM_DARK, OURA_LIGHT_DARK, OURA_DEEP_DARK)
     val ouraLight = listOf(OURA_AWAKE_LIGHT, OURA_REM_LIGHT, OURA_LIGHT_LIGHT, OURA_DEEP_LIGHT)
-    val garminDark = listOf(GARMIN_AWAKE_DARK, GARMIN_REM_DARK, GARMIN_LIGHT_DARK, GARMIN_DEEP_DARK)
-    val garminLight = listOf(GARMIN_AWAKE_LIGHT, GARMIN_REM_LIGHT, GARMIN_LIGHT_LIGHT, GARMIN_DEEP_LIGHT)
 }
 
 // The scheme-resolved ramp. `Palette.isLight` is snapshot state, so a theme flip re-resolves these inside a
@@ -592,19 +582,11 @@ private val ouraSleepAwake: Color get() = brand(BrandSleepRamp.OURA_AWAKE_LIGHT,
 private val ouraSleepREM: Color get() = brand(BrandSleepRamp.OURA_REM_LIGHT, BrandSleepRamp.OURA_REM_DARK)
 private val ouraSleepLight: Color get() = brand(BrandSleepRamp.OURA_LIGHT_LIGHT, BrandSleepRamp.OURA_LIGHT_DARK)
 private val ouraSleepDeep: Color get() = brand(BrandSleepRamp.OURA_DEEP_LIGHT, BrandSleepRamp.OURA_DEEP_DARK)
-private val garminSleepAwake: Color get() = brand(BrandSleepRamp.GARMIN_AWAKE_LIGHT, BrandSleepRamp.GARMIN_AWAKE_DARK)
-private val garminSleepREM: Color get() = brand(BrandSleepRamp.GARMIN_REM_LIGHT, BrandSleepRamp.GARMIN_REM_DARK)
-private val garminSleepLight: Color get() = brand(BrandSleepRamp.GARMIN_LIGHT_LIGHT, BrandSleepRamp.GARMIN_LIGHT_DARK)
-private val garminSleepDeep: Color get() = brand(BrandSleepRamp.GARMIN_DEEP_LIGHT, BrandSleepRamp.GARMIN_DEEP_DARK)
 
 private fun stageColorForRamp(name: String, palette: SleepStagePalette): Color = when (palette) {
     SleepStagePalette.NOOP -> stageColorFor(name)
     SleepStagePalette.OURA -> when (canonicalStage(name)) {
         "deep" -> ouraSleepDeep; "rem" -> ouraSleepREM; "light" -> ouraSleepLight
         "awake" -> ouraSleepAwake; else -> ouraSleepLight
-    }
-    SleepStagePalette.GARMIN -> when (canonicalStage(name)) {
-        "deep" -> garminSleepDeep; "rem" -> garminSleepREM; "light" -> garminSleepLight
-        "awake" -> garminSleepAwake; else -> garminSleepLight
     }
 }

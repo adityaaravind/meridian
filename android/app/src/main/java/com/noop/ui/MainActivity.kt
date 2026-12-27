@@ -150,8 +150,6 @@ class MainActivity : ComponentActivity() {
         // Load the Light/Dark/System + chart-colour preferences before first composition so the theme
         // and chart ramps are correct from the very first frame (no flash).
         AppearancePrefs.load(this)
-        ChartStylePrefs.load(this)
-        AccentPrefs.load(this)   // chrome accent colour (mint / WHOOP blue / custom), live snapshot state
         // Decode the optional on-device profile photo (if set) before first composition so the Today
         // header + Settings avatars show it from the first frame. No-op when no photo is set.
         ProfileAvatarStore.load(this)
@@ -775,10 +773,6 @@ object NoopPrefs {
     /** Which rooms are on the bottom bar, by name. */
     const val KEY_BAR_ROOMS = "noop.barRooms"
 
-    /** #1836: draw the bottom bar as an overlay (glass over the screen's backdrop) instead of a reserved
-     *  Scaffold slot. Default ON (#1841), after the overlay was confirmed on a device. */
-    const val KEY_OVERLAY_BOTTOM_BAR = "noop.overlayBottomBar"
-
     /** #1821: Clock format ("system" / "twelveHour" / "twentyFourHour"). Shares its stored vocabulary
      *  with the Apple @AppStorage binding via [com.noop.analytics.ClockFormatPreference]. */
     const val KEY_CLOCK_FORMAT = com.noop.analytics.ClockFormatPreference.PREFS_KEY
@@ -1055,21 +1049,6 @@ object NoopPrefs {
         of(context).edit().putInt(KEY_CARD_OPACITY, percent.coerceIn(0, 100)).apply()
     }
 
-    /** "Sky behind cards" (opt-in, default OFF): extend the day-cycle sky behind the WHOLE Today scroll
-     *  (not just the top band) so the Card-transparency slider reveals it under every card. Pairs with
-     *  [showDayCycleBackground] — no effect when the scene is off. Read once on Today entry. */
-    const val KEY_SKY_BEHIND_CARDS = "noop.skyBehindCards"
-
-    // Default ON: the day-cycle sky extends behind the whole scroll out of the box. Still user-toggleable
-    // in Settings ("Sky behind cards"); only never-toggled users pick up the new default. Twin of the iOS
-    // @AppStorage(SkyBehindCardsPrefs.enabledKey) defaults.
-    fun skyBehindCards(context: Context): Boolean =
-        of(context).getBoolean(KEY_SKY_BEHIND_CARDS, true)
-
-    fun setSkyBehindCards(context: Context, enabled: Boolean) {
-        of(context).edit().putBoolean(KEY_SKY_BEHIND_CARDS, enabled).apply()
-    }
-
     /** Custom background image (#custom-background): a user-picked photo drawn full-bleed behind every
      *  screen, REPLACING the day-cycle sky when enabled (precedence: image > sky > flat canvas). The
      *  image itself is a device-local file (see [BackgroundImageStore]) — like the avatar it is
@@ -1125,27 +1104,6 @@ object NoopPrefs {
 
     fun setQuietMotion(context: Context, enabled: Boolean) {
         of(context).edit().putBoolean(KEY_QUIET_MOTION, enabled).apply()
-    }
-
-    /** Which gauge Today draws: the GlowRing arc (default) or the liquid vessel it replaced (#2311).
-     *
-     *  Android-only, and deliberately NOT Apple's `noop.liquidTodayEnabled`. That key switches between two
-     *  whole Today SCREENS on iOS and macOS, `LiquidTodayView` (the default there) and the classic
-     *  `TodayView`. Android has a single Today screen, so this chooses a gauge inside it and nothing else.
-     *
-     *  Sharing the key would also INVERT it: `true` means liquid on Apple and rings (not liquid) here, so
-     *  one stored value would drive two opposite looks. Two unrelated meanings on one setting, and a future
-     *  divergence on either platform silently wrong.
-     *
-     *  Defaults to the rings, which is what #2311 shipped; the vessels stay available for anyone who
-     *  preferred them. */
-    const val KEY_TODAY_RING_GAUGES = "noop.todayRingGauges"
-
-    fun todayRingGauges(context: Context): Boolean =
-        of(context).getBoolean(KEY_TODAY_RING_GAUGES, true)
-
-    fun setTodayRingGauges(context: Context, enabled: Boolean) {
-        of(context).edit().putBoolean(KEY_TODAY_RING_GAUGES, enabled).apply()
     }
 
     /**

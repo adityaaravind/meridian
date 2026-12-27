@@ -56,7 +56,6 @@ import com.noop.protocol.EcgRawDataGateReport
 import com.noop.protocol.FeatureFlagProbe
 import com.noop.protocol.FeatureFlagProbeReport
 import com.noop.protocol.Framing
-import com.noop.protocol.HapticClock
 import com.noop.protocol.Reassembler
 import com.noop.protocol.Whoop5Variant
 import com.noop.protocol.RebootProbeVariant
@@ -610,6 +609,9 @@ class WhoopBleClient(
          * hardcoded id, so behaviour is unchanged today — the registry resolves to exactly this string.
          */
         const val DEFAULT_DEVICE_ID = "my-whoop"
+
+        /** A buzz that waited longer than this for the link is not worth playing any more. */
+        private const val STALE_BUZZ_MS = 4_000L
 
         /**
          * Build the WHOOP 5/MG ("maverick") haptic body from a 4.0-shaped `[patternId, loops, 0, 0, 0]`
@@ -3723,7 +3725,7 @@ class WhoopBleClient(
      * leaned on CoreBluetooth's internal queue; here we serialise writes ourselves. Each queued
      * item is the fully-framed byte array + its write type (with/without response).
      */
-    private data class PendingWrite(val frame: ByteArray, val withResponse: Boolean, val cmd: CommandNumber? = null)
+    private data class PendingWrite(val frame: ByteArray, val withResponse: Boolean, val cmd: CommandNumber? = null, val at: Long = android.os.SystemClock.uptimeMillis())
     private val writeQueue = ConcurrentLinkedQueue<PendingWrite>()
     // @Volatile: read on the main looper in drainWriteQueue but CLEARED from the GATT binder thread in the
     // write-completion callbacks - the barrier guarantees the main-thread drain sees the flag flip promptly
@@ -4691,7 +4693,9 @@ class WhoopBleClient(
      */
     fun buzz(loops: Int = 2) {
         val n = loops.coerceIn(0, 255)
-        quietAt = maxOf(quietAt, android.os.SystemClock.uptimeMillis() + com.noop.touch.TouchTalk.busyMs(n))
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!buzzLimit.allows(now, n)) return log("Buzz: held back, too much buzzing (loops=$n)")
+        quietAt = maxOf(quietAt, now + com.noop.touch.TouchTalk.busyMs(n))
         send(CommandNumber.RUN_HAPTICS_PATTERN, byteArrayOf(2, n.toByte(), 0, 0, 0))
         log("Buzz: patternId=2 loops=$n")
     }
@@ -4700,6 +4704,8 @@ class WhoopBleClient(
     @Volatile
     var quietAt = 0L
         private set
+
+    private val buzzLimit = com.noop.touch.BuzzLimit()
 
     /** The strap's times of the last double taps. */
     private val tapTimes = ArrayList<Long?>()
@@ -4728,7 +4734,9 @@ class WhoopBleClient(
      * That gate is intentional and unchanged; the maverick buzz alone is the confirmed 5/MG one-shot.
      */
     fun buzzStrapOnce() {
-        quietAt = maxOf(quietAt, android.os.SystemClock.uptimeMillis() + com.noop.touch.TouchTalk.busyMs(com.noop.touch.TouchTalk.NOTHING))
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!buzzLimit.allows(now, com.noop.touch.TouchTalk.NOTHING)) return log("Buzz: held back, too much buzzing")
+        quietAt = maxOf(quietAt, now + com.noop.touch.TouchTalk.busyMs(com.noop.touch.TouchTalk.NOTHING))
         send(CommandNumber.RUN_HAPTICS_PATTERN, byteArrayOf(2, 3, 0, 0, 0), withResponse = true)
         if (connectedFamily == DeviceFamily.WHOOP5) {
             log("Buzz: one-shot fired (5/MG maverick buzz, acked)")
@@ -4755,42 +4763,6 @@ class WhoopBleClient(
     fun stopHaptics() {
         send(CommandNumber.STOP_HAPTICS, byteArrayOf(0))
         log("Stop haptics (cmd 122)")
-    }
-
-    /**
-     * Haptic Clock (#460): buzz the current wall-clock time out on the strap so the user can read it
-     * off their wrist without a screen. The pure, unit-tested [HapticClock] encoder turns now into an
-     * ordered pulse list (long = a "ten", short = a "unit", in HH-tens / HH-units / MM-tens / MM-units
-     * order); we then schedule each pulse with [handler].postDelayed, firing the EXISTING maverick
-     * notification buzz ([buzz] → RUN_HAPTICS_PATTERN, remapped to cmd-0x13 on a 5/MG) at each pulse's
-     * start. Only the SCHEDULE is new — the buzz itself is the hardware-confirmed one.
-     *
-     * [is24h] controls 12- vs 24-hour reading; a Settings toggle should supply it (default 12h). Public
-     * so a Settings button can trigger it. Long-press / double-tap strap input is hardware-dependent and
-     * not wired (no tap event is parsed yet — see the macOS hardwareUnverifiable note).
-     *
-     * Each WHOOP notification buzz is a fixed-length motor pulse, so we can't vary the on-time per pulse
-     * from the app; instead a LONG pulse fires two stacked loops and a SHORT pulse one, which the wrist
-     * feels as "longer vs shorter". Pulse-feel timing can only be confirmed on a real strap motor.
-     */
-    fun buzzTimeNow(is24h: Boolean = false, nowMs: Long = System.currentTimeMillis()) {
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
-        val minute = cal.get(java.util.Calendar.MINUTE)
-        val pulses = HapticClock.pulses(hour, minute, is24h)
-        if (pulses.isEmpty()) {
-            log("Haptic Clock: nothing to buzz (00:00 in 24h form).")
-            return
-        }
-        log("Haptic Clock: buzzing ${pulses.size} pulses for the current time (${if (is24h) "24h" else "12h"}).")
-        // Walk the encoder's pulse list, converting each (durationMs,gapMs) into a scheduled buzz.
-        // A long pulse is felt as a heavier buzz (2 stacked loops); a short pulse as a light one (1).
-        var offsetMs = 0L
-        for (pulse in pulses) {
-            val loops = if (pulse.isLong) 2 else 1
-            handler.postDelayed({ buzz(loops) }, offsetMs)
-            offsetMs += (pulse.durationMs + pulse.gapMs).toLong()
-        }
     }
 
     /**
@@ -9244,6 +9216,13 @@ class WhoopBleClient(
                         // [replayedOffload] so a HISTORICAL alarm event replayed mid-backfill (old ts)
                         // can't spuriously re-arm; only a live event fires. Twin of macOS
                         // FrameRouter → LiveState.onSmartAlarmFired.
+                        // The strap says that its motor runs. That may be another app's buzz, or its own alarm, and
+                        // its echo is no double tap either.
+                        if (ev.startsWith("HAPTICS_FIRED") && !replayedOffload) {
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (now >= quietAt) log("Buzz: the strap buzzes, and this app did not ask for it")
+                            quietAt = maxOf(quietAt, now + com.noop.touch.TouchTalk.busyMs(1))
+                        }
                         if (smartAlarmFiredForEvent(ev, replayedOffload)) {
                             log("Strap fired its smart alarm (event 57) — re-arming the next day's instant")
                             // #34: persist the fire so the debug export's Alarm block shows "last fired".
@@ -10241,6 +10220,11 @@ class WhoopBleClient(
         // A frame rejected BUSY last tick takes priority so it keeps its place in the command sequence.
         val item = pendingRetry ?: writeQueue.poll() ?: return
         pendingRetry = null
+        // Buzzes that waited for a stuck link would all play at once, long after their moment.
+        if (item.cmd == CommandNumber.RUN_HAPTICS_PATTERN && android.os.SystemClock.uptimeMillis() - item.at > STALE_BUZZ_MS) {
+            log("Buzz: dropped, the link was stuck")
+            return drainWriteQueue()
+        }
         writeInFlight = true
 
         val writeType = if (item.withResponse) {

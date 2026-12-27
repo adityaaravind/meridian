@@ -33,6 +33,12 @@ object TouchTalk {
     fun meant(now: Long, quietAt: Long, movedAt: Long, worn: Boolean): Boolean =
         worn && now >= quietAt + ECHO_MS && (movedAt == 0L || now >= movedAt + SETTLE_MS)
 
+    /** Whether the strap answers another double tap, after answering at the times [before]. A person asks now and then; an echo asks as soon as it can. */
+    fun mayAnswer(now: Long, before: List<Long>): Boolean = before.count { now - it < ANSWERS_MS } < ANSWERS
+
+    const val ANSWERS = 5
+    const val ANSWERS_MS = 60_000L
+
     /** The buzzes for [groups], as milliseconds and loops. */
     fun steps(groups: List<Int>): List<Pair<Int, Int>> {
         val said = groups.filter { it > 0 }
@@ -63,3 +69,25 @@ object TouchTalk {
 
 /** What the strap heard and said last. [taps] double taps in a row; [groups] is null while it still counts or when the tap started something instead. */
 data class Heard(val taps: Int, val action: DoubleTapAction? = null, val groups: List<Int>? = null, val text: String? = null, val at: Long = System.currentTimeMillis())
+
+/**
+ * The last guard against a strap that never falls silent: whatever asks for a buzz, only so many loops play in a while.
+ * The most this app means to send is a wake alarm, with 7 loops every 6 seconds.
+ */
+class BuzzLimit {
+    private val sent = ArrayDeque<Pair<Long, Int>>()
+
+    /** Whether [loops] more may start at [now]. Counts them if so. */
+    @Synchronized
+    fun allows(now: Long, loops: Int): Boolean {
+        while (sent.isNotEmpty() && now - sent.first().first >= WINDOW_MS) sent.removeFirst()
+        if (sent.sumOf { it.second } + loops > MOST) return false
+        sent.addLast(now to loops)
+        return true
+    }
+
+    companion object {
+        const val WINDOW_MS = 20_000L
+        const val MOST = 32
+    }
+}

@@ -41,6 +41,7 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal 
 
     // Cards every room had in a fixed place before each room could be arranged.
     WEEK("week", R.string.story_title, Room.Now),
+    WEEK_GOALS("weekGoals", R.string.goals_title, Room.Now),
     CHECK_IN("checkIn", R.string.ck_section, Room.Now),
     HEARTBEATS("heartbeats", R.string.hb_section, Room.Now),
     MOVE_PLAN("movePlan", R.string.section_move_plan, Room.Move),
@@ -65,7 +66,7 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int, internal 
         /** The original, hard-coded section order — the default when the layout isn't customised. The
          *  journal widget (#656) is last by default, where it was first added, above the data-sources card. */
         val defaultOrder: List<TodaySection> = listOf(
-            WEEK, HERO, MOVE_PLAN, LIVE_SESSION, SYNTHESIS, CHECK_IN, KEY_METRICS, HEARTBEATS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
+            WEEK, HERO, MOVE_PLAN, LIVE_SESSION, SYNTHESIS, WEEK_GOALS, CHECK_IN, KEY_METRICS, HEARTBEATS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
             MENSTRUAL_CYCLE, PRACTICE, ZEN, STRESS_TODAY, JOURNAL, ADDED_CARDS, TREND_HRV, TREND_RESTING_HR, SOURCES, TREND_EFFORT, TRAINING_LOAD,
             TOUCH_TAP, TOUCH_PATTERNS, TOUCH_TIMER, TOUCH_CUES, TOUCH_WATER, TOUCH_HOUR,
         )

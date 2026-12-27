@@ -161,6 +161,9 @@ object StrapTouch {
     val heard: StateFlow<Heard?> = _heard
     private var counting: Job? = null
     private var count = 0
+
+    /** When the last double taps were answered, on the clock of [SystemClock.uptimeMillis]. */
+    private var answered = emptyList<Long>()
     private val _timerEnd = MutableStateFlow<Long?>(null)
 
     /** When the wrist timer ends, in milliseconds, or null when none runs. */
@@ -232,6 +235,9 @@ object StrapTouch {
             count = 0
             // Taking the strap off taps it first and says so a moment later.
             if (!last && !app.ble.state.value.worn) return@launch
+            val now = SystemClock.uptimeMillis()
+            if (!TouchTalk.mayAnswer(now, answered)) return@launch app.ble.externalLog("Double-tap ignored: too many in a minute")
+            answered = answered.takeLast(TouchTalk.ANSWERS - 1) + now
             run(_slots.value[n - 1], n)
         }
     }
@@ -265,6 +271,7 @@ object StrapTouch {
     /** Ends whatever the strap is saying, and what it was about to answer. */
     fun hush() {
         counting?.cancel()
+        waking?.cancel()
         count = 0
         app.ble.play(emptyList())
         app.ble.stopHaptics()

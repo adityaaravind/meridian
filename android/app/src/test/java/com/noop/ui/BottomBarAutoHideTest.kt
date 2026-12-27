@@ -15,21 +15,11 @@ class BottomBarAutoHideTest {
 
     @Test fun hiddenOnlyWhileScrollingDownAndOnlyWhenEnabled() {
         // The feature does nothing unless it is switched on.
-        assertFalse(shouldHideBar(autoHide = false, overlay = true, scrollingDown = true))
+        assertFalse(shouldHideBar(autoHide = false, scrollingDown = true))
         // Enabled and scrolling down: hidden.
-        assertTrue(shouldHideBar(autoHide = true, overlay = true, scrollingDown = true))
+        assertTrue(shouldHideBar(autoHide = true, scrollingDown = true))
         // Enabled but scrolling up: shown again.
-        assertFalse(shouldHideBar(autoHide = true, overlay = true, scrollingDown = false))
-    }
-
-    /**
-     * The bar can only be hidden when it OVERLAYS content. In the slot layout the Scaffold has reserved
-     * its space, so translating it away would leave an empty band rather than giving the space back —
-     * worse than not hiding at all.
-     */
-    @Test fun neverHidesInTheSlotLayout() {
-        assertFalse(shouldHideBar(autoHide = true, overlay = false, scrollingDown = true))
-        assertFalse(shouldHideBar(autoHide = true, overlay = false, scrollingDown = false))
+        assertFalse(shouldHideBar(autoHide = true, scrollingDown = false))
     }
 
     /** A drag has to exceed the threshold before it counts, or a fingertip tremor flickers the bar. */
@@ -56,20 +46,18 @@ class BottomBarAutoHideTest {
      */
     @Test
     fun `a pinned preview keeps the bar visible while scrolling down`() {
-        assertTrue(shouldHideBar(autoHide = true, overlay = true, scrollingDown = true))
-        assertFalse(shouldHideBar(autoHide = true, overlay = true, scrollingDown = true, pinned = true))
+        assertTrue(shouldHideBar(autoHide = true, scrollingDown = true))
+        assertFalse(shouldHideBar(autoHide = true, scrollingDown = true, pinned = true))
     }
 
     /** The pin only ever SHOWS the bar; it can never hide one that would otherwise be up. */
     @Test
     fun `pinning never hides a bar that would be visible`() {
         for (auto in listOf(true, false)) {
-            for (overlay in listOf(true, false)) {
-                for (down in listOf(true, false)) {
-                    val unpinned = shouldHideBar(auto, overlay, down, pinned = false)
-                    val pinned = shouldHideBar(auto, overlay, down, pinned = true)
-                    assertFalse("pinned must never hide more than unpinned", pinned && !unpinned)
-                }
+            for (down in listOf(true, false)) {
+                val unpinned = shouldHideBar(auto, down, pinned = false)
+                val pinned = shouldHideBar(auto, down, pinned = true)
+                assertFalse("pinned must never hide more than unpinned", pinned && !unpinned)
             }
         }
     }
@@ -78,8 +66,8 @@ class BottomBarAutoHideTest {
     @Test
     fun `omitting the pin matches the old behaviour`() {
         assertEquals(
-            shouldHideBar(autoHide = true, overlay = true, scrollingDown = true, pinned = false),
-            shouldHideBar(autoHide = true, overlay = true, scrollingDown = true),
+            shouldHideBar(autoHide = true, scrollingDown = true, pinned = false),
+            shouldHideBar(autoHide = true, scrollingDown = true),
         )
     }
 

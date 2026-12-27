@@ -56,4 +56,17 @@ class StreakCalculatorTest {
 
     @Test fun unparseableTodayYieldsNoCurrentButKeepsLongest() =
         expect(listOf("2026-07-23", "2026-07-24"), listOf(true, true), 0, 2, today = "not-a-date")
+
+    private fun forgiving(days: List<Int>, today: Int) =
+        StreakCalculator.forgiving(days.map { "2026-07-%02d".format(it) }, days.map { true }, "2026-07-%02d".format(today))
+
+    @Test fun oneMissedNightAWeekIsForgiven() {
+        assertEquals(StreakCalculator.Streaks(0, 0), forgiving(emptyList(), 24))
+        assertEquals("the missed day itself is not counted", StreakCalculator.Streaks(5, 5), forgiving(listOf(1, 2, 3, 5, 6), 6))
+        assertEquals("a second miss in the same week ends it", StreakCalculator.Streaks(1, 4), forgiving(listOf(1, 2, 4, 5, 7), 7))
+        assertEquals("a miss seven days later is forgiven again", StreakCalculator.Streaks(9, 9), forgiving(listOf(1, 2, 4, 5, 6, 7, 8, 9, 11), 11))
+        assertEquals("two missed days in a row end it", StreakCalculator.Streaks(1, 2), forgiving(listOf(1, 2, 5), 5))
+        assertEquals("last night missed, today not scored yet", StreakCalculator.Streaks(3, 3), forgiving(listOf(3, 4, 5), 7))
+        assertEquals("two nights gone", StreakCalculator.Streaks(0, 3), forgiving(listOf(3, 4, 5), 8))
+    }
 }

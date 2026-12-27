@@ -1,6 +1,7 @@
 package com.noop.notif
 
 import android.app.Notification
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.noop.NoopApplication
@@ -26,6 +27,8 @@ class NoopNotificationListener : NotificationListenerService() {
     // Posted fires on every post AND update, and a ringing alarm re-posts repeatedly — so buzz ONCE per key
     // and forget it on removal, so a re-ring buzzes again but an updating notification can't storm the strap.
     private val buzzedAlarmKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private val mirror = MirrorPolicy()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val ctx = applicationContext
@@ -89,6 +92,8 @@ class NoopNotificationListener : NotificationListenerService() {
         // Only-when-worn (default on): don't buzz an empty strap on the desk.
         if (NotifPrefs.getBool(ctx, NotifPrefs.WORN, true) && !ble.state.value.worn) return
 
+        if (!mirror.mayBuzz(sbn.packageName, sbn.key, (n.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0, SystemClock.elapsedRealtime())) return
+
         // Buzz with the app's chosen pattern. send() is a safe no-op if the strap isn't connected.
         ble.buzz(NotifPrefs.appLoops(ctx, sbn.packageName))
     }
@@ -100,5 +105,6 @@ class NoopNotificationListener : NotificationListenerService() {
         // #1115: the alarm/timer is dismissed → forget its key so a genuinely new alarm with a re-used key
         // (some clock apps reuse ids) buzzes again. Cheap no-op for any non-alarm key.
         buzzedAlarmKeys.remove(sbn.key)
+        mirror.removed(sbn.key)
     }
 }

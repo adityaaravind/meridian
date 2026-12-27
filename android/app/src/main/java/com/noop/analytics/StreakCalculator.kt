@@ -59,4 +59,28 @@ object StreakCalculator {
         }
         return Streaks(current, longest)
     }
+
+    /**
+     * The same two runs, but one missed day a week does not end them: a gap of a single day is bridged when the
+     * last bridged one lies seven days or more before it. Only days that qualify are counted, so a missed day adds
+     * nothing. A streak that ends at the first slip makes people give up instead of carrying on.
+     */
+    fun forgiving(dayKeys: List<String>, qualified: List<Boolean>, today: String): Streaks {
+        val now = Baselines.isoEpochDay(today) ?: return Streaks(0, 0)
+        val days = dayKeys.zip(qualified).filter { it.second }.mapNotNull { Baselines.isoEpochDay(it.first) }.filter { it <= now }.distinct().sorted()
+        var run = 0; var longest = 0; var last = 0; var missed: Int? = null
+        fun bridges(gapDay: Int) = missed.let { it == null || gapDay - it >= 7 }
+        for (d in days) {
+            when {
+                run > 0 && d == last + 1 -> run++
+                run > 0 && d == last + 2 && bridges(last + 1) -> { missed = last + 1; run++ }
+                else -> { run = 1; missed = null }
+            }
+            last = d
+            longest = maxOf(longest, run)
+        }
+        // Today may not be scored yet, and yesterday may be the one day that is forgiven.
+        val alive = run > 0 && (last >= now - 1 || (last == now - 2 && bridges(now - 1)))
+        return Streaks(if (alive) run else 0, longest)
+    }
 }

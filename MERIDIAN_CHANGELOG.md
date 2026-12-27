@@ -1,5 +1,30 @@
 # Meridian changelog
 
+## 1.0.4 (December 2026)
+
+Installs over 1.0.1, 1.0.2 and 1.0.3, and your data stays.
+
+**New**
+- "Goals of the week" on the Now page: seven hours of sleep, your steps and five minutes of calm. Five good days are
+  enough, and it says how last week went.
+- The streak counts nights with measured sleep, and one missed night a week no longer ends it.
+
+**Better**
+- Settings are in five groups: You, Health, Strap and scores, Look, Data and app. All switches look the same, and their
+  descriptions are short.
+- Settings of NOOP's old look are gone: theme presets, chart colours, accent colour, gauge styles, and switches for
+  transparent cards, the sky behind cards and the bar over the page. "Buzz the time" is gone from Settings; the hourly
+  buzz is still in Touch.
+
+**Fixed**
+- After a night without the strap, the steps, Effort, calories and workouts of the next day were added to the day before,
+  and the next day was empty. With several such nights in a row, all of those days ran into one. Each day now has its own.
+- More ways in which a strap could be made to buzz without end: every buzz now has a hard limit, at most five double taps
+  a minute are answered, buzzes that come late are dropped, and "Stop buzzing" also ends a wake alarm.
+- AI Coach: choosing "Custom" as the provider closed the app.
+- The sleep on the dial could be missing for a few minutes after the night was scored.
+- The morning note makes no joke when Charge is low.
+
 ## 1.0.3 (December 2026)
 
 Installs over 1.0.1 and 1.0.2, and your data stays.

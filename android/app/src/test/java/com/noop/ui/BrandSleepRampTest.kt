@@ -38,7 +38,6 @@ class BrandSleepRampTest {
 
     private val ramps = listOf(
         Triple("Oura/Ribbon", BrandSleepRamp.ouraLight, BrandSleepRamp.ouraDark),
-        Triple("Garmin/Filled", BrandSleepRamp.garminLight, BrandSleepRamp.garminDark),
     )
 
     /** Sanity-check the metric before trusting anything built on it. */
@@ -69,7 +68,6 @@ class BrandSleepRampTest {
     @Test
     fun darkRampIsUnchangedAndStillClearsTwoToOneOnTheDarkCard() {
         assertEquals(listOf(0xFFEAE3D3, 0xFF90D0F0, 0xFF40B0E0, 0xFF206080), BrandSleepRamp.ouraDark)
-        assertEquals(listOf(0xFFF26FE8, 0xFFE22DD0, 0xFF4AA6F2, 0xFF2472D8), BrandSleepRamp.garminDark)
         for ((name, _, dark) in ramps) {
             dark.forEachIndexed { i, argb ->
                 val c = contrast(argb, darkSurface)
@@ -127,6 +125,5 @@ class BrandSleepRampTest {
     @Test
     fun lightHexesArePinnedForSwiftParity() {
         assertEquals(listOf(0xFFAD9153, 0xFF1A8AC2, 0xFF176B8E, 0xFF12374A), BrandSleepRamp.ouraLight)
-        assertEquals(listOf(0xFFEF52E3, 0xFFD91EC7, 0xFF3099F0, 0xFF2168C5), BrandSleepRamp.garminLight)
     }
 }

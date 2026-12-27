@@ -94,7 +94,7 @@ object ScheduledReportNotifier {
      * Post the morning recap if enabled and not already posted today. [chargePct]/[restPct] are the
      * just-computed Charge/Rest for the night (either may be null). No-op on every path that fails the
      * policy, so the caller can fire it freely each time the days collector republishes. [plain] keeps the
-     * joke out on a morning when the vitals look unusual.
+     * joke out on a morning when the vitals look unusual or Charge is low.
      */
     fun onMorning(context: Context, reportDay: String, chargePct: Int?, restPct: Int?, plain: Boolean = false) {
         // reportDay is the banked night's day (the resolved today-row's `day`), NOT LocalDate.now() — the

@@ -43,8 +43,6 @@ class PreviewActivity : ComponentActivity() {
         }
         CardAppearance.init(this)
         AppearancePrefs.load(this)
-        ChartStylePrefs.load(this)
-        AccentPrefs.load(this)
         ProfileAvatarStore.load(this)
         BackgroundImageStore.load(this)
         BottomBarStyleStore.load(this)

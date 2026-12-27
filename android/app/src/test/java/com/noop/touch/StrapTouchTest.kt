@@ -47,6 +47,26 @@ class StrapTouchTest {
         assertTrue(TouchTalk.meant(quiet + TouchTalk.ECHO_MS, quiet, 0, true))
     }
 
+    /** Whatever goes wrong, answers to double taps end by themselves. */
+    @Test
+    fun answersEndByThemselves() {
+        var before = emptyList<Long>()
+        val given = (0L until 60_000L step 4_000L).count { now -> TouchTalk.mayAnswer(now, before).also { if (it) before = before + now } }
+        assertEquals(TouchTalk.ANSWERS, given)
+        assertTrue(TouchTalk.mayAnswer(200_000, before))
+    }
+
+    @Test
+    fun theLimitHoldsBackAFloodAndNothingElse() {
+        val flood = BuzzLimit()
+        assertTrue((0 until 1_000).sumOf { if (flood.allows(it * 10L, 2)) 2L else 0L } <= BuzzLimit.MOST)
+        // A wake alarm for a minute, the longest answer, and a minute of breathing all play in full.
+        fun plays(steps: List<Pair<Int, Int>>) = BuzzLimit().let { l -> steps.all { (at, loops) -> l.allows(at.toLong(), loops) } }
+        assertTrue(plays((0 until 10).flatMap { t -> BuzzPattern.Rising.steps.map { (at, n) -> at + t * StrapTouch.WAKE_EVERY_MS.toInt() to n } }))
+        for (minute in 0 until 24 * 60) assertTrue(plays(TouchTalk.steps(TouchTalk.clock(minute))))
+        assertTrue(plays(TouchTalk.breathe))
+    }
+
     @Test
     fun puttingTheStrapOnIsNotADoubleTap() {
         assertFalse(TouchTalk.meant(50_000, 0, 48_000, true))

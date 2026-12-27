@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -699,7 +700,7 @@ fun TrendsReportExportSection(vm: AppViewModel, modifier: Modifier = Modifier) {
         stressByDay = rows.associate { it.day to it.value }
     }
 
-    FoldCard(uiString(R.string.l10n_trends_report_trends_report_pdf_481e8a5f)) {
+    FoldCard(uiString(R.string.l10n_trends_report_trends_report_pdf_481e8a5f), icon = Icons.Outlined.PictureAsPdf) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 uiString(R.string.l10n_trends_report_a_clean_shareable_one_page_pdf_a3c4f889),

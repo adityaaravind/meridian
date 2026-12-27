@@ -59,7 +59,7 @@ internal fun stepGoal(recent: List<Int>): Int =
     if (recent.size < 7) 7_000 else (ceil(recent.takeLast(14).average() / 500) * 500).roundToInt().coerceIn(3_000, 15_000)
 
 /** Minutes of breathing or meditation that count as a pause for the day. */
-private const val CALM_MIN = 5
+internal const val CALM_MIN = 5
 
 /** What today asks for, from what is known today. Every line works on the first day. */
 @Composable

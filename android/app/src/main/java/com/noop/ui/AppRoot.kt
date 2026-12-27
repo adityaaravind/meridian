@@ -265,17 +265,12 @@ internal val advancedScreens: List<Destination> = listOf(
  * #1839: should the overlay bar be hidden right now?
  *
  * Pure so the decision is testable without Compose — the separation the #90 prototype got right.
- *
- * Gated on [overlay] deliberately. In the slot layout the Scaffold has RESERVED the bar's space, so
- * translating the bar away would leave an empty band rather than handing the space back to content —
- * visibly worse than not hiding at all. Auto-hide only makes sense over content.
  */
 internal fun shouldHideBar(
     autoHide: Boolean,
-    overlay: Boolean,
     scrollingDown: Boolean,
     pinned: Boolean = false,
-): Boolean = !pinned && autoHide && overlay && scrollingDown
+): Boolean = !pinned && autoHide && scrollingDown
 
 /**
  * #1839: does this scroll delta change the direction, or is it noise?
@@ -300,22 +295,8 @@ internal fun scrollDirectionChange(delta: Float, threshold: Float): Boolean? = w
 internal fun barCollapseFraction(hidden: Boolean, reduceMotion: Boolean): Float =
     if (reduceMotion) 0f else if (hidden) 1f else 0f
 
-/**
- * #1836: which bottom-bar layout to use, snapshot-backed so the Settings toggle applies without a
- * relaunch (the same shape as `BackgroundImageStore.enabled`).
- *
- * Default ON as of #1841. It shipped switchable and default-off first so it could be tried without being
- * imposed; the overlay was then confirmed on a device. The switch stays, so anyone who dislikes it — or
- * hits a screen that misbehaves — can put the reserved-slot layout back.
- *
- * An explicit choice is preserved either way: `getBoolean(key, true)` returns a stored `false` for someone
- * who turned it off, and only an install that never touched the setting picks up the new default.
- */
+/** The choices about the bottom bar, snapshot-backed so a change in Settings shows at once. */
 object BottomBarStyleStore {
-    /** True = the overlay bar (glass over the screen's own backdrop). False = the reserved slot. */
-    var overlay by mutableStateOf(true)
-        private set
-
     /**
      * The bar's MEASURED height, published so [ScreenScaffold] can clear it.
      *
@@ -329,11 +310,10 @@ object BottomBarStyleStore {
         internal set
 
     /**
-     * The inset a screen's CONTENT should add, which is the bar height only while the overlay is on.
-     * A single accessor so callers cannot forget the `overlay` half and inset content in the slot
-     * layout, where the Scaffold has already reserved that space.
+     * The inset a screen's CONTENT should add. The bar floats over the page, so
+     * nothing else reserves its space.
      */
-    fun barHeightForContent(): Dp = if (overlay) barHeight else 0.dp
+    fun barHeightForContent(): Dp = barHeight
 
     /**
      * How see-through the bar's glass is, in EIGHT steps: 1 the most transparent, 8 solid.
@@ -463,7 +443,6 @@ object BottomBarStyleStore {
     fun load(ctx: Context) {
         val prefs = NoopPrefs.of(ctx.applicationContext)
         rooms = Room.bar(prefs.getString(NoopPrefs.KEY_BAR_ROOMS, null))
-        overlay = prefs.getBoolean(NoopPrefs.KEY_OVERLAY_BOTTOM_BAR, true)
         autoHide = prefs.getBoolean(NoopPrefs.KEY_BOTTOM_BAR_AUTO_HIDE, true)
         coachEnabled = NoopPrefs.coachEnabled(ctx.applicationContext)
         // Both are read through the same clamps the setters use, so a hand-edited or downgraded pref
@@ -473,11 +452,6 @@ object BottomBarStyleStore {
         scale = nearestScale(prefs.getFloat(NoopPrefs.KEY_BOTTOM_BAR_SCALE, DEFAULT_SCALE))
     }
 
-    fun set(ctx: Context, value: Boolean) {
-        overlay = value
-        NoopPrefs.of(ctx.applicationContext).edit()
-            .putBoolean(NoopPrefs.KEY_OVERLAY_BOTTOM_BAR, value).apply()
-    }
 }
 
 /**
@@ -525,7 +499,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
     // Boolean, and only on a movement past the threshold, so a fingertip tremor cannot flicker the bar.
     var scrollingDown by remember { mutableStateOf(false) }
     val reduceMotion = rememberReduceMotion()
-    val hidden = shouldHideBar(BottomBarStyleStore.autoHide, BottomBarStyleStore.overlay, scrollingDown,
+    val hidden = shouldHideBar(BottomBarStyleStore.autoHide, scrollingDown,
                                pinned = BottomBarStyleStore.previewPinned)
     val collapseTarget = barCollapseFraction(hidden, reduceMotion)
     // The transform is a graphicsLayer only — GPU, per frame, NO relayout — so content never reflows as
@@ -566,15 +540,6 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                 // destination is lost without the drawer.
                 // DEFAULT path: the shipped reserved slot, unchanged. Empty only when the overlay is
                 // on, where the bar is drawn below as a sibling and the slot must reserve nothing.
-                if (!BottomBarStyleStore.overlay && barHere) {
-                    RoomBar(
-                        current = room,
-                        onPlayer = { nav.navigate(PLAYER_ROUTE) { launchSingleTop = true } },
-                        onPick = { room ->
-                            if (room.dest.route != currentRoute) nav.navigateTopLevel(room.dest.route)
-                        },
-                    )
-                }
             },
         ) { inner ->
             val isTab = BottomBarStyleStore.rooms.any { it.dest == current }
@@ -589,7 +554,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
                 // adds this measured height to its own contentPadding instead; no shared modifier can.
                 // Slot layout: the Scaffold measured the bar into `inner`, so use it as-is.
                 // Overlay layout: the slot reserves nothing, so the bottom comes from the measured bar.
-                modifier = (if (!BottomBarStyleStore.overlay) Modifier.padding(bottom = inner.calculateBottomPadding()) else Modifier.padding(
+                modifier = (Modifier.padding(
                     // Take the top and sides from the Scaffold, but REPLACE its bottom rather than adding
                     // to it. Scaffold's default contentWindowInsets is WindowInsets.systemBars, so
                     // `inner.bottom` already carries the navigation-bar inset — and the bar's measured
@@ -874,7 +839,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
         // TalkBack could focus a bar nobody can see and a tap could land on a control that is not there.
         // Dropping it at the end of the animation removes both. Safe precisely because it is an overlay —
         // it reserves no space, so composing or not composing it never reflows content.
-        if (BottomBarStyleStore.overlay && barPresent && barHere) RoomBar(
+        if (barPresent && barHere) RoomBar(
             current = room,
             onPlayer = { nav.navigate(PLAYER_ROUTE) { launchSingleTop = true } },
             onPick = { room ->
@@ -903,11 +868,10 @@ fun AppRoot(viewModel: AppViewModel = viewModel(), startRoute: String? = null) {
 private fun YouScreen(unread: Int, onUpdates: () -> Unit, onOpen: (Destination) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(context) }
-    val skyBehindCards = remember { NoopPrefs.skyBehindCards(context) }
     ScreenScaffold(
         title = uiString(R.string.room_you),
-        topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
-        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
+        topBackground = screenBackdropSlot(showDayCycleBackground),
+        fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             val updates = uiString(R.string.l10n_app_root_updates_c76d1807)

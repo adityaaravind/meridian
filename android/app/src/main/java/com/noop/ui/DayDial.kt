@@ -128,8 +128,10 @@ internal fun rememberDayMarks(vm: AppViewModel, days: List<DailyMetric>, day: Lo
             }.getOrDefault(emptyList())
             val heart = runCatching { vm.repo.hrBucketsUnion(vm.activeStrapId, start, end, SLOT_SEC) }.getOrDefault(emptyList())
             value = DayMarks(start, now, sleep?.let { it.first..it.second }, workouts.map { it.startTs..it.endTs }, heart)
+            // Scoring saves the day's row a moment before the times of its night.
+            val nightToCome = sleep == null && days.any { it.day == day.toString() && it.totalSleepMin != null }
             if (now == null) break
-            delay(SLOT_SEC * 1000 / 3)
+            delay(if (nightToCome) 5_000 else SLOT_SEC * 1000 / 3)
         }
     }.value
 }
