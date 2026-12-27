@@ -1023,7 +1023,7 @@ private struct LivePhysiology: View {
     /// The recent R-R buffer as a liquid thread — the proof the console is genuinely live (a single HR
     /// number can look frozen; a moving trace can't). Empty state shows a calm caption.
     private var rrTrace: some View {
-        let values = Array(live.rrRecent.suffix(18)).map(Double.init)
+        let values = Array(live.steadyBeats.suffix(18)).map(Double.init)
         return VStack(alignment: .leading, spacing: 8) {
             if values.count >= 2 {
                 // The liquid HR thread, tinted cyan for R-R — matches the Today live-HR trace.
@@ -1035,7 +1035,7 @@ private struct LivePhysiology: View {
                     .accessibilityHidden(true)
             }
             Text(values.isEmpty
-                 ? String(localized: "Waiting for R-R intervals.")
+                 ? tr("live_beats_wait")
                  : String(localized: "Recent intervals: \(values.suffix(5).map { String(Int($0)) }.joined(separator: " · ")) ms"))
                 .font(StrandFont.footnote)
                 .foregroundStyle(StrandPalette.textTertiary)
@@ -1068,7 +1068,7 @@ private struct LivePhysiology: View {
     /// A "feel" RMSSD over the recent R-R buffer — time-gap-unaware on purpose (a live indicator, not a
     /// clinical figure; it's blanked on disconnect by clearBiometrics). nil until ≥3 intervals land.
     private var rollingRMSSD: Double? {
-        let values = Array(live.rrRecent.suffix(12)).map(Double.init)
+        let values = Array(live.steadyBeats.suffix(12)).map(Double.init)
         guard values.count >= 3 else { return nil }
         let diffs = zip(values.dropFirst(), values).map { $0 - $1 }
         let meanSquare = diffs.map { $0 * $0 }.reduce(0, +) / Double(diffs.count)
@@ -1145,7 +1145,7 @@ private struct LiveSignalTrustRail: View {
     }
 
     private var rollingRMSSD: Double? {
-        let values = Array(live.rrRecent.suffix(12)).map(Double.init)
+        let values = Array(live.steadyBeats.suffix(12)).map(Double.init)
         guard values.count >= 3 else { return nil }
         let diffs = zip(values.dropFirst(), values).map { $0 - $1 }
         let meanSquare = diffs.map { $0 * $0 }.reduce(0, +) / Double(diffs.count)

@@ -28,7 +28,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -scheme NOOPiOS -configuration Debug -PBXBuildsContinueAfterErrors=YES -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -derivedDataPath build/dd ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' \
             build > build.log 2>&1 || { grep -E 'error:|errors? generated' build.log | sort -u | head -60; tail -5 build.log; exit 1; }
           grep -c 'warning:' build.log || true
       - name: Pictures

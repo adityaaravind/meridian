@@ -2855,7 +2855,7 @@
     <string name="live_never">Nunca</string>
     <string name="live_beats">Latido a latido</string>
     <string name="live_beats_note">Cada barra es el tiempo entre un latido y el siguiente. Si varían un poco, tu cuerpo está relajado.</string>
-    <string name="live_beats_wait">Esperando los primeros latidos.</string>
+    <string name="live_beats_wait">Mantén la muñeca quieta para ver tus latidos.</string>
     <string name="live_strap">Tu pulsera</string>
     <string name="live_sync_now">Sincronizar</string>
     <string name="live_syncing">Sincronizando</string>

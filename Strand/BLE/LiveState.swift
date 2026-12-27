@@ -72,6 +72,15 @@ public final class LiveState: ObservableObject {
     /// separate short history to render an actually-moving R-R strip / rolling RMSSD. Appended (never
     /// replaced) by `setRRIntervals(_:)`; emptied by `clearBiometrics()`.
     @Published public private(set) var rrRecent: [Int] = []
+    /// `rrRecent`, or nothing while the beats do not tell the same story as the pulse. On a moving wrist the strap
+    /// still sends beats, but they are noise: at a pulse of 113 they ran from 333 to 1134 ms. They count when two
+    /// thirds of the last twelve lie within a quarter of the pulse's own interval.
+    public var steadyBeats: [Int] {
+        let last = rrRecent.suffix(12)
+        guard let bpm = heartRate, bpm > 0, last.count >= 6 else { return [] }
+        let expected = 60_000 / Double(bpm)
+        return last.filter { abs(Double($0) - expected) <= expected / 4 }.count * 3 >= last.count * 2 ? rrRecent : []
+    }
     /// The WHOOP strap's last reported charge. NOT the active device's.
     ///
     /// Two properties make this dangerous to read on its own, and both are deliberate. It is the

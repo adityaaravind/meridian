@@ -150,7 +150,7 @@ public struct YearHeatStrip: View {
                     ForEach(Array(weeks.enumerated()), id: \.element.id) { weekIndex, week in
                         if let label = week.monthLabel, !label.isEmpty {
                             Text(label)
-                                .font(.system(size: 8))
+                                .font(StrandFont.doto(10))
                                 .foregroundStyle(StrandPalette.textTertiary)
                                 .fixedSize()
                                 .offset(x: gridOriginX + CGFloat(weekIndex) * (cellSize + spacing))
@@ -163,7 +163,7 @@ public struct YearHeatStrip: View {
                 VStack(alignment: .trailing, spacing: spacing) {
                     ForEach(0..<7, id: \.self) { r in
                         Text(rowLabels[r])
-                            .font(.system(size: 8))
+                            .font(StrandFont.doto(10))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .frame(width: gutterWidth, height: cellSize, alignment: .trailing)
                     }

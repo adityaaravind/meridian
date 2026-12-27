@@ -2872,7 +2872,7 @@
     <string name="live_never">Nigdy</string>
     <string name="live_beats">Uderzenie po uderzeniu</string>
     <string name="live_beats_note">Każdy słupek to czas między uderzeniami serca. Małe różnice oznaczają, że ciało jest spokojne.</string>
-    <string name="live_beats_wait">Czekam na pierwsze uderzenia.</string>
+    <string name="live_beats_wait">Trzymaj nadgarstek nieruchomo, aby zobaczyć uderzenia serca.</string>
     <string name="live_strap">Twoja opaska</string>
     <string name="live_sync_now">Synchronizuj</string>
     <string name="live_syncing">Synchronizuję</string>

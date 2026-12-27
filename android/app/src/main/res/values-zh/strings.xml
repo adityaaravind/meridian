@@ -2823,7 +2823,7 @@
     <string name="live_never">从未</string>
     <string name="live_beats">逐次心跳</string>
     <string name="live_beats_note">每一条代表两次心跳之间的时间。略有差异说明身体放松。</string>
-    <string name="live_beats_wait">正在等待第一批心跳。</string>
+    <string name="live_beats_wait">保持手腕不动，即可看到心跳。</string>
     <string name="live_strap">你的手环</string>
     <string name="live_sync_now">立即同步</string>
     <string name="live_syncing">同步中</string>

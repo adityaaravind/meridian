@@ -2765,7 +2765,7 @@
     <string name="live_never">Ещё нет</string>
     <string name="live_beats">От удара к удару</string>
     <string name="live_beats_note">Каждый столбик — время между ударами сердца. Небольшие различия говорят о расслабленности.</string>
-    <string name="live_beats_wait">Ждём первые удары сердца.</string>
+    <string name="live_beats_wait">Держите запястье неподвижно, чтобы увидеть удары сердца.</string>
     <string name="live_strap">Ваш браслет</string>
     <string name="live_sync_now">Синхронизировать</string>
     <string name="live_syncing">Синхронизация</string>

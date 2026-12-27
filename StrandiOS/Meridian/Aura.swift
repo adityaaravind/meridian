@@ -12,7 +12,7 @@ struct AuraPreset: Equatable {
     var blob = 0, blobX = 0.5, blobY = 0.5, blobR = 0.1, blobA = 0.0
 }
 
-enum Aura {
+extension AuraPreset {
     static let charge = AuraPreset(core: 0x26071D, deep: 0x26071D, mid: 0x67266F, rim: 0xC35399, rim2: 0xD968A8, left: -0.094, top: 0.13, right: -0.079, bottom: -0.35, blur: 0.34, halo: 0.75)
     static let rest = AuraPreset(core: 0x000210, deep: 0x040823, mid: 0x141C62, rim: 0x655D99, rim2: 0x4A49A0, left: 0.024, top: 0.069, right: 0.023, bottom: -0.02, blur: 0.287, halo: 0.4)
     static let slate = AuraPreset(core: 0x020202, deep: 0x010101, mid: 0x0F0E11, rim: 0x2F2E35, rim2: 0x26252B, left: -0.004, top: -0.01, right: -0.008, bottom: -0.005, blur: 0.342)
@@ -45,6 +45,9 @@ enum Aura {
     static let ember = AuraPreset(core: 0xB04F2B, deep: 0xB04F2B, mid: 0xB4532E, rim: 0xBE5C38, rim2: 0xB24E2A, left: 0.0, top: 0.0, right: 0.0, bottom: 0.0, blur: 0.2, blob: 0x3246C8, blobX: 0.84, blobY: 0.28, blobR: 0.34, blobA: 0.95)
     static let glass = AuraPreset(core: 0x111113, deep: 0x131315, mid: 0x17171A, rim: 0x1C1C20, rim2: 0x1A1A1E, left: 0.0, top: 0.05, right: 0.0, bottom: 0.0, blur: 0.4, flow: 0)
     static let dawn = AuraPreset(core: 0x140A2C, deep: 0x26145A, mid: 0x7A3F96, rim: 0xF09A78, rim2: 0xF6C08A, left: 0.02, top: 0.06, right: 0.02, bottom: 0.10, blur: 0.34, halo: 0.6)
+}
+
+enum Aura {
     static let lime = Color(rgb: 0xD8F04A)
 }
 

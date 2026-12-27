@@ -71,6 +71,7 @@ struct StrandiOSApp: App {
         // silent no-op (PendingIntents, WidgetSnapshot.publish, Live Activity) can mask the issue as
         // "the widget doesn't show anything yet." No-op in Release.
         WidgetSnapshot.assertGroupProvisioned()
+        MeridianFonts.styleSystemBars()
         // #510: register the scheduled debug auto-export's BGTask handler BEFORE launch finishes — iOS
         // only delivers a background task whose identifier was registered at launch AND listed in the
         // target's BGTaskSchedulerPermittedIdentifiers (project.yml). Without this the overnight drop

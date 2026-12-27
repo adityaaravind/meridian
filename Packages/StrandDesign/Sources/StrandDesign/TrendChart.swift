@@ -319,8 +319,8 @@ public struct TrendChart: View {
         if largeSelection {
             let point = currentSelection ?? points.last
             VStack(alignment: .leading, spacing: 3) {
-                Text(point.map { dateFormat($0.date) } ?? "—").font(.headline)
-                Text(point.map { valueFormat($0.value) } ?? "—").font(.title2.bold()).monospacedDigit()
+                Text(point.map { dateFormat($0.date) } ?? "—").font(StrandFont.headline)
+                Text(point.map { valueFormat($0.value) } ?? "—").font(StrandFont.title2).monospacedDigit()
             }
             .foregroundStyle(StrandPalette.textPrimary)
         }
@@ -346,7 +346,7 @@ public struct TrendChart: View {
                     .annotation(position: .top, spacing: 3) {
                         if showsBarValues {
                             Text(p.value.formatted(.number.precision(.fractionLength(0))))
-                                .font(.system(size: 9, weight: .medium)).monospacedDigit()
+                                .font(StrandFont.doto(10, weight: .medium)).monospacedDigit()
                                 .foregroundStyle(StrandPalette.textSecondary)
                         }
                     }

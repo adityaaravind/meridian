@@ -2847,7 +2847,7 @@
     <string name="live_never">Nunca</string>
     <string name="live_beats">Batimento a batimento</string>
     <string name="live_beats_note">Cada barra é o tempo entre dois batimentos. Pequenas diferenças mostram um corpo relaxado.</string>
-    <string name="live_beats_wait">À espera dos primeiros batimentos.</string>
+    <string name="live_beats_wait">Mantenha o pulso parado para ver os batimentos.</string>
     <string name="live_strap">A tua pulseira</string>
     <string name="live_sync_now">Sincronizar</string>
     <string name="live_syncing">A sincronizar</string>

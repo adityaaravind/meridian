@@ -2823,7 +2823,7 @@
     <string name="live_never">Mai</string>
     <string name="live_beats">Battito per battito</string>
     <string name="live_beats_note">Ogni barra è il tempo tra un battito e il successivo. Piccole differenze indicano un corpo rilassato.</string>
-    <string name="live_beats_wait">In attesa dei primi battiti.</string>
+    <string name="live_beats_wait">Tieni fermo il polso per vedere i battiti.</string>
     <string name="live_strap">Il tuo cinturino</string>
     <string name="live_sync_now">Sincronizza</string>
     <string name="live_syncing">Sincronizzo</string>

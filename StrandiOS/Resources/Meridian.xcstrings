@@ -2007,6 +2007,65 @@
     }
    }
   },
+  "live_beats_wait": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Keep your wrist still to see your heartbeats."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Halte dein Handgelenk ruhig, um deine Herzschläge zu sehen."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mantén la muñeca quieta para ver tus latidos."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Gardez le poignet immobile pour voir vos battements."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Tieni fermo il polso per vedere i battiti."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Trzymaj nadgarstek nieruchomo, aby zobaczyć uderzenia serca."
+     }
+    },
+    "pt-PT": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mantenha o pulso parado para ver os batimentos."
+     }
+    },
+    "ru": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Держите запястье неподвижно, чтобы увидеть удары сердца."
+     }
+    },
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "保持手腕不动，即可看到心跳。"
+     }
+    }
+   }
+  },
   "mind_minutes": {
    "extractionState": "manual",
    "localizations": {

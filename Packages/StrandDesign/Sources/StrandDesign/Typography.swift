@@ -171,7 +171,7 @@ public extension View {
 #endif
 
 /// Puts the font files of this package at the disposal of the process, once.
-enum MeridianFonts {
+public enum MeridianFonts {
     private static let done: Void = {
         for name in ["Regular", "Medium", "Bold", "Round"] {
             guard let url = Bundle.module.url(forResource: "MeridianDoto-\(name)", withExtension: "ttf") else { continue }
@@ -179,4 +179,16 @@ enum MeridianFonts {
         }
     }()
     static func register() { _ = done }
+
+    #if os(iOS)
+    /// Page titles, back buttons and segmented pickers belong to UIKit, which knows nothing of `StrandFont`.
+    @MainActor public static func styleSystemBars() {
+        register()
+        func font(_ name: String, _ size: CGFloat) -> UIFont { UIFont(name: "MeridianDoto-\(name)", size: size) ?? .systemFont(ofSize: size) }
+        UINavigationBar.appearance().titleTextAttributes = [.font: font("Bold", 17)]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font("Bold", 34)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: font("Medium", 16)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: font("Medium", 13)], for: .normal)
+    }
+    #endif
 }

@@ -2877,7 +2877,7 @@
     <string name="live_never">Never</string>
     <string name="live_beats">Beat to beat</string>
     <string name="live_beats_note">Each bar is the time from one heartbeat to the next. When they differ a little, your body is at ease.</string>
-    <string name="live_beats_wait">Waiting for the first heartbeats.</string>
+    <string name="live_beats_wait">Keep your wrist still to see your heartbeats.</string>
     <string name="live_strap">Your strap</string>
     <string name="live_sync_now">Sync now</string>
     <string name="live_syncing">Syncing</string>

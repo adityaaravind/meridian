@@ -2854,7 +2854,7 @@
     <string name="live_never">Jamais</string>
     <string name="live_beats">Battement par battement</string>
     <string name="live_beats_note">Chaque barre est le temps entre deux battements. De petites différences montrent un corps détendu.</string>
-    <string name="live_beats_wait">En attente des premiers battements.</string>
+    <string name="live_beats_wait">Gardez le poignet immobile pour voir vos battements.</string>
     <string name="live_strap">Ton bracelet</string>
     <string name="live_sync_now">Synchroniser</string>
     <string name="live_syncing">Synchro</string>

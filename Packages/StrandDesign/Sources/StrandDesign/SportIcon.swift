@@ -813,7 +813,7 @@ public func sportSymbol(_ sport: String) -> String {
                     }
                     .frame(width: 56, height: 56)
                     Text(type.rawValue)
-                        .font(.caption2)
+                        .font(StrandFont.caption)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(StrandPalette.textSecondary)
                 }

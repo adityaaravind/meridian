@@ -2863,7 +2863,7 @@
     <string name="live_never">Nie</string>
     <string name="live_beats">Schlag für Schlag</string>
     <string name="live_beats_note">Jeder Balken ist die Zeit von einem Herzschlag zum nächsten. Leichte Unterschiede heißen: dein Körper ist entspannt.</string>
-    <string name="live_beats_wait">Warten auf die ersten Herzschläge.</string>
+    <string name="live_beats_wait">Halte dein Handgelenk ruhig, um deine Herzschläge zu sehen.</string>
     <string name="live_strap">Dein Band</string>
     <string name="live_sync_now">Jetzt syncen</string>
     <string name="live_syncing">Synct</string>
