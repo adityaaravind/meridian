@@ -236,7 +236,7 @@ struct WeekBars: View {
                 let y = v.map { bottom - min(max($0 / top, 0.03), 1) * (bottom - 22) }
                 context.bar(x, bottom, min(slot * 0.62, 34), y, i == lit ? Aura.lime : ink.opacity(0.75))
                 if let y, let v {
-                    let number = context.resolve(Text(format(v)).font(StrandFont.dot(15)).foregroundStyle(ink))
+                    let number = context.resolve(Text(format(v)).font(StrandFont.dot(15)).foregroundStyle(.white))
                     let room = number.measure(in: CGSize(width: 200, height: 30)).width
                     context.drawLayer { layer in
                         layer.translateBy(x: x, y: y - 11)
@@ -245,7 +245,7 @@ struct WeekBars: View {
                         layer.draw(number, at: .zero)
                     }
                 }
-                context.draw(Text(names[i]).font(StrandFont.dot(13)).foregroundStyle(ink), at: CGPoint(x: x, y: size.height - 8))
+                context.draw(Text(names[i]).font(StrandFont.dot(13)).foregroundStyle(.white), at: CGPoint(x: x, y: size.height - 8))
             }
         }
         .accessibilityElement()

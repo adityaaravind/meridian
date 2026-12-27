@@ -737,7 +737,7 @@ private struct WorkoutCard: View {
 
     var body: some View {
         AuraCard(.glass, gap: 10, onOpen: onOpen) {
-            CardHead(String(localized: String.LocalizationValue(row.sport)), .glass, trailing: Date(timeIntervalSince1970: Double(row.startTs)).formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute()), arrow: true)
+            CardHead(String(localized: String.LocalizationValue(row.sport)), .glass, trailing: Date(timeIntervalSince1970: Double(row.startTs)).formatted(.dateTime.weekday(.abbreviated).hour().minute()), arrow: true)
             HStack(alignment: .bottom) {
                 fact(Say.duration((row.durationS ?? Double(row.endTs - row.startTs)) / 60), String(localized: "Duration"))
                 if let hr = row.avgHr { fact(String(hr), String(localized: "Avg HR")) }

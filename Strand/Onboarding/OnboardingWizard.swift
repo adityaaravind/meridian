@@ -294,6 +294,7 @@ private struct WelcomeStep: View {
                     .opacity(appear ? 1 : 0)
                 Text("all your data, none of the cloud")
                     .font(StrandFont.title2)
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .opacity(appear ? 1 : 0)
                 Text("A private window into your recovery, sleep and strain. Read straight from your strap, kept only on \(Platform.deviceNounPhrase).")
@@ -1398,7 +1399,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(maxWidth: .infinity)
-            .foregroundStyle(Color.white)
+            .foregroundStyle(StrandPalette.goldDeepText)
             .padding(.vertical, 14)
             .padding(.horizontal, 20)
             .background(

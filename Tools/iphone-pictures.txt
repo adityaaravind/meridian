@@ -1,18 +1,10 @@
 now|12|
-now-end|10|--end
-night-end|10|--room night --end
-move-end|10|--room move --end
+night|10|--room night
+move|10|--room move
 mind|10|--room mind
-mind-end|10|--room mind --end
 story|12|--story
 start|8|--demo-screen start
-breathe|8|--demo-screen breathe
-alarms|8|--demo-screen alarms
-lift|8|--demo-screen lift
-intervals|8|--demo-screen intervals
-sources|8|--demo-screen sources
-devices|8|--demo-screen devices
-health|10|--demo-screen health
-stress|10|--demo-screen stress
-workouts|10|--demo-screen workouts
-live|8|--demo-screen live
+move-end|10|--room move --end
+night-end|10|--room night --end
+trends|10|--demo-screen trends
+settings|8|--demo-screen settings
