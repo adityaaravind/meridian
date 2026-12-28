@@ -110,6 +110,8 @@ private fun CardTitle(title: String, about: String) {
 private fun AskCard() {
     val slots by StrapTouch.slots.collectAsStateWithLifecycle()
     val heard by StrapTouch.heard.collectAsStateWithLifecycle()
+    val silent by StrapTouch.silent.collectAsStateWithLifecycle()
+    LaunchedEffect(silent) { while (StrapTouch.checkSilent()) delay(5_000) }
     var picking by remember { mutableStateOf<Int?>(null) }
     val white = Color.White
     AuraCard(Aura.Moss, gap = 14.dp) {
@@ -119,11 +121,12 @@ private fun AskCard() {
         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AutoSizeValue(if (h == null) uiString(R.string.touch_ask_ready) else h.text ?: uiString(R.string.touch_heard, h.taps), style = AuraType.dot(36f), color = white)
             Text(
-                if (h == null) uiString(R.string.touch_ask_about) else h.action?.let { uiString(it.nameRes) } ?: uiString(R.string.touch_counting),
+                if (silent) uiString(R.string.touch_silent) else if (h == null) uiString(R.string.touch_ask_about) else h.action?.let { uiString(it.nameRes) } ?: uiString(R.string.touch_counting),
                 style = NoopType.subhead, color = white.copy(alpha = 0.82f),
             )
             if (h?.groups != null) TalkBars(h.groups, h.at, white, Modifier.padding(top = 8.dp))
-            if (h != null) AuraCta(uiString(R.string.touch_hush), Modifier.padding(top = 8.dp), icon = Icons.Filled.Stop) { StrapTouch.hush() }
+            if (silent) AuraCta(uiString(R.string.touch_listen_again), Modifier.padding(top = 8.dp)) { StrapTouch.listenAgain() }
+            AuraCta(uiString(R.string.touch_hush), Modifier.padding(top = 8.dp), icon = Icons.Filled.Stop) { StrapTouch.hush() }
         }
         slots.forEachIndexed { i, action ->
             val times = uiString(R.string.touch_times, i + 1)
@@ -361,6 +364,9 @@ private fun CuesCard(vm: AppViewModel, onNotifications: () -> Unit) {
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             CardTitle(uiString(R.string.touch_cues), uiString(R.string.touch_cues_about))
+            val buzzes by StrapTouch.buzzes.collectAsStateWithLifecycle()
+            SettingsToggleRow(uiString(R.string.touch_all), uiString(R.string.touch_all_about), buzzes) { StrapTouch.setBuzzes(it) }
+            if (!buzzes) return@Column
             for ((key, name, about) in listOf(
                 Triple(HapticPrefs.BREATHING, R.string.haptics_breathing_label, R.string.cue_breathing),
                 Triple(HapticPrefs.INTERVALS, R.string.haptics_intervals_label, R.string.cue_intervals),

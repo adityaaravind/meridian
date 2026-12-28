@@ -2872,7 +2872,7 @@
     <string name="live_never">Nigdy</string>
     <string name="live_beats">Uderzenie po uderzeniu</string>
     <string name="live_beats_note">Każdy słupek to czas między uderzeniami serca. Małe różnice oznaczają, że ciało jest spokojne.</string>
-    <string name="live_beats_wait">Czekam na pierwsze uderzenia.</string>
+    <string name="live_beats_wait">Trzymaj nadgarstek nieruchomo, aby zobaczyć uderzenia serca.</string>
     <string name="live_strap">Twoja opaska</string>
     <string name="live_sync_now">Synchronizuj</string>
     <string name="live_syncing">Synchronizuję</string>
@@ -3441,9 +3441,18 @@
     <string name="goals_sleep">Sen: %1$d godz.</string>
     <string name="goals_calm">Spokój: %1$d min</string>
     <string name="goals_last_week">zeszły tydzień %1$d</string>
+    <string name="cl_105_title">Wibracja zawsze się kończy</string>
+    <string name="cl_105_end">Na WHOOP 5.0 odpowiedź bez treści mogła wibrować bez końca. Teraz sama kończy się po około czterech sekundach.</string>
+    <string name="cl_105_stop">„Zatrzymaj wibracje” działa teraz także na WHOOP 5.0. Potem, lub po trzech odpowiedziach w dwie minuty, podwójne stuknięcia odpoczywają dziesięć minut.</string>
+    <string name="cl_105_all">Jeden przełącznik na stronie „Dotyk” wyłącza wszystkie wibracje oprócz budzika: „Pozwól opasce wibrować”.</string>
+    <string name="cl_105_beats">Uderzenia na żywo widać tylko wtedy, gdy pasują do tętna. Wcześniej ruch nadgarstka dodawał zakłócenia.</string>
     <string name="cl_104_title">Właściwe dni, spokojna opaska, uporządkowane ustawienia</string>
     <string name="cl_104_day">Po nocy bez opaski następny dzień ma własne kroki, wysiłek i kalorie. Wcześniej trafiały do poprzedniego dnia.</string>
     <string name="cl_104_buzz">Aplikacja nie może już bez końca wibrować opaską: jest stały limit, a spóźnione wibracje są pomijane.</string>
     <string name="cl_104_goals">Cele tygodnia na stronie Teraz: sen, kroki i spokój. Wystarczy pięć dobrych dni, a jedna pominięta noc w tygodniu nie przerywa serii.</string>
     <string name="cl_104_settings">Ustawienia są w pięciu grupach. Przełączniki starego wyglądu zniknęły.</string>
+    <string name="touch_silent">Zbyt wiele podwójnych stuknięć z rzędu albo zatrzymano wibracje. Opaska odpowie znowu po dziesięciu minutach bez stuknięć.</string>
+    <string name="touch_listen_again">Odpowiadaj znowu</string>
+    <string name="touch_all">Pozwól opasce wibrować</string>
+    <string name="touch_all_about">Wyłączone: bez odpowiedzi na podwójne stuknięcia, przypomnień i powiadomień na nadgarstku. Budzik nadal wibruje.</string>
 </resources>

@@ -2854,7 +2854,7 @@
     <string name="live_never">Jamais</string>
     <string name="live_beats">Battement par battement</string>
     <string name="live_beats_note">Chaque barre est le temps entre deux battements. De petites différences montrent un corps détendu.</string>
-    <string name="live_beats_wait">En attente des premiers battements.</string>
+    <string name="live_beats_wait">Gardez le poignet immobile pour voir vos battements.</string>
     <string name="live_strap">Ton bracelet</string>
     <string name="live_sync_now">Synchroniser</string>
     <string name="live_syncing">Synchro</string>
@@ -3405,9 +3405,18 @@
     <string name="goals_sleep">Dormir %1$d heures</string>
     <string name="goals_calm">Calme : %1$d minutes</string>
     <string name="goals_last_week">semaine dernière %1$d</string>
+    <string name="cl_105_title">Une vibration s’arrête toujours</string>
+    <string name="cl_105_end">Sur un WHOOP 5.0, une réponse sans rien à dire pouvait vibrer sans fin. Elle s’arrête maintenant seule après environ quatre secondes.</string>
+    <string name="cl_105_stop">« Arrêter de vibrer » marche maintenant aussi sur un WHOOP 5.0. Ensuite, ou après trois réponses en deux minutes, les doubles tapes se reposent dix minutes.</string>
+    <string name="cl_105_all">Un seul interrupteur dans « Toucher » coupe toutes les vibrations sauf ton réveil : « Laisser le bracelet vibrer ».</string>
+    <string name="cl_105_beats">Les battements en direct ne s’affichent que s’ils correspondent à ton pouls. Avant, un poignet qui bouge ajoutait du bruit.</string>
     <string name="cl_104_title">Des jours justes, un bracelet calme, des réglages rangés</string>
     <string name="cl_104_day">Après une nuit sans le bracelet, le jour suivant a ses propres pas, son effort et ses calories. Ils étaient ajoutés à la veille.</string>
     <string name="cl_104_buzz">L’app ne peut plus faire vibrer un bracelet sans fin : il y a une limite fixe, et les vibrations en retard sont ignorées.</string>
     <string name="cl_104_goals">Objectifs de la semaine sur la page Maintenant : sommeil, pas et calme. Cinq bonnes journées suffisent, et une nuit manquée par semaine ne casse pas ta série.</string>
     <string name="cl_104_settings">Les réglages sont en cinq groupes. Ceux de l’ancien design ont disparu.</string>
+    <string name="touch_silent">Trop de doubles tapes de suite, ou tu as arrêté la vibration. Le bracelet répond à nouveau après dix minutes sans aucune.</string>
+    <string name="touch_listen_again">Répondre à nouveau</string>
+    <string name="touch_all">Laisser le bracelet vibrer</string>
+    <string name="touch_all_about">Désactivé : pas de réponse aux doubles tapes, pas de rappels ni de notifications au poignet. Le réveil vibre toujours.</string>
 </resources>

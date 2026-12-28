@@ -2823,7 +2823,7 @@
     <string name="live_never">Mai</string>
     <string name="live_beats">Battito per battito</string>
     <string name="live_beats_note">Ogni barra è il tempo tra un battito e il successivo. Piccole differenze indicano un corpo rilassato.</string>
-    <string name="live_beats_wait">In attesa dei primi battiti.</string>
+    <string name="live_beats_wait">Tieni fermo il polso per vedere i battiti.</string>
     <string name="live_strap">Il tuo cinturino</string>
     <string name="live_sync_now">Sincronizza</string>
     <string name="live_syncing">Sincronizzo</string>
@@ -3374,9 +3374,18 @@
     <string name="goals_sleep">Dormire %1$d ore</string>
     <string name="goals_calm">Calma: %1$d minuti</string>
     <string name="goals_last_week">settimana scorsa %1$d</string>
+    <string name="cl_105_title">Una vibrazione finisce sempre</string>
+    <string name="cl_105_end">Su un WHOOP 5.0, una risposta senza nulla da dire poteva vibrare senza fine. Ora si ferma da sola dopo circa quattro secondi.</string>
+    <string name="cl_105_stop">“Ferma vibrazione” ora funziona anche su un WHOOP 5.0. Dopo, o dopo tre risposte in due minuti, i doppi tocchi riposano dieci minuti.</string>
+    <string name="cl_105_all">Un solo interruttore in “Tocco” spegne tutte le vibrazioni tranne la tua sveglia: “Lascia vibrare la fascia”.</string>
+    <string name="cl_105_beats">I battiti dal vivo appaiono solo se corrispondono al tuo polso. Prima un polso in movimento aggiungeva disturbo.</string>
     <string name="cl_104_title">Giorni giusti, fascia tranquilla, impostazioni in ordine</string>
     <string name="cl_104_day">Dopo una notte senza fascia, il giorno dopo ha i suoi passi, sforzo e calorie. Prima finivano nel giorno precedente.</string>
     <string name="cl_104_buzz">L’app non può più far vibrare la fascia senza fine: c’è un limite fisso e le vibrazioni in ritardo vengono scartate.</string>
     <string name="cl_104_goals">Obiettivi della settimana nella pagina Ora: sonno, passi e calma. Bastano cinque giorni buoni, e una notte mancata a settimana non interrompe la serie.</string>
     <string name="cl_104_settings">Le impostazioni sono in cinque gruppi. Quelle del vecchio aspetto non ci sono più.</string>
+    <string name="touch_silent">Troppi doppi tocchi di fila, o hai fermato la vibrazione. La fascia risponde di nuovo dopo dieci minuti senza tocchi.</string>
+    <string name="touch_listen_again">Rispondi di nuovo ora</string>
+    <string name="touch_all">Lascia vibrare la fascia</string>
+    <string name="touch_all_about">Spento: nessuna risposta ai doppi tocchi, nessun promemoria, nessuna notifica al polso. La sveglia vibra comunque.</string>
 </resources>

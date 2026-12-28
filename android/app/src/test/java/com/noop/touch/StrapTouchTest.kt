@@ -47,14 +47,49 @@ class StrapTouchTest {
         assertTrue(TouchTalk.meant(quiet + TouchTalk.ECHO_MS, quiet, 0, true))
     }
 
-    /** Whatever goes wrong, answers to double taps end by themselves. */
-    @Test
-    fun answersEndByThemselves() {
-        var before = emptyList<Long>()
-        val given = (0L until 60_000L step 4_000L).count { now -> TouchTalk.mayAnswer(now, before).also { if (it) before = before + now } }
-        assertEquals(TouchTalk.ANSWERS, given)
-        assertTrue(TouchTalk.mayAnswer(200_000, before))
+    /** Seconds the motor runs in half an hour on a wrist that makes a double tap every second, for an answer of [steps]. */
+    private fun shaken(steps: List<Pair<Int, Int>>, answers: (Long) -> Boolean): Long {
+        val length = steps.last().let { (at, loops) -> at + TouchTalk.busyMs(loops) }.toLong()
+        var quietAt = 0L
+        var buzzed = 0L
+        for (now in 10_000L until 1_810_000L step 1_000L) if (TouchTalk.meant(now, quietAt, 0, true) && answers(now)) {
+            quietAt = now + length
+            buzzed += length
+        }
+        return buzzed / 1_000
     }
+
+    /** Issue 43: a wrist that washes a car. The strap falls silent after a few answers, whatever they are and however long the shaking goes on. */
+    @Test
+    fun aShakenWristDoesNotBuzzOnAndOn() {
+        for (minute in 0 until 24 * 60) {
+            val answer = TouchTalk.steps(TouchTalk.clock(minute))
+            assertTrue("$minute", shaken(answer, TapGuard()::answers) <= 45)
+        }
+        // What 1.0.4 did: five answers a minute, a limit that long answers never reach.
+        var before = emptyList<Long>()
+        val old = shaken(TouchTalk.steps(TouchTalk.clock(9 * 60 + 45))) { now -> (before.count { now - it < 60_000 } < 5).also { if (it) before = before + now } }
+        assertTrue("$old", old > 1_200)
+    }
+
+    @Test
+    fun silenceEndsAfterCalmOrByHand() {
+        val g = TapGuard()
+        repeat(TapGuard.ANSWERS) { assertTrue(g.answers(it * 15_000L)) }
+        assertFalse(g.answers(50_000))
+        // Each further tap starts the ten minutes again.
+        assertFalse(g.answers(50_000 + TapGuard.CALM_MS - 1))
+        assertTrue(g.silent(50_000 + TapGuard.CALM_MS))
+        assertTrue(g.answers(50_000 + 2 * TapGuard.CALM_MS))
+        g.hush(5_000_000)
+        assertFalse(g.answers(5_001_000))
+        g.listenAgain()
+        assertTrue(g.answers(5_002_000))
+    }
+
+    /** A person who asks now and then always gets an answer. */
+    @Test
+    fun aQuestionEveryMinuteIsAnswered() = TapGuard().let { g -> for (i in 0 until 60) assertTrue(g.answers(i * 60_000L)) }
 
     @Test
     fun theLimitHoldsBackAFloodAndNothingElse() {

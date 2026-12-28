@@ -2847,7 +2847,7 @@
     <string name="live_never">Nunca</string>
     <string name="live_beats">Batimento a batimento</string>
     <string name="live_beats_note">Cada barra é o tempo entre dois batimentos. Pequenas diferenças mostram um corpo relaxado.</string>
-    <string name="live_beats_wait">À espera dos primeiros batimentos.</string>
+    <string name="live_beats_wait">Mantenha o pulso parado para ver os batimentos.</string>
     <string name="live_strap">A tua pulseira</string>
     <string name="live_sync_now">Sincronizar</string>
     <string name="live_syncing">A sincronizar</string>
@@ -3398,9 +3398,18 @@
     <string name="goals_sleep">Dormir %1$d horas</string>
     <string name="goals_calm">Calma: %1$d minutos</string>
     <string name="goals_last_week">semana passada %1$d</string>
+    <string name="cl_105_title">Uma vibração acaba sempre</string>
+    <string name="cl_105_end">Num WHOOP 5.0, uma resposta sem nada para dizer podia vibrar sem fim. Agora para sozinha após cerca de quatro segundos.</string>
+    <string name="cl_105_stop">“Parar vibração” já funciona também num WHOOP 5.0. Depois, ou após três respostas em dois minutos, os duplos toques descansam dez minutos.</string>
+    <string name="cl_105_all">Um só interruptor em “Toque” desliga todas as vibrações menos o teu despertador: “Deixar a pulseira vibrar”.</string>
+    <string name="cl_105_beats">Os batimentos ao vivo só aparecem se corresponderem ao teu pulso. Antes, mexer o pulso acrescentava ruído.</string>
     <string name="cl_104_title">Dias certos, pulseira calma, definições arrumadas</string>
     <string name="cl_104_day">Depois de uma noite sem a pulseira, o dia seguinte tem os seus próprios passos, esforço e calorias. Antes eram somados ao dia anterior.</string>
     <string name="cl_104_buzz">A app já não pode fazer a pulseira vibrar sem parar: há um limite fixo e as vibrações atrasadas são ignoradas.</string>
     <string name="cl_104_goals">Metas da semana na página Agora: sono, passos e calma. Bastam cinco dias bons, e uma noite falhada por semana não quebra a série.</string>
     <string name="cl_104_settings">As definições estão em cinco grupos. As do visual antigo desapareceram.</string>
+    <string name="touch_silent">Demasiados duplos toques seguidos, ou paraste a vibração. A pulseira volta a responder após dez minutos sem nenhum.</string>
+    <string name="touch_listen_again">Voltar a responder já</string>
+    <string name="touch_all">Deixar a pulseira vibrar</string>
+    <string name="touch_all_about">Desligado: sem respostas a duplos toques, sem lembretes nem notificações no pulso. O despertador continua a vibrar.</string>
 </resources>

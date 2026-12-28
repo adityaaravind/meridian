@@ -199,6 +199,18 @@ object HrvAnalyzer {
         return rmssdGapAware(clean.nn, clean.contiguous)
     }
 
+    /**
+     * Whether the live beats tell the same story as the pulse. On a moving wrist the strap still sends beats, but
+     * they are noise: at a pulse of 113 they ran from 333 to 1134 ms, and one in eight was near the 531 ms it should be.
+     * True when two thirds of the last twelve lie within a quarter of the pulse's own interval.
+     */
+    fun beatsFitPulse(rr: List<Int>, bpm: Int?): Boolean {
+        val last = rr.takeLast(12)
+        if (bpm == null || bpm <= 0 || last.size < 6) return false
+        val expected = 60_000.0 / bpm
+        return last.count { kotlin.math.abs(it - expected) <= expected / 4 } * 3 >= last.size * 2
+    }
+
     /** Full clean: range filter → ectopic rejection. Returns the clean NN series. */
     fun cleanRR(rr: List<Double>): List<Double> = rejectEctopic(rangeFilter(rr))
 

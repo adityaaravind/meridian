@@ -10,7 +10,8 @@ import kotlin.random.Random
 object TouchTalk {
     const val SHORT = 1
     const val LONG = 4
-    const val NOTHING = 8
+    /** The longest there is: one more and the strap buzzes on without end ([com.noop.ble.WhoopBleClient.maverickHapticBody]). */
+    const val NOTHING = 7
     private const val PAUSE = 1_400
 
     /**
@@ -32,12 +33,6 @@ object TouchTalk {
      */
     fun meant(now: Long, quietAt: Long, movedAt: Long, worn: Boolean): Boolean =
         worn && now >= quietAt + ECHO_MS && (movedAt == 0L || now >= movedAt + SETTLE_MS)
-
-    /** Whether the strap answers another double tap, after answering at the times [before]. A person asks now and then; an echo asks as soon as it can. */
-    fun mayAnswer(now: Long, before: List<Long>): Boolean = before.count { now - it < ANSWERS_MS } < ANSWERS
-
-    const val ANSWERS = 5
-    const val ANSWERS_MS = 60_000L
 
     /** The buzzes for [groups], as milliseconds and loops. */
     fun steps(groups: List<Int>): List<Pair<Int, Int>> {
@@ -69,6 +64,42 @@ object TouchTalk {
 
 /** What the strap heard and said last. [taps] double taps in a row; [groups] is null while it still counts or when the tap started something instead. */
 data class Heard(val taps: Int, val action: DoubleTapAction? = null, val groups: List<Int>? = null, val text: String? = null, val at: Long = System.currentTimeMillis())
+
+/**
+ * Which double taps get an answer. A wrist that washes a car or turns over in bed makes double taps too, one after
+ * the other. So after [ANSWERS] answers within [WITHIN_MS] the strap goes silent, until no double tap came for
+ * [CALM_MS]. The window is longer than that many of the longest answers, or they would run on without end.
+ */
+class TapGuard {
+    private var answered = emptyList<Long>()
+    private var silentUntil = 0L
+
+    fun silent(now: Long) = now < silentUntil
+
+    /** Call for every double tap. False when it gets no answer. */
+    fun answers(now: Long): Boolean {
+        answered = answered.filter { now - it < WITHIN_MS }
+        if (silent(now) || answered.size >= ANSWERS) {
+            hush(now)
+            return false
+        }
+        answered = answered + now
+        return true
+    }
+
+    fun hush(now: Long) { silentUntil = now + CALM_MS }
+
+    fun listenAgain() {
+        silentUntil = 0L
+        answered = emptyList()
+    }
+
+    companion object {
+        const val ANSWERS = 3
+        const val WITHIN_MS = 120_000L
+        const val CALM_MS = 600_000L
+    }
+}
 
 /**
  * The last guard against a strap that never falls silent: whatever asks for a buzz, only so many loops play in a while.

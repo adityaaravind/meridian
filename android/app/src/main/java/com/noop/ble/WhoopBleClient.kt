@@ -638,12 +638,15 @@ class WhoopBleClient(
          * constant byte-for-byte, so this change is strictly additive — it only moves byte 11, and only
          * when the caller asked for more than one pulse.
          *
-         * Clamped to 1..8 (overallLoop 0..7), 7 being the largest value evidenced by the alarm body.
+         * Clamped to 1..7 (overallLoop 0..6). NEVER 7: the strap hands this byte to its DRV2625 motor chip,
+         * where 7 means "infinite loops, stop with trigger" (TI datasheet, register 0x19). Measured on a
+         * WHOOP 5.0: one buzz sent with 7 ran for over two minutes, until STOP_HAPTICS. The alarm body may
+         * carry 7 because its own duration field ends it; this body has no duration.
          * Defensive: a payload shorter than 2 bytes (never emitted by [buzz], but [send] is generic)
          * falls back to a single pulse rather than indexing out of bounds.
          */
         internal fun maverickHapticBody(payload: ByteArray): ByteArray {
-            val loops = if (payload.size >= 2) (payload[1].toInt() and 0xFF).coerceIn(1, 8) else 1
+            val loops = if (payload.size >= 2) (payload[1].toInt() and 0xFF).coerceIn(1, 7) else 1
             return byteArrayOf(
                 0x01,                                   // [0]     REVISION_1
                 47, 152.toByte(), 0, 0, 0, 0, 0, 0,     // [1..8]  effects x8 ("notify" preset)
@@ -651,6 +654,8 @@ class WhoopBleClient(
                 (loops - 1).toByte(),                   // [11]    overallLoop = repeats AFTER the first
             )
         }
+
+        internal fun stopHapticsBody(family: DeviceFamily): ByteArray = byteArrayOf(if (family == DeviceFamily.WHOOP5) 1 else 0)
 
         // MARK: GATT UUIDs (authoritative, from BLEManager.swift / FINDINGS.md).
         //
@@ -4526,7 +4531,7 @@ class WhoopBleClient(
                     CommandNumber.STOP_RAW_DATA,
                     CommandNumber.TOGGLE_IMU_MODE,
                 ) && groundTruthImuCommandAllowed) &&
-                cmd != CommandNumber.RUN_HAPTICS_PATTERN &&
+                cmd != CommandNumber.RUN_HAPTICS_PATTERN && cmd != CommandNumber.STOP_HAPTICS &&
                 cmd != CommandNumber.SEND_HISTORICAL_DATA && cmd != CommandNumber.HISTORICAL_DATA_RESULT &&
                 // ABORT_HISTORICAL_TRANSMITS (20) over puffin: stop an offload already in flight, OR the
                 // first member of the ECG START list (see [ecgSendAbortHistorical]). Allowed while one of
@@ -4691,8 +4696,9 @@ class WhoopBleClient(
      * Used by scheduled cues (intervals, Breathe, notification mirrors); for a user-facing
      * "buzz the strap now" action use [buzzStrapOnce] instead (#921).
      */
-    fun buzz(loops: Int = 2) {
+    fun buzz(loops: Int = 2, wake: Boolean = false) {
         val n = loops.coerceIn(0, 255)
+        if (!wake && !com.noop.touch.StrapTouch.buzzes.value) return log("Buzz: held back, buzzing is off (loops=$n)")
         val now = android.os.SystemClock.uptimeMillis()
         if (!buzzLimit.allows(now, n)) return log("Buzz: held back, too much buzzing (loops=$n)")
         quietAt = maxOf(quietAt, now + com.noop.touch.TouchTalk.busyMs(n))
@@ -4713,10 +4719,10 @@ class WhoopBleClient(
     private val patternToken = Any()
 
     /** Buzzes at the given milliseconds, for so many loops each. A new pattern takes the place of one still playing. */
-    fun play(steps: List<Pair<Int, Int>>) {
+    fun play(steps: List<Pair<Int, Int>>, wake: Boolean = false) {
         handler.removeCallbacksAndMessages(patternToken)
         val now = android.os.SystemClock.uptimeMillis()
-        for ((at, loops) in steps) handler.postAtTime({ buzz(loops) }, patternToken, now + at)
+        for ((at, loops) in steps) handler.postAtTime({ buzz(loops, wake) }, patternToken, now + at)
     }
 
     /**
@@ -4753,15 +4759,14 @@ class WhoopBleClient(
      * can be left wedged with no app able to clear it. STOP_HAPTICS (cmd 122, payload [0x00]) is the
      * documented, reversible clear for WHOOP 4.0.
      *
-     * WHOOP 5/MG CAVEAT: the 5/MG buzz rides the maverick 0x13 path (a one-shot, not a sustained pattern),
-     * and we have NOT confirmed the 5/MG honours cmd 122 there. [send] does not allow-list 122 for the
-     * 5/MG family, so on a 5/MG this is a no-op (logged "skipped"), not a guessed write. So it is
-     * BEST-EFFORT: it reliably clears a wedged WHOOP 4.0; on a 5/MG the one-shot buzz already limits the
-     * wedge and we deliberately do not invent an unverified stop opcode. Twin of Swift AppModel.stopHaptics.
-     * Safe to call always (no-op when not connected or when the family doesn't accept it).
+     * WHOOP 5/MG takes revision 1 alone, `[0x01]` (docs/PROTOCOL_COMMANDS.md, "Haptics and alarms"), and leaves
+     * stored alarms alone. Not yet confirmed on a strap; its answer is logged. Twin of Swift AppModel.stopHaptics.
+     * Buzzes still waiting for the link go first, or they would play after the stop. Call on the main thread.
      */
     fun stopHaptics() {
-        send(CommandNumber.STOP_HAPTICS, byteArrayOf(0))
+        writeQueue.removeAll { it.cmd == CommandNumber.RUN_HAPTICS_PATTERN }
+        if (pendingRetry?.cmd == CommandNumber.RUN_HAPTICS_PATTERN) pendingRetry = null
+        send(CommandNumber.STOP_HAPTICS, stopHapticsBody(connectedFamily), withResponse = true)
         log("Stop haptics (cmd 122)")
     }
 
@@ -8918,6 +8923,7 @@ class WhoopBleClient(
                     }
                     log("reboot: strap acked result=${result ?: "none"} ($verdict)")
                 }
+                if (respCmd?.startsWith("STOP_HAPTICS") == true) log("Stop haptics: strap answered ${result ?: "none"}")
                 // #1823: the clock exchange, on BOTH families. NOOP wrote "clock synced" the moment it
                 // queued the writes and never read the answer, so a strap log asserted the clock was set
                 // while the readout said 1970/71. Android has the DECODED result name here - the richer

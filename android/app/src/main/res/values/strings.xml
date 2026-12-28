@@ -2877,7 +2877,7 @@
     <string name="live_never">Never</string>
     <string name="live_beats">Beat to beat</string>
     <string name="live_beats_note">Each bar is the time from one heartbeat to the next. When they differ a little, your body is at ease.</string>
-    <string name="live_beats_wait">Waiting for the first heartbeats.</string>
+    <string name="live_beats_wait">Keep your wrist still to see your heartbeats.</string>
     <string name="live_strap">Your strap</string>
     <string name="live_sync_now">Sync now</string>
     <string name="live_syncing">Syncing</string>
@@ -3426,9 +3426,18 @@
     <string name="goals_sleep">Sleep %1$d hours</string>
     <string name="goals_calm">Calm for %1$d minutes</string>
     <string name="goals_last_week">last week %1$d</string>
+    <string name="cl_105_title">A buzz always ends</string>
+    <string name="cl_105_end">On a WHOOP 5.0, one answer with nothing to tell could buzz without end. It now stops by itself after about four seconds.</string>
+    <string name="cl_105_stop">“Stop buzzing” now works on a WHOOP 5.0 too. After it, or after three answers in two minutes, double taps rest for ten minutes.</string>
+    <string name="cl_105_all">One switch in Touch turns off every buzz except your wake alarm: “Let the strap buzz”.</string>
+    <string name="cl_105_beats">Live beats are drawn only while they fit your pulse. A moving wrist used to add noise.</string>
     <string name="cl_104_title">Right days, a quiet strap, tidy settings</string>
     <string name="cl_104_day">After a night without the strap, the next day has its own steps, Effort and calories. They were added to the day before.</string>
     <string name="cl_104_buzz">The app can no longer keep a strap buzzing: every buzz has a hard limit, and buzzes that come late are dropped.</string>
     <string name="cl_104_goals">Goals of the week on the Now page: sleep, steps and calm. Five good days are enough, and one missed night a week keeps your streak.</string>
     <string name="cl_104_settings">Settings are in five groups. Switches that belonged to the old look are gone.</string>
+    <string name="touch_silent">Too many double taps in a row, or you stopped the buzzing. The strap answers again after ten minutes without one.</string>
+    <string name="touch_listen_again">Listen again now</string>
+    <string name="touch_all">Let the strap buzz</string>
+    <string name="touch_all_about">Off: no answers to double taps, no reminders, no notifications on the wrist. A wake alarm still buzzes.</string>
 </resources>

@@ -25,6 +25,7 @@ import com.noop.analytics.SleepMark
 import com.noop.ble.LiveState
 import com.noop.ble.WhoopModel
 import com.noop.mind.MindPlayer
+import com.noop.notif.CallAlertController
 import com.noop.ui.ClockPrefs
 import com.noop.ui.NoopPrefs
 import com.noop.ui.ProfileStore
@@ -117,6 +118,7 @@ enum class DoubleTapAction(@StringRes val nameRes: Int, @StringRes val aboutRes:
 object StrapTouch {
     private const val KEY_TAP = "noop.doubleTapAction"
     private const val SLOTS = 4
+    private const val KEY_BUZZES = "touch.buzzes"
 
     /** How long after a double tap another one still belongs to it. */
     private const val TAP_WINDOW_MS = 1_800L
@@ -162,8 +164,16 @@ object StrapTouch {
     private var counting: Job? = null
     private var count = 0
 
-    /** When the last double taps were answered, on the clock of [SystemClock.uptimeMillis]. */
-    private var answered = emptyList<Long>()
+    private var saying: Job? = null
+    private val guard = TapGuard()
+    private val _silent = MutableStateFlow(false)
+
+    /** Double taps get no answer for now: too many came in a row, or the user stopped the buzzing. */
+    val silent: StateFlow<Boolean> = _silent
+    private val _buzzes = MutableStateFlow(true)
+
+    /** The one switch for every buzz of the strap but a wake alarm. */
+    val buzzes: StateFlow<Boolean> = _buzzes
     private val _timerEnd = MutableStateFlow<Long?>(null)
 
     /** When the wrist timer ends, in milliseconds, or null when none runs. */
@@ -179,8 +189,15 @@ object StrapTouch {
     fun start(app: NoopApplication) {
         this.app = app
         _slots.value = DoubleTapAction.usual.mapIndexed { i, usual -> prefs.getString(slotKey(i), null)?.let(DoubleTapAction::fromRaw) ?: usual }
+        _buzzes.value = prefs.getBoolean(KEY_BUZZES, true)
         _timerEnd.value = prefs.getLong(KEY_TIMER_END, 0).takeIf { it > System.currentTimeMillis() }
         arm()
+    }
+
+    fun setBuzzes(on: Boolean) {
+        _buzzes.value = on
+        prefs.edit().putBoolean(KEY_BUZZES, on).apply()
+        if (on) listenAgain() else hush()
     }
 
     /** Sets every alarm again: at a start, and when the phone's clock or time zone changed. */
@@ -224,6 +241,10 @@ object StrapTouch {
         if (waking?.isActive == true) return stopWaking()
         if (!meant()) return app.ble.externalLog("Double-tap ignored: the strap was buzzing, or was put on or taken off")
         set?.let { return it() }
+        if (checkSilent()) {
+            guard.hush(SystemClock.elapsedRealtime())
+            return app.ble.externalLog("Double-tap ignored: silent until ten calm minutes have passed")
+        }
         stayAwake(TAP_WINDOW_MS + 5_000)
         count = (count + 1).coerceAtMost(SLOTS)
         _heard.value = Heard(count)
@@ -235,10 +256,15 @@ object StrapTouch {
             count = 0
             // Taking the strap off taps it first and says so a moment later.
             if (!last && !app.ble.state.value.worn) return@launch
-            val now = SystemClock.uptimeMillis()
-            if (!TouchTalk.mayAnswer(now, answered)) return@launch app.ble.externalLog("Double-tap ignored: too many in a minute")
-            answered = answered.takeLast(TouchTalk.ANSWERS - 1) + now
-            run(_slots.value[n - 1], n)
+            val action = _slots.value[n - 1]
+            if (action == DoubleTapAction.NONE) return@launch run(action, n)
+            val onlyBuzzes = action == DoubleTapAction.BREATHE || (action.asks && action != DoubleTapAction.DRINK)
+            if (onlyBuzzes && !_buzzes.value) return@launch app.ble.externalLog("Double-tap ignored: buzzing is off")
+            if (!guard.answers(SystemClock.elapsedRealtime())) {
+                checkSilent()
+                return@launch app.ble.externalLog("Double-tap ignored: too many in a row, silent until ten calm minutes have passed")
+            }
+            run(action, n)
         }
     }
 
@@ -257,7 +283,7 @@ object StrapTouch {
 
     fun feel(steps: List<Pair<Int, Int>>) {
         stayAwake((steps.lastOrNull()?.first ?: 0) + 5_000L)
-        if (app.ble.state.value.bonded) return app.ble.play(steps)
+        if (app.ble.state.value.bonded && _buzzes.value) return app.ble.play(steps)
         val wave = ArrayList<Long>()
         var at = 0L
         for ((start, loops) in steps) {
@@ -268,15 +294,28 @@ object StrapTouch {
         app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(wave.toLongArray(), -1))
     }
 
-    /** Ends whatever the strap is saying, and what it was about to answer. */
+    /** Ends whatever the strap is saying and what it was about to answer. A shaking wrist must not start it again, so double taps rest too. */
     fun hush() {
+        guard.hush(SystemClock.elapsedRealtime())
+        checkSilent()
         counting?.cancel()
+        saying?.cancel()
+        _heard.value = null
         waking?.cancel()
         count = 0
         app.ble.play(emptyList())
         app.ble.stopHaptics()
+        CallAlertController.stopAll()
         app.getSystemService(Vibrator::class.java)?.cancel()
     }
+
+    fun listenAgain() {
+        guard.listenAgain()
+        checkSilent()
+    }
+
+    /** Brings [silent] up to date, which ends by itself after a while. */
+    fun checkSilent(): Boolean = guard.silent(SystemClock.elapsedRealtime()).also { _silent.value = it }
 
     /** Does what [taps] double taps do. */
     fun run(action: DoubleTapAction, taps: Int = 1) {
@@ -286,7 +325,7 @@ object StrapTouch {
             DoubleTapAction.NONE -> {}
             DoubleTapAction.BUZZ_BACK -> play(BuzzEvent.Reply)
             DoubleTapAction.HAPTIC_CLOCK, DoubleTapAction.ASK_SLEEP, DoubleTapAction.ASK_CHARGE, DoubleTapAction.ASK_EFFORT, DoubleTapAction.ASK_STEPS,
-            DoubleTapAction.ASK_HEART, DoubleTapAction.DRINK -> scope.launch {
+            DoubleTapAction.ASK_HEART, DoubleTapAction.DRINK -> saying = scope.launch {
                 val (groups, text) = withContext(Dispatchers.IO) { runCatching { answer(action) }.getOrNull() } ?: (listOf(0) to uiString(R.string.touch_no_answer))
                 _heard.value = Heard(taps, action, groups, text)
                 feel(TouchTalk.steps(groups))
@@ -435,7 +474,7 @@ object StrapTouch {
         when (what) {
             TIMER -> {
                 setEnd(null)
-                if (strap.bonded) play(BuzzEvent.Timer) else tellOnPhone()
+                if (strap.bonded && _buzzes.value) play(BuzzEvent.Timer) else tellOnPhone()
             }
             HOUR -> {
                 armHour()
@@ -492,7 +531,7 @@ object StrapTouch {
                 val strap = app.ble.state.value
                 if (strap.bonded) {
                     if (buzzed++ == 0) app.ble.externalLog("Wake alarm: buzzing the strap")
-                    app.ble.play(BuzzPattern.Rising.steps)
+                    app.ble.play(BuzzPattern.Rising.steps, wake = true)
                 }
                 if (alone && turn == WAKE_PATIENCE && !(buzzed > 0 && strap.worn)) SmartAlarmReceiver.ring(app, uiString(R.string.alarm_strap_missed))
                 turn++

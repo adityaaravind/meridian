@@ -2823,7 +2823,7 @@
     <string name="live_never">从未</string>
     <string name="live_beats">逐次心跳</string>
     <string name="live_beats_note">每一条代表两次心跳之间的时间。略有差异说明身体放松。</string>
-    <string name="live_beats_wait">正在等待第一批心跳。</string>
+    <string name="live_beats_wait">保持手腕不动，即可看到心跳。</string>
     <string name="live_strap">你的手环</string>
     <string name="live_sync_now">立即同步</string>
     <string name="live_syncing">同步中</string>
@@ -3362,9 +3362,18 @@
     <string name="goals_sleep">睡眠 %1$d 小时</string>
     <string name="goals_calm">平静 %1$d 分钟</string>
     <string name="goals_last_week">上周 %1$d</string>
+    <string name="cl_105_title">每次振动都会结束</string>
+    <string name="cl_105_end">在 WHOOP 5.0 上，没有内容可说的回应可能会一直振动。现在约四秒后会自行停止。</string>
+    <string name="cl_105_stop">“停止振动”现在在 WHOOP 5.0 上也有效。之后，或两分钟内回应三次后，双击会休息十分钟。</string>
+    <string name="cl_105_all">“触感”页的一个开关可关闭除闹钟外的所有振动：“允许手环振动”。</string>
+    <string name="cl_105_beats">实时心跳只在与脉搏相符时显示。以前手腕活动会带来噪声。</string>
     <string name="cl_104_title">日期准确，手环安静，设置清爽</string>
     <string name="cl_104_day">整晚没戴手环后，第二天有自己的步数、负荷和热量。以前会算到前一天。</string>
     <string name="cl_104_buzz">应用不会再让手环一直振动：有固定上限，迟到的振动会被取消。</string>
     <string name="cl_104_goals">“此刻”页新增本周目标：睡眠、步数和平静。做到五天就够，每周漏一晚也不会中断连续记录。</string>
     <string name="cl_104_settings">设置分为五组，旧界面的开关已移除。</string>
+    <string name="touch_silent">连续双击过多，或你已停止振动。十分钟内没有双击后，手环会再次回应。</string>
+    <string name="touch_listen_again">立即恢复回应</string>
+    <string name="touch_all">允许手环振动</string>
+    <string name="touch_all_about">关闭后：不回应双击，不提醒，手腕上不显示通知。起床闹钟仍会振动。</string>
 </resources>

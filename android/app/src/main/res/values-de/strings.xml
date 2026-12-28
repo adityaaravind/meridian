@@ -2863,7 +2863,7 @@
     <string name="live_never">Nie</string>
     <string name="live_beats">Schlag für Schlag</string>
     <string name="live_beats_note">Jeder Balken ist die Zeit von einem Herzschlag zum nächsten. Leichte Unterschiede heißen: dein Körper ist entspannt.</string>
-    <string name="live_beats_wait">Warten auf die ersten Herzschläge.</string>
+    <string name="live_beats_wait">Halte dein Handgelenk ruhig, um deine Herzschläge zu sehen.</string>
     <string name="live_strap">Dein Band</string>
     <string name="live_sync_now">Jetzt syncen</string>
     <string name="live_syncing">Synct</string>
@@ -3412,9 +3412,18 @@
     <string name="goals_sleep">%1$d Stunden Schlaf</string>
     <string name="goals_calm">%1$d Minuten Ruhe</string>
     <string name="goals_last_week">letzte Woche %1$d</string>
+    <string name="cl_105_title">Eine Vibration hört immer auf</string>
+    <string name="cl_105_end">Auf einem WHOOP 5.0 konnte eine Antwort ohne Inhalt endlos vibrieren. Sie endet jetzt nach etwa vier Sekunden von selbst.</string>
+    <string name="cl_105_stop">„Vibrieren stoppen“ wirkt jetzt auch auf einem WHOOP 5.0. Danach, oder nach drei Antworten in zwei Minuten, ruhen Doppeltipps zehn Minuten.</string>
+    <string name="cl_105_all">Ein Schalter unter „Tippen“ stellt alle Vibrationen außer deinem Wecker ab: „Band darf vibrieren“.</string>
+    <string name="cl_105_beats">Live-Schläge erscheinen nur, wenn sie zu deinem Puls passen. Ein bewegtes Handgelenk brachte bisher Störungen hinein.</string>
     <string name="cl_104_title">Richtige Tage, ruhiges Band, aufgeräumte Einstellungen</string>
     <string name="cl_104_day">Nach einer Nacht ohne Band hat der nächste Tag seine eigenen Schritte, Belastung und Kalorien. Sie wurden zum Vortag gezählt.</string>
     <string name="cl_104_buzz">Die App kann ein Band nicht mehr dauernd vibrieren lassen: Es gibt eine feste Grenze, und verspätete Vibrationen entfallen.</string>
     <string name="cl_104_goals">Ziele der Woche auf der Jetzt-Seite: Schlaf, Schritte und Ruhe. Fünf gute Tage reichen, und eine fehlende Nacht pro Woche beendet die Serie nicht.</string>
     <string name="cl_104_settings">Die Einstellungen stehen in fünf Gruppen. Schalter des alten Designs sind weg.</string>
+    <string name="touch_silent">Zu viele Doppeltipps hintereinander, oder du hast das Vibrieren gestoppt. Das Band antwortet wieder, wenn zehn Minuten lang keiner kam.</string>
+    <string name="touch_listen_again">Jetzt wieder antworten</string>
+    <string name="touch_all">Band darf vibrieren</string>
+    <string name="touch_all_about">Aus: keine Antworten auf Doppeltipps, keine Erinnerungen, keine Mitteilungen am Handgelenk. Ein Wecker vibriert weiterhin.</string>
 </resources>

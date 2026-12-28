@@ -768,8 +768,9 @@ private fun HeartReadout(
 /** The last heartbeats as bars: how long each one took, and how much they differ. */
 @Composable
 private fun PhysiologyStack(live: LiveState) {
-    val beats = live.rrRecent.takeLast(24)
-    val rmssd = rollingRMSSD(live.rrRecent)
+    val steady = HrvAnalyzer.beatsFitPulse(live.rrRecent, live.heartRate)
+    val beats = if (steady) live.rrRecent.takeLast(24) else emptyList()
+    val rmssd = if (steady) rollingRMSSD(live.rrRecent) else null
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         CardHead(uiString(R.string.live_beats), trailing = rmssd?.let { "HRV " + uiString(R.string.l10n_live_screen_rmssd_roundtoint_ms_9e6c0887, it.roundToInt()) })
         if (beats.size < 2) Text(uiString(R.string.live_beats_wait), style = NoopType.subhead, color = Palette.textSecondary)
@@ -845,7 +846,7 @@ private fun signalTiles(
     SignalTile(
         "R-R intervals",
         if (live.rrRecent.isEmpty()) "Missing" else "${live.rrRecent.size} recent",
-        rollingRMSSD(live.rrRecent)?.let { "RMSSD ${it.roundToInt()} ms" } ?: uiString(R.string.rr_more),
+        rollingRMSSD(live.rrRecent)?.takeIf { HrvAnalyzer.beatsFitPulse(live.rrRecent, live.heartRate) }?.let { "RMSSD ${it.roundToInt()} ms" } ?: uiString(R.string.rr_more),
         if (live.rrRecent.isEmpty()) Palette.textTertiary else Palette.metricCyan,
     ),
     SignalTile(

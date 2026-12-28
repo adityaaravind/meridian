@@ -2855,7 +2855,7 @@
     <string name="live_never">Nunca</string>
     <string name="live_beats">Latido a latido</string>
     <string name="live_beats_note">Cada barra es el tiempo entre un latido y el siguiente. Si varían un poco, tu cuerpo está relajado.</string>
-    <string name="live_beats_wait">Esperando los primeros latidos.</string>
+    <string name="live_beats_wait">Mantén la muñeca quieta para ver tus latidos.</string>
     <string name="live_strap">Tu pulsera</string>
     <string name="live_sync_now">Sincronizar</string>
     <string name="live_syncing">Sincronizando</string>
@@ -3406,9 +3406,18 @@
     <string name="goals_sleep">Dormir %1$d horas</string>
     <string name="goals_calm">Calma: %1$d minutos</string>
     <string name="goals_last_week">semana pasada %1$d</string>
+    <string name="cl_105_title">Toda vibración termina</string>
+    <string name="cl_105_end">En un WHOOP 5.0, una respuesta sin nada que decir podía vibrar sin fin. Ahora para sola tras unos cuatro segundos.</string>
+    <string name="cl_105_stop">«Parar vibración» ya funciona también en un WHOOP 5.0. Después, o tras tres respuestas en dos minutos, los dobles toques descansan diez minutos.</string>
+    <string name="cl_105_all">Un solo interruptor en «Toque» apaga todas las vibraciones menos tu despertador: «Dejar que la pulsera vibre».</string>
+    <string name="cl_105_beats">Los latidos en vivo solo se dibujan si encajan con tu pulso. Antes, mover la muñeca añadía ruido.</string>
     <string name="cl_104_title">Días correctos, pulsera tranquila, ajustes ordenados</string>
     <string name="cl_104_day">Tras una noche sin la pulsera, el día siguiente tiene sus propios pasos, esfuerzo y calorías. Antes se sumaban al día anterior.</string>
     <string name="cl_104_buzz">La app ya no puede hacer vibrar la pulsera sin parar: hay un límite fijo y las vibraciones tardías se descartan.</string>
     <string name="cl_104_goals">Metas de la semana en la página Ahora: sueño, pasos y calma. Bastan cinco días buenos, y una noche perdida por semana no rompe la racha.</string>
     <string name="cl_104_settings">Los ajustes están en cinco grupos. Ya no están los del diseño antiguo.</string>
+    <string name="touch_silent">Demasiados dobles toques seguidos, o paraste la vibración. La pulsera vuelve a responder tras diez minutos sin ninguno.</string>
+    <string name="touch_listen_again">Volver a responder ya</string>
+    <string name="touch_all">Dejar que la pulsera vibre</string>
+    <string name="touch_all_about">Apagado: sin respuestas a dobles toques, sin recordatorios ni notificaciones en la muñeca. La alarma para despertar sigue vibrando.</string>
 </resources>
