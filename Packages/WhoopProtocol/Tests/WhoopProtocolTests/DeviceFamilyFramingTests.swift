@@ -329,7 +329,8 @@ final class DeviceFamilyFramingTests: XCTestCase {
         XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 2).last, 1)       // 2 buzzes = 1 repeat
         XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 3).last, 2)       // 3 buzzes
         XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 5).last, 4)       // BuzzPattern.Long
-        XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 999).last, 7)     // clamped to the alarm's 7
+        XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 8).last, 6)       // 7 would buzz without end
+        XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 999).last, 6)
         XCTAssertEqual(MaverickHaptics.notificationBuzz(loops: 0).last, 0)       // never underflows
         // Everything except byte 11 is the shipped constant, at every loop count.
         for n in 1...8 {

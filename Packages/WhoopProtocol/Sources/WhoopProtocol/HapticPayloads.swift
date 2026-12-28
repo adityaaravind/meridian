@@ -35,13 +35,14 @@ public enum MaverickHaptics {
     /// the next caller to adopt it would have inherited a silent off-by-one from the file that claims
     /// authority over this field.
     ///
-    /// Clamped to 1...8 (`overallLoop` 0...7), 7 being the largest value any captured body evidences — the
-    /// alarm's long wake train (`AlarmPayload.setAlarmRev4`, pinned in `DeviceFamilyFramingTests`). The old
-    /// `UInt8(clamping:)` admitted 255, a value nothing has ever observed on the wire.
+    /// Clamped to 1...7 (`overallLoop` 0...6). NEVER 7: the strap hands this byte to its DRV2625 motor chip,
+    /// where 7 means "infinite loops, stop with trigger" (TI datasheet, register 0x19). Measured on a WHOOP
+    /// 5.0: one buzz sent with 7 ran for over two minutes, until STOP_HAPTICS. The alarm body may carry 7
+    /// because its own duration field ends it; this body has no duration.
     ///
     /// Kotlin twin: `WhoopBleClient.maverickHapticBody`.
     public static func notificationBuzz(loops: Int) -> [UInt8] {
-        [0x01] + waveformEffects + [0x00, 0x00, UInt8(min(max(loops, 1), 8) - 1)]
+        [0x01] + waveformEffects + [0x00, 0x00, UInt8(min(max(loops, 1), 7) - 1)]
     }
 }
 
