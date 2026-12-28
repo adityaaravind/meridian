@@ -3376,4 +3376,11 @@
     <string name="touch_listen_again">立即恢复回应</string>
     <string name="touch_all">允许手环振动</string>
     <string name="touch_all_about">关闭后：不回应双击，不提醒，手腕上不显示通知。起床闹钟仍会振动。</string>
+    <string name="no_history_title">手环没有发送历史数据</string>
+    <string name="no_history_body">实时心率正常，但自 %1$s 以来没有收到手环存储的任何数据。睡眠和大多数每日数据都需要这些历史记录。您以前的数据是安全的。Meridian 会继续请求。</string>
+    <string name="no_history_retry">再次向手环请求</string>
+    <string name="cl_106_title">修复 Android 8 至 13 的问题</string>
+    <string name="cl_106_history">如果手环已连接但没有交出已存储的数据，“此刻”页会说明，并告诉你可以怎么做。</string>
+    <string name="cl_106_live">正在进行的训练的四个数值改为两两排列，窄屏手机也放得下。</string>
+    <string name="cl_106_crash">在 Android 8 至 13 上，从 Health Connect 导入会失败，共享 Health Connect 步数后应用可能会关闭，AI教练回答时也缺少你的训练记录。这三个问题均已修复。</string>
 </resources>

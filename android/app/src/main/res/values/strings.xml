@@ -3440,4 +3440,11 @@
     <string name="touch_listen_again">Listen again now</string>
     <string name="touch_all">Let the strap buzz</string>
     <string name="touch_all_about">Off: no answers to double taps, no reminders, no notifications on the wrist. A wake alarm still buzzes.</string>
+    <string name="no_history_title">The strap sends no history</string>
+    <string name="no_history_body">The live pulse works, but nothing the strap stored has arrived since %1$s. Sleep and most daily numbers need that history. Your older days are safe. Meridian keeps asking for it.</string>
+    <string name="no_history_retry">Ask the strap again</string>
+    <string name="cl_106_title">Fixed for Android 8 to 13</string>
+    <string name="cl_106_history">If your strap is connected but hands out no stored history, the Now page says so and tells you what to try.</string>
+    <string name="cl_106_live">The four figures of a running workout stand two by two, so they fit on a narrow phone.</string>
+    <string name="cl_106_crash">On Android 8 to 13, the import from Health Connect failed, and the app could close once your Health Connect steps were shared. The coach also answered without your workouts. All three are fixed.</string>
 </resources>

@@ -1,5 +1,19 @@
 # Meridian changelog
 
+## 1.0.6 (December 2026)
+
+Installs over 1.0.1 to 1.0.5, and your data stays.
+
+**Fixed**
+- On Android 8 to 13, the import from Health Connect failed with an error, and the app could close on the Now page once your
+  Health Connect steps were shared. The coach answered without your workouts, and did not say so. Every version up to 1.0.5
+  had this: three places used a date function that only exists since Android 14. The release build now refuses such calls.
+- During a workout, the word "Effort" broke in the middle on a narrow phone. The four figures now stand two by two.
+
+**New**
+- When the strap is connected but hands out no stored history, the Now page says so and offers to ask again. Without that
+  history there is no sleep and there are few daily numbers, and until now nothing explained why.
+
 ## 1.0.5 (December 2026)
 
 Installs over 1.0.1 to 1.0.4, and your data stays.

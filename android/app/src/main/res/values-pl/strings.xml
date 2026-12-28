@@ -3455,4 +3455,11 @@
     <string name="touch_listen_again">Odpowiadaj znowu</string>
     <string name="touch_all">Pozwól opasce wibrować</string>
     <string name="touch_all_about">Wyłączone: bez odpowiedzi na podwójne stuknięcia, przypomnień i powiadomień na nadgarstku. Budzik nadal wibruje.</string>
+    <string name="no_history_title">Opaska nie wysyła historii</string>
+    <string name="no_history_body">Tętno na żywo działa, ale od %1$s nie dotarło nic z tego, co zapisała opaska. Sen i większość dziennych liczb potrzebują tej historii. Starsze dni są bezpieczne. Meridian nadal o nią prosi.</string>
+    <string name="no_history_retry">Zapytaj opaskę ponownie</string>
+    <string name="cl_106_title">Naprawione dla Androida 8–13</string>
+    <string name="cl_106_history">Jeśli opaska jest połączona, ale nie oddaje zapisanych danych, strona Teraz o tym powie i podpowie, co zrobić.</string>
+    <string name="cl_106_live">Cztery wartości trwającego treningu stoją po dwie, więc mieszczą się na wąskim telefonie.</string>
+    <string name="cl_106_crash">Na Androidzie 8–13 import z Health Connect kończył się błędem, a aplikacja mogła się zamykać po udostępnieniu kroków z Health Connect. Trener odpowiadał też bez twoich treningów. Wszystkie trzy błędy są naprawione.</string>
 </resources>

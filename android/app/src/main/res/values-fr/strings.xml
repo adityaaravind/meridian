@@ -3419,4 +3419,11 @@
     <string name="touch_listen_again">Répondre à nouveau</string>
     <string name="touch_all">Laisser le bracelet vibrer</string>
     <string name="touch_all_about">Désactivé : pas de réponse aux doubles tapes, pas de rappels ni de notifications au poignet. Le réveil vibre toujours.</string>
+    <string name="no_history_title">Le bracelet n\'envoie pas l\'historique</string>
+    <string name="no_history_body">Le pouls en direct fonctionne, mais rien de ce que le bracelet a enregistré n\'est arrivé depuis le %1$s. Le sommeil et la plupart des chiffres du jour en ont besoin. Vos jours passés sont en sécurité. Meridian continue de le demander.</string>
+    <string name="no_history_retry">Redemander au bracelet</string>
+    <string name="cl_106_title">Corrigé pour Android 8 à 13</string>
+    <string name="cl_106_history">Si ton bracelet est connecté mais ne transmet aucun historique, la page Maintenant le dit et t’indique quoi essayer.</string>
+    <string name="cl_106_live">Les quatre valeurs d’un entraînement en cours sont rangées deux par deux et tiennent sur un téléphone étroit.</string>
+    <string name="cl_106_crash">Sur Android 8 à 13, l’import depuis Health Connect échouait et l’app pouvait se fermer dès que tes pas Health Connect étaient partagés. Le Coach répondait aussi sans tes entraînements. Les trois sont corrigés.</string>
 </resources>

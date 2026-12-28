@@ -3426,4 +3426,11 @@
     <string name="touch_listen_again">Jetzt wieder antworten</string>
     <string name="touch_all">Band darf vibrieren</string>
     <string name="touch_all_about">Aus: keine Antworten auf Doppeltipps, keine Erinnerungen, keine Mitteilungen am Handgelenk. Ein Wecker vibriert weiterhin.</string>
+    <string name="no_history_title">Das Armband schickt keinen Verlauf</string>
+    <string name="no_history_body">Der Live-Puls funktioniert, aber seit dem %1$s ist nichts angekommen, was das Armband gespeichert hat. Schlaf und die meisten Tageswerte brauchen diesen Verlauf. Deine älteren Tage sind sicher. Meridian fragt weiter danach.</string>
+    <string name="no_history_retry">Armband noch einmal fragen</string>
+    <string name="cl_106_title">Repariert für Android 8 bis 13</string>
+    <string name="cl_106_history">Wenn dein Armband verbunden ist, aber keine gespeicherten Daten herausgibt, sagt es die Jetzt-Seite und nennt, was du versuchen kannst.</string>
+    <string name="cl_106_live">Die vier Werte eines laufenden Trainings stehen zu zweit untereinander und passen so auch auf ein schmales Handy.</string>
+    <string name="cl_106_crash">Auf Android 8 bis 13 schlug der Import aus Health Connect fehl, und die App konnte sich schließen, sobald deine Schritte aus Health Connect freigegeben waren. Der Coach antwortete außerdem ohne deine Trainings. Alles drei ist behoben.</string>
 </resources>

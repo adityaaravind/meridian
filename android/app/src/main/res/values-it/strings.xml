@@ -3388,4 +3388,11 @@
     <string name="touch_listen_again">Rispondi di nuovo ora</string>
     <string name="touch_all">Lascia vibrare la fascia</string>
     <string name="touch_all_about">Spento: nessuna risposta ai doppi tocchi, nessun promemoria, nessuna notifica al polso. La sveglia vibra comunque.</string>
+    <string name="no_history_title">Il bracciale non invia la cronologia</string>
+    <string name="no_history_body">Il battito dal vivo funziona, ma dal %1$s non è arrivato nulla di ciò che il bracciale ha salvato. Il sonno e quasi tutti i dati del giorno ne hanno bisogno. I giorni passati sono al sicuro. Meridian continua a chiederla.</string>
+    <string name="no_history_retry">Chiedi di nuovo al bracciale</string>
+    <string name="cl_106_title">Corretto per Android da 8 a 13</string>
+    <string name="cl_106_history">Se il bracciale è connesso ma non invia dati salvati, la pagina Ora lo dice e ti spiega cosa provare.</string>
+    <string name="cl_106_live">I quattro valori di un allenamento in corso stanno a due a due, così entrano in un telefono stretto.</string>
+    <string name="cl_106_crash">Su Android da 8 a 13 l’importazione da Health Connect non riusciva e l’app poteva chiudersi dopo aver condiviso i passi di Health Connect. Inoltre il Coach rispondeva senza i tuoi allenamenti. Tutti e tre i problemi sono risolti.</string>
 </resources>

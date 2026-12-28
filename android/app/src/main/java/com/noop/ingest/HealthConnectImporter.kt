@@ -1145,7 +1145,7 @@ object HealthConnectImporter {
      *
      * What this does NOT fix, because it was never broken: DST. [zone] is a REGION id
      * (`ZoneId.systemDefault()` returns e.g. `Europe/London`, not a fixed `+01:00`), and
-     * `LocalDate.ofInstant` applies that region's rules AT THE GIVEN INSTANT — so a January instant
+     * `atZone` applies that region's rules AT THE GIVEN INSTANT — so a January instant
      * is already keyed with the January offset even when the import runs in July. Pinning a fixed
      * current offset is what would break DST, and the importer never did that.
      *
@@ -1161,7 +1161,7 @@ object HealthConnectImporter {
      * differ only in which rules resolve the instant.
      */
     internal fun localDayKey(instant: Instant, offset: ZoneOffset?, zone: ZoneId): String =
-        LocalDate.ofInstant(instant, offset ?: zone).toString()
+        instant.atZone(offset ?: zone).toLocalDate().toString()
 
     /**
      * #589 de-overlap for a per-source step map: SUM is already folded WITHIN each source by the read

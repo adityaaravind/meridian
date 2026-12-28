@@ -3420,4 +3420,11 @@
     <string name="touch_listen_again">Volver a responder ya</string>
     <string name="touch_all">Dejar que la pulsera vibre</string>
     <string name="touch_all_about">Apagado: sin respuestas a dobles toques, sin recordatorios ni notificaciones en la muñeca. La alarma para despertar sigue vibrando.</string>
+    <string name="no_history_title">La pulsera no envía el historial</string>
+    <string name="no_history_body">El pulso en directo funciona, pero desde el %1$s no ha llegado nada de lo que guarda la pulsera. El sueño y casi todos los datos del día necesitan ese historial. Tus días anteriores están a salvo. Meridian lo sigue pidiendo.</string>
+    <string name="no_history_retry">Pedirlo otra vez</string>
+    <string name="cl_106_title">Corregido para Android 8 a 13</string>
+    <string name="cl_106_history">Si tu pulsera está conectada pero no entrega datos guardados, la página Ahora lo dice y te indica qué probar.</string>
+    <string name="cl_106_live">Las cuatro cifras de un entrenamiento en curso van de dos en dos, así caben en un móvil estrecho.</string>
+    <string name="cl_106_crash">En Android 8 a 13, la importación desde Health Connect fallaba y la app podía cerrarse al compartir tus pasos de Health Connect. Además, el Entrenador respondía sin tus entrenamientos. Las tres cosas están corregidas.</string>
 </resources>

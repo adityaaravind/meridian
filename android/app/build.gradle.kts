@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.adityaaravind.meridian"
         minSdk = 26
         targetSdk = 34
-        versionCode = 565
-        versionName = "1.0.5"
+        versionCode = 566
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -115,6 +115,9 @@ android {
             buildConfigField("boolean", "ENABLE_DEMO", "true")
         }
     }
+
+    // A call that older Android versions do not have compiles, works on a new phone and crashes on an old one.
+    lint { fatal += "NewApi" }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
