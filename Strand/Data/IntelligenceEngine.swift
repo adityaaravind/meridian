@@ -2601,6 +2601,10 @@ final class IntelligenceEngine: ObservableObject {
                 _ = try? await store.deleteDailyMetrics(deviceId: computedId, from: stale.day, to: stale.day)
             }
         }
+        // A day scored again without any sleep keeps no Rest from a night that is no longer there.
+        for daily in persistedDailies where daily.totalSleepMin == nil {
+            _ = try? await store.deleteMetricSeriesPoint(deviceId: computedId, day: daily.day, key: "sleep_performance")
+        }
         markPostLoopPhase("persist")
         // ── Fitness Age (Phase 2) , weekly, keyed to the week's Saturday ────────────────────────────
         // Roll the last 7 computed days into the Nes/HUNT inputs and upsert a weekly Fitness Age (+ an
@@ -2987,6 +2991,20 @@ final class IntelligenceEngine: ObservableObject {
                 healRearmedThisCycle = true
                 pendingForcedRescore = true
             }
+        // Sleep has no window replacement, so a stored evening that detection no longer calls sleep would stay for
+        // good. Drop it only when the strap's own state says awake. Twin of Kotlin `dropSleepTheBandDenies`.
+        let computedRows = (try? await store.sleepSessions(deviceId: computedId, from: windowStart, to: now, limit: 4000)) ?? []
+        for s in computedRows where !s.userEdited && !keptStarts.contains(s.startTs) {
+            for owner in Set(regDevices.map { $0.id } + [deviceId]) {
+                let states = ((try? await store.sleepStateSamples(deviceId: owner, from: s.startTs, to: s.endTs)) ?? [])
+                    .map { (ts: $0.ts, state: $0.state) }
+                guard SleepStager.bandDeniesSleep(start: s.startTs, end: s.endTs, bandSleepState: states) else { continue }
+                _ = try? await store.deleteSleepSession(deviceId: computedId, startTs: s.startTs)
+                diagnosticSink?("Sleep: removed a stored session of \((s.endTs - s.startTs) / 60) min, the strap says awake", nil)
+                healDropped.append(s)
+                break
+            }
+        }
         } else {
             healRearmedThisCycle = false
         }

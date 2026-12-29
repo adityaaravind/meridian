@@ -1,19 +1,27 @@
 # Meridian
 
-**A calm Android app for your WHOOP strap. No account, no cloud. Your data stays on your phone.**
+## Your WHOOP strap, without the subscription.
 
-[![Download Meridian 1.0.4 for Android](https://img.shields.io/badge/Download-Meridian_1.0.4_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.4.apk)
+**Sleep, recovery and strain from the strap you already have, worked out on your Android phone. Free, no account, no cloud.**
+
+Independent project. Not affiliated with WHOOP.
+
+[![Download Meridian 1.0.7 for Android](https://img.shields.io/badge/Download-Meridian_1.0.7_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk)
 [![Downloads of the app so far, all versions](https://img.shields.io/github/downloads/adityaaravind/meridian/total?style=for-the-badge&label=Downloads&labelColor=16161a&color=e2ff4a)](https://github.com/adityaaravind/meridian/releases)
 
-**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.4.apk)** ·
-[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.4.apk) ·
+**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk)** ·
+[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.7.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
 [![The 30-second Meridian film: a 120 day streak of black balls falls apart after one missed day, and in Meridian it stays at 120](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)
 
 **[Get the 30-second film with sound](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)** (15 MB). It shows sample data.
 
-> **Version 1.0.4 is out.** Right numbers after a night without the strap, a limit on every buzz, and goals of the week. Coming from 1.0 or the beta? See
+- **No subscription.** The app is free and reads the strap over Bluetooth. You do not need a WHOOP login.
+- **Private.** Your data stays on your phone. There is no server, no account and no tracking.
+- **Kind.** Five good days a week are enough. One missed night a week does not break your streak.
+
+> **Version 1.0.7 is out.** The night now starts when you fall asleep, not when you lie still. Version 1.0.5 ended the buzzing that would not stop on a WHOOP 5.0. If you have an older version, please update. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
 > [known limits](#known-limits), and keep a backup.
 
@@ -151,9 +159,9 @@ Ask the strap without looking at the phone.
 
 You need Android 8.0 or newer.
 
-1. Download [meridian-1.0.4.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.4.apk) for your
+1. Download [meridian-1.0.7.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk) for your
    strap. To look around without a strap, take
-   [meridian-demo-1.0.4.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.4.apk). All versions
+   [meridian-demo-1.0.7.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.7.apk). All versions
    are under [Releases](https://github.com/adityaaravind/meridian/releases).
 2. Open the file. Android asks you to allow installs from your browser or file manager.
 3. Close the official WHOOP app, then follow the setup.
@@ -193,13 +201,17 @@ its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) 
 - Tested on a real strap: the double tap, its buzz answers, the wake alarm, the HRV reading, and reconnecting after an
   app update and after 26 minutes out of range, without losing a second of data. Not tested on a strap yet: reconnecting
   after a phone restart and water reminders.
+- **Newer strap firmware:** people report that some straps stop handing out their stored history a few weeks after the last
+  contact with the official app, unless there is a membership. The live heart rate keeps working. We have not seen this
+  ourselves ([issue 52](https://github.com/adityaaravind/meridian/issues/52)). If your strap works today, think twice before you update it.
 - A WHOOP 5.0 sends single heartbeats only while your wrist is still. An HRV reading takes one to three minutes at rest,
   and live HRV is empty while you move.
 - On a WHOOP 5.0 the phone sends the wake buzz, so it must be near you. Keep a normal alarm for anything you cannot miss.
 - Recording walks by itself is new. Its rule was checked against one day of raw steps, a day without a walk of ten minutes.
 - The interval timer runs only while its page is open.
 - Some small labels are still in English when another language is chosen.
-- Sleep stages and breathing rate are estimates. Charge, vitality and body age need four nights of data.
+- Sleep stages, the time you woke up and breathing rate are estimates. Charge, vitality and body age need four nights of data.
+- On a WHOOP 4.0, a night can start while you are still lying awake. A WHOOP 5.0 or MG sends its own sleep signal, a 4.0 does not.
 - Sleep time, night HRV, resting pulse, heartbeats, steps and skin temperature were checked against the raw data of one
   strap on 24 December 2026.
 - Tested by one person, with one WHOOP 5.0, on one phone and on an emulator. The parts for WHOOP 4.0 and MG come from

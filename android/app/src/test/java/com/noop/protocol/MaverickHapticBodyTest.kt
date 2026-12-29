@@ -3,6 +3,7 @@ package com.noop.protocol
 import com.noop.ble.WhoopBleClient
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -51,10 +52,11 @@ class MaverickHapticBodyTest {
     }
 
     @Test
-    fun loopsAreClampedToTheRangeTheAlarmBodyEvidences() {
-        // AlarmPayload ships overallLoop=7, the largest value evidenced, so loops caps at 8.
-        assertEquals(7, body(99)[11].toInt())
-        assertEquals(7, body(8)[11].toInt())
+    fun noLoopCountCanAskForAnEndlessBuzz() {
+        // 7 on the wire is the motor chip's "infinite loops": the strap buzzed on until it was told to stop.
+        for (n in 0..255) assertTrue("loops=$n", body(n)[11].toInt() in 0..6)
+        assertEquals(6, body(7)[11].toInt())
+        assertEquals(6, body(8)[11].toInt())
         assertEquals(0, body(0)[11].toInt())
     }
 
@@ -63,8 +65,8 @@ class MaverickHapticBodyTest {
         // A payload byte is a raw wire value, so 0xFD must read as 253 (then clamp), NOT as the signed
         // -3 it would be in Kotlin. Reading it signed would make any count above 127 collapse to the
         // minimum — the opposite of what the clamp is for.
-        assertEquals(7, body(0xFD)[11].toInt())
-        assertEquals(7, body(0xFF)[11].toInt())
+        assertEquals(6, body(0xFD)[11].toInt())
+        assertEquals(6, body(0xFF)[11].toInt())
     }
 
     @Test
@@ -80,5 +82,12 @@ class MaverickHapticBodyTest {
     fun shortPayloadFallsBackToASinglePulse() {
         assertEquals(0, WhoopBleClient.maverickHapticBody(byteArrayOf())[11].toInt())
         assertEquals(0, WhoopBleClient.maverickHapticBody(byteArrayOf(2))[11].toInt())
+    }
+
+    /** A 5.0 or MG takes revision 1 alone, a 4.0 the legacy zero (docs/PROTOCOL_COMMANDS.md). */
+    @Test
+    fun theStopHasTheFormEachFamilyTakes() {
+        assertArrayEquals(byteArrayOf(1), WhoopBleClient.stopHapticsBody(DeviceFamily.WHOOP5))
+        assertArrayEquals(byteArrayOf(0), WhoopBleClient.stopHapticsBody(DeviceFamily.WHOOP4))
     }
 }

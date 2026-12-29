@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
  * `adb shell am start -n <package>/com.noop.ui.PreviewActivity --es route sleep`
  *
  * `--ei bpm 148` shows a pretend heart rate, since the emulator has no Bluetooth.
+ * `--ez nohistory true` pretends a strap that shows a pulse and hands over no history.
  * `--es route workout` starts a workout, which normally needs a connected strap.
  * `--es check all` opens every page and looks for text that does not fit, see [LayoutCheck].
  *
@@ -55,6 +56,7 @@ class PreviewActivity : ComponentActivity() {
                     val check = intent.getStringExtra("check") ?: return@LaunchedEffect
                     LayoutCheck.run(this@PreviewActivity, if (check == "all") LayoutCheck.routes else check.split(",")) { route.value = it }
                 }
+                LaunchedEffect(Unit) { if (intent.getBooleanExtra("nohistory", false)) fakeQuietStrap(vm) }
                 LaunchedEffect(bpm.intValue) { if (bpm.intValue > 0) fakeHeartRate(vm, bpm.intValue) }
                 key(route.value) {
                     if (route.value == "onboarding") OnboardingScreen(viewModel = vm, onFinished = {})
@@ -72,6 +74,12 @@ class PreviewActivity : ComponentActivity() {
         super.onNewIntent(intent)
         route.value = intent.getStringExtra("route") ?: "today"
         bpm.intValue = intent.getIntExtra("bpm", 0)
+    }
+
+    private fun fakeQuietStrap(vm: AppViewModel) {
+        val field = vm.ble.javaClass.getDeclaredField("_state").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val flow = field.get(vm.ble) as MutableStateFlow<com.noop.ble.LiveState>
+        flow.value = flow.value.copy(connected = true, bonded = true, worn = true, heartRate = 64, historySyncExperimental = true)
     }
 
     private suspend fun fakeHeartRate(vm: AppViewModel, around: Int) {

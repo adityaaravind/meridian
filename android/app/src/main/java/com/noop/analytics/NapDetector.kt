@@ -169,6 +169,10 @@ object NapDetector {
     /** Whether the strap's own sleep state ([SleepStager.bandStateAsleep]) agrees: a minute or more of it, and most of it asleep. */
     fun bandSaysAsleep(states: List<Int>): Boolean = states.size >= 60 && states.count { it == SleepStager.bandStateAsleep } >= states.size * 0.7
 
+    /** Whether the strap's own sleep state speaks against a nap: awake or up for half of it or more, and never asleep. */
+    fun bandSaysAwake(states: List<Int>): Boolean =
+        states.size >= 60 && SleepStager.bandStateAsleep !in states && states.count { it == 0 || it == 3 } * 2 >= states.size
+
     /** A nap counts as over once its sleeper has been up this long. */
     const val UP_FOR_S: Long = 60 * 60
 

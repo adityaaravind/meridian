@@ -319,6 +319,9 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                         StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_hr_f187928f), value = bpm?.toString() ?: "—",
                             accent = if (bpm == null) Palette.textPrimary else Palette.metricRose)
                         StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_avg_cdc93143), value = if (w.avgHr > 0) "${w.avgHr}" else "—")
+                    }
+                    // Two by two: four in a row broke the word Effort in the middle on a narrow phone.
+                    Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                         StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_peak_c83dbbd3), value = if (w.peakHr > 0) "${w.peakHr}" else "—")
                         StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_screen_effort_8c974bc6), value = UnitFormatter.effortDisplay(w.liveStrain, effortScale),
                             accent = Palette.strainColor(w.liveStrain))
@@ -768,8 +771,9 @@ private fun HeartReadout(
 /** The last heartbeats as bars: how long each one took, and how much they differ. */
 @Composable
 private fun PhysiologyStack(live: LiveState) {
-    val beats = live.rrRecent.takeLast(24)
-    val rmssd = rollingRMSSD(live.rrRecent)
+    val steady = HrvAnalyzer.beatsFitPulse(live.rrRecent, live.heartRate)
+    val beats = if (steady) live.rrRecent.takeLast(24) else emptyList()
+    val rmssd = if (steady) rollingRMSSD(live.rrRecent) else null
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         CardHead(uiString(R.string.live_beats), trailing = rmssd?.let { "HRV " + uiString(R.string.l10n_live_screen_rmssd_roundtoint_ms_9e6c0887, it.roundToInt()) })
         if (beats.size < 2) Text(uiString(R.string.live_beats_wait), style = NoopType.subhead, color = Palette.textSecondary)
@@ -845,7 +849,7 @@ private fun signalTiles(
     SignalTile(
         "R-R intervals",
         if (live.rrRecent.isEmpty()) "Missing" else "${live.rrRecent.size} recent",
-        rollingRMSSD(live.rrRecent)?.let { "RMSSD ${it.roundToInt()} ms" } ?: uiString(R.string.rr_more),
+        rollingRMSSD(live.rrRecent)?.takeIf { HrvAnalyzer.beatsFitPulse(live.rrRecent, live.heartRate) }?.let { "RMSSD ${it.roundToInt()} ms" } ?: uiString(R.string.rr_more),
         if (live.rrRecent.isEmpty()) Palette.textTertiary else Palette.metricCyan,
     ),
     SignalTile(

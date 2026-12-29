@@ -1,5 +1,53 @@
 # Meridian changelog
 
+## 1.0.7 (December 2026)
+
+Installs over 1.0.1 to 1.0.6, and your data stays.
+
+**Fixed**
+- A night could start while you were still lying awake, because a still wrist looks the same either way. That made "Slept" too
+  long and Rest too high, and it shifted Charge. On a WHOOP 5.0 or MG, the strap's own sleep signal now sets the start.
+- A quiet evening could be stored as a night of its own. When the strap says you were awake, it no longer counts, and one that
+  is already stored is removed. Nights you edited are left alone. The nap question is no longer asked for such an evening.
+- An app update now calculates the last three weeks again once. Until now, old numbers stayed until new strap data came in.
+- The time below the circle on Now is the bedtime for tonight. It now says "Bed tonight".
+
+**Limits**
+- A WHOOP 4.0 does not send this sleep signal, so its nights are found as before.
+- The time you woke up is still an estimate.
+
+## 1.0.6 (December 2026)
+
+Installs over 1.0.1 to 1.0.5, and your data stays.
+
+**Fixed**
+- On Android 8 to 13, the import from Health Connect failed with an error, and the app could close on the Now page once your
+  Health Connect steps were shared. The coach answered without your workouts, and did not say so. Every version up to 1.0.5
+  had this: three places used a date function that only exists since Android 14. The release build now refuses such calls.
+- During a workout, the word "Effort" broke in the middle on a narrow phone. The four figures now stand two by two.
+
+**New**
+- When the strap is connected but hands out no stored history, the Now page says so and offers to ask again. Without that
+  history there is no sleep and there are few daily numbers, and until now nothing explained why.
+
+## 1.0.5 (December 2026)
+
+Installs over 1.0.1 to 1.0.4, and your data stays.
+
+**Fixed**
+- On a WHOOP 5.0, one single buzz could go on without end. When Meridian had nothing to tell yet, for example after "How
+  charged am I" without a score, it asked for eight loops, and the motor chip in the strap reads that value as "loop
+  forever". 1.0.3 and 1.0.4 looked for the cause elsewhere. Measured on a WHOOP 5.0: 138 seconds before, until it was
+  stopped by hand, and 3.9 seconds now.
+- "Stop buzzing" did not reach a WHOOP 5.0. Now it does, and the strap confirms it.
+- Live beats are drawn only while they fit your pulse. A moving wrist used to add noise.
+- Full stops and colons in the dotted font are clean dots.
+
+**New**
+- "Let the strap buzz" in Touch: one switch for every buzz except the wake alarm.
+- After three answers in two minutes, or after "Stop buzzing", the strap leaves double taps unanswered until ten minutes
+  pass without one. "Listen again now" ends that early.
+
 ## 1.0.4 (December 2026)
 
 Installs over 1.0.1, 1.0.2 and 1.0.3, and your data stays.

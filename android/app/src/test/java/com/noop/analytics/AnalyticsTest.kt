@@ -51,6 +51,15 @@ class AnalyticsTest {
         assertEquals(null, HrvAnalyzer.liveRmssd(emptyList()))
     }
 
+    /** Beats of a moving wrist are noise and must not be drawn as heartbeats. */
+    @Test
+    fun beatsFitPulse_onlyWhenTheyMatchTheHeartRate() {
+        assertEquals(true, HrvAnalyzer.beatsFitPulse(List(12) { if (it % 2 == 0) 760 else 940 }, 70))
+        assertEquals(false, HrvAnalyzer.beatsFitPulse(listOf(333, 1134, 540, 802, 410, 990, 1050, 700, 890, 1010, 360, 760), 113))
+        assertEquals(false, HrvAnalyzer.beatsFitPulse(List(5) { 850 }, 70))
+        assertEquals(false, HrvAnalyzer.beatsFitPulse(List(12) { 850 }, null))
+    }
+
     /** The strap can send the same beats on two channels. Only one of them may feed the live reading. */
     @Test
     fun realtimeBeats_waitUntilTheStandardChannelIsSilent() {

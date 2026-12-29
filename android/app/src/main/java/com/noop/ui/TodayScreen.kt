@@ -251,6 +251,8 @@ private data class TodayLiveSnapshot(
      *  most once per connection, so it costs the snapshot nothing. */
     val historyReady: Boolean,
     val historySyncExperimental: Boolean,
+    /** The strap is connected and several tries in a row brought no stored history. */
+    val noHistory: Boolean,
     /** Whether a scan is running, so the header chip can say so and refuse a second tap while it is
      *  (#2169). Flips twice per scan rather than per tick, so it costs this snapshot nothing. */
     val scanning: Boolean,
@@ -389,6 +391,7 @@ internal fun TodayScreen(
                 syncChunksThisSession = s.syncChunksThisSession,
                 historyReady = s.historyReady,
                 historySyncExperimental = s.historySyncExperimental,
+                noHistory = s.historySyncExperimental || s.sustainedEmptyOffload,
                 scanning = s.scanning,
                 pagesBehindAtConnect = s.pagesBehindAtConnect,
                 batteryPct = s.batteryPct,
@@ -1135,7 +1138,7 @@ internal fun TodayScreen(
             // screen uses (`selectedDay.toString()`), NOT the 04:00 logical-day remap: these compare
             // against row keys, and remapping them would shift the boundary by a few hours.
             fun dayKey(ts: Long?) =
-                ts?.let { LocalDate.ofInstant(Instant.ofEpochSecond(it), ZoneId.systemDefault()).toString() }
+                ts?.let { Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDate().toString() }
             whoop5StrictRr = viewModel.repo.isWhoop5RrSource(owner)
             firstRecordedRrDay = dayKey(viewModel.repo.firstRecordedRrTs(owner))
             firstScorableRrDay = dayKey(viewModel.repo.firstScorableWhoop5RrTs(owner))
@@ -1257,6 +1260,7 @@ internal fun TodayScreen(
     // resolve the day ONCE on lift via the pure `dayNavSwipeTarget` (rightward = older, leftward = newer,
     // clamped at today). The threshold is density-scaled from DAY_NAV_SWIPE_THRESHOLD_DP so a small wobble
     // during a scroll doesn't flip the day. Mirrors the iOS day-nav swipe lane.
+    val noHistorySince = rememberMissingHistory(viewModel, liveSnap.noHistory, liveSnap.hrStreaming)
     val marks = if (room == Room.Now) rememberDayMarks(viewModel, days, selectedDay, liveSnap.lastSyncAt) else null
     val practiceTiles: @Composable () -> Unit = {
         val day = if (selectedDayOffset == 0) PracticeStore.today() else selectedDayKey
@@ -1497,6 +1501,7 @@ internal fun TodayScreen(
             }
         }
 
+        if (room == Room.Now && selectedDayOffset == 0) noHistorySince?.let { item { MissingHistoryCard(it, viewModel::syncNow) } }
         // The alert belongs to the newest banked night. A past-day view or a day
         // rollover without a new row must not keep showing yesterday's warning.
         if (room == Room.Now && selectedDayOffset == 0 && alert != null && today != null &&
