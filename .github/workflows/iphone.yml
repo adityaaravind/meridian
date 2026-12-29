@@ -47,6 +47,13 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - run: brew install xcodegen && xcodegen generate
+      - name: Test the strap protocol and the scores
+        run: |
+          set -o pipefail
+          for p in WhoopProtocol StrandAnalytics; do
+            (cd "Packages/$p" && swift test) > "$p.log" 2>&1 || { grep -E 'error:|failed' "$p.log" | sort -u | head -60; tail -5 "$p.log"; exit 1; }
+            grep -E 'Executed .* tests' "$p.log" | tail -1
+          done
       - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Test the sums behind the pages
         run: |

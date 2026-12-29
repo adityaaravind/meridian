@@ -1069,55 +1069,55 @@
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "Bed %1$@"
+      "value": "Bed tonight %1$@"
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Bett %1$@"
+      "value": "Heute ins Bett %1$@"
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Cama %1$@"
+      "value": "Cama esta noche %1$@"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Coucher %1$@"
+      "value": "Coucher ce soir %1$@"
      }
     },
     "it": {
      "stringUnit": {
       "state": "translated",
-      "value": "A letto %1$@"
+      "value": "A letto stasera %1$@"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Do łóżka %1$@"
+      "value": "Dziś do łóżka %1$@"
      }
     },
     "pt-PT": {
      "stringUnit": {
       "state": "translated",
-      "value": "Deitar %1$@"
+      "value": "Deitar hoje %1$@"
      }
     },
     "ru": {
      "stringUnit": {
       "state": "translated",
-      "value": "Отбой %1$@"
+      "value": "Сегодня отбой %1$@"
      }
     },
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "就寝 %1$@"
+      "value": "今晚就寝 %1$@"
      }
     }
    }
