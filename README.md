@@ -10,6 +10,7 @@ Independent project. Not affiliated with WHOOP.
 [![Downloads of the app so far, all versions](https://img.shields.io/github/downloads/adityaaravind/meridian/total?style=for-the-badge&label=Downloads&labelColor=16161a&color=e2ff4a)](https://github.com/adityaaravind/meridian/releases)
 
 **[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk)** ·
+[iPhone test version](#iphone) ·
 [Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.7.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
@@ -192,9 +193,22 @@ pages again. If you have both apps on the phone, they have the same name and ico
 
 ### iPhone
 
-Meridian is Android only. The iOS code in this repository is NOOP's, unchanged. On an iPhone you can use NOOP: download
-its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) and sideload it, as described in
-[the iOS guide](docs/IOS.md).
+There is a first **test version**: [meridian-iphone-1.0.7.ipa](https://github.com/adityaaravind/meridian/releases/download/v1.0.7/meridian-iphone-1.0.7.ipa).
+**It has run in Apple's simulator with sample data only. Nobody has used it on a real iPhone or with a strap yet.** Expect faults, and
+please report them in [issue 53](https://github.com/adityaaravind/meridian/issues/53).
+
+It is not in the App Store. You need an iPhone with iOS 17 or newer and a computer:
+
+1. Install [Sideloadly](https://sideloadly.io) on a Mac or a Windows PC and connect the iPhone by cable.
+2. Drag the `.ipa` file into Sideloadly, sign in with your own Apple ID and press Start.
+3. On the iPhone, open Settings, General, VPN & Device Management, tap your Apple ID and then Trust. If iOS asks, turn on
+   Developer Mode in Settings, Privacy & Security.
+4. Close the WHOOP app before you connect the strap. A strap talks to one app at a time.
+
+With a free Apple ID, the app stops opening after 7 days. Install the same file again and your data stays.
+
+It has Night, Now, Move, Mind and the weekly story. The Touch page, meditation, Zen space and the sounds are on Android only.
+The code is on the [`iphone` branch](https://github.com/adityaaravind/meridian/tree/iphone).
 
 ## Known limits
 
@@ -216,7 +230,8 @@ its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) 
   strap on 24 December 2026.
 - Tested by one person, with one WHOOP 5.0, on one phone and on an emulator. The parts for WHOOP 4.0 and MG come from
   NOOP and have not been checked with Meridian.
-- Only the Android app is Meridian. The macOS and iOS code in this repository is NOOP's, unchanged.
+- The iPhone version is a first test version. It has not been tried on a real iPhone or with a strap.
+- The macOS and iOS code on the `main` branch is NOOP's. Meridian for iPhone is on the `iphone` branch.
 - The optional AI Coach is off. If you add your own key, it sends a summary to the provider you choose.
 
 ## Privacy
