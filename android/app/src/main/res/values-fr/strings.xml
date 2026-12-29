@@ -2536,7 +2536,7 @@
     <string name="room_you">Toi</string>
     <string name="dial_asleep">Sommeil</string>
     <string name="dial_workout">Séance</string>
-    <string name="dial_bed">Coucher %1$s</string>
+    <string name="dial_bed">Coucher ce soir %1$s</string>
     <string name="about_built_on_noop">Basé sur NOOP</string>
     <string name="app_icon_dusk">Crépuscule</string>
     <string name="mind_left">reste %1$s</string>
@@ -3426,4 +3426,9 @@
     <string name="cl_106_history">Si ton bracelet est connecté mais ne transmet aucun historique, la page Maintenant le dit et t’indique quoi essayer.</string>
     <string name="cl_106_live">Les quatre valeurs d’un entraînement en cours sont rangées deux par deux et tiennent sur un téléphone étroit.</string>
     <string name="cl_106_crash">Sur Android 8 à 13, l’import depuis Health Connect échouait et l’app pouvait se fermer dès que tes pas Health Connect étaient partagés. Le Coach répondait aussi sans tes entraînements. Les trois sont corrigés.</string>
+    <string name="cl_107_title">La nuit commence quand tu dors</string>
+    <string name="cl_107_night">Une nuit pouvait commencer avant que tu t’endormes. Avec un WHOOP 5.0 ou MG, le signal de sommeil du bracelet fixe désormais le début.</string>
+    <string name="cl_107_evening">Une soirée calme ne compte plus comme une nuit si le bracelet indique que tu ne dormais pas.</string>
+    <string name="cl_107_again">Les trois dernières semaines sont recalculées une fois, donc certaines de tes valeurs peuvent changer aujourd’hui.</string>
+    <string name="cl_107_bed">L’heure sous le cercle de la page Maintenant est celle du coucher de ce soir, et c’est désormais écrit.</string>
 </resources>

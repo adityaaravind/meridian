@@ -6,11 +6,11 @@
 
 Independent project. Not affiliated with WHOOP.
 
-[![Download Meridian 1.0.6 for Android](https://img.shields.io/badge/Download-Meridian_1.0.6_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.6.apk)
+[![Download Meridian 1.0.7 for Android](https://img.shields.io/badge/Download-Meridian_1.0.7_for_Android-e2ff4a?style=for-the-badge&logo=android&logoColor=white&labelColor=16161a)](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk)
 [![Downloads of the app so far, all versions](https://img.shields.io/github/downloads/adityaaravind/meridian/total?style=for-the-badge&label=Downloads&labelColor=16161a&color=e2ff4a)](https://github.com/adityaaravind/meridian/releases)
 
-**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.6.apk)** ·
-[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.6.apk) ·
+**[Download the app](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk)** ·
+[Try it with sample data, no strap needed](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.7.apk) ·
 [How to install](#install) · [What is new](MERIDIAN_CHANGELOG.md)
 
 [![The 30-second Meridian film: a 120 day streak of black balls falls apart after one missed day, and in Meridian it stays at 120](docs/assets/meridian/promo.webp)](https://github.com/adityaaravind/meridian/raw/film-miss-a-day/meridian-miss-a-day-30s.mp4)
@@ -21,7 +21,7 @@ Independent project. Not affiliated with WHOOP.
 - **Private.** Your data stays on your phone. There is no server, no account and no tracking.
 - **Kind.** Five good days a week are enough. One missed night a week does not break your streak.
 
-> **Version 1.0.6 is out.** It repairs the Health Connect import and the coach on Android 8 to 13. Version 1.0.5 ended the buzzing that would not stop on a WHOOP 5.0. If you have an older version, please update. Coming from 1.0 or the beta? See
+> **Version 1.0.7 is out.** The night now starts when you fall asleep, not when you lie still. Version 1.0.5 ended the buzzing that would not stop on a WHOOP 5.0. If you have an older version, please update. Coming from 1.0 or the beta? See
 > [Moving from 1.0](#moving-from-10-or-the-beta). Meridian is a hobby project, tested by one person with one WHOOP 5.0. Read the
 > [known limits](#known-limits), and keep a backup.
 
@@ -159,9 +159,9 @@ Ask the strap without looking at the phone.
 
 You need Android 8.0 or newer.
 
-1. Download [meridian-1.0.6.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.6.apk) for your
+1. Download [meridian-1.0.7.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-1.0.7.apk) for your
    strap. To look around without a strap, take
-   [meridian-demo-1.0.6.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.6.apk). All versions
+   [meridian-demo-1.0.7.apk](https://github.com/adityaaravind/meridian/releases/latest/download/meridian-demo-1.0.7.apk). All versions
    are under [Releases](https://github.com/adityaaravind/meridian/releases).
 2. Open the file. Android asks you to allow installs from your browser or file manager.
 3. Close the official WHOOP app, then follow the setup.
@@ -210,7 +210,8 @@ its `.ipa` file from [NOOP's releases](https://github.com/ryanbr/noop/releases) 
 - Recording walks by itself is new. Its rule was checked against one day of raw steps, a day without a walk of ten minutes.
 - The interval timer runs only while its page is open.
 - Some small labels are still in English when another language is chosen.
-- Sleep stages and breathing rate are estimates. Charge, vitality and body age need four nights of data.
+- Sleep stages, the time you woke up and breathing rate are estimates. Charge, vitality and body age need four nights of data.
+- On a WHOOP 4.0, a night can start while you are still lying awake. A WHOOP 5.0 or MG sends its own sleep signal, a 4.0 does not.
 - Sleep time, night HRV, resting pulse, heartbeats, steps and skin temperature were checked against the raw data of one
   strap on 24 December 2026.
 - Tested by one person, with one WHOOP 5.0, on one phone and on an emulator. The parts for WHOOP 4.0 and MG come from

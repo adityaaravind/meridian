@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.adityaaravind.meridian"
         minSdk = 26
         targetSdk = 34
-        versionCode = 566
-        versionName = "1.0.6"
+        versionCode = 567
+        versionName = "1.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

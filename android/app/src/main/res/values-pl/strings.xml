@@ -2554,7 +2554,7 @@
     <string name="room_you">Ty</string>
     <string name="dial_asleep">Sen</string>
     <string name="dial_workout">Trening</string>
-    <string name="dial_bed">Do łóżka %1$s</string>
+    <string name="dial_bed">Dziś do łóżka %1$s</string>
     <string name="about_built_on_noop">Oparte na NOOP</string>
     <string name="app_icon_dusk">Zmierzch</string>
     <string name="mind_left">zostało %1$s</string>
@@ -3462,4 +3462,9 @@
     <string name="cl_106_history">Jeśli opaska jest połączona, ale nie oddaje zapisanych danych, strona Teraz o tym powie i podpowie, co zrobić.</string>
     <string name="cl_106_live">Cztery wartości trwającego treningu stoją po dwie, więc mieszczą się na wąskim telefonie.</string>
     <string name="cl_106_crash">Na Androidzie 8–13 import z Health Connect kończył się błędem, a aplikacja mogła się zamykać po udostępnieniu kroków z Health Connect. Trener odpowiadał też bez twoich treningów. Wszystkie trzy błędy są naprawione.</string>
+    <string name="cl_107_title">Noc zaczyna się, gdy zasypiasz</string>
+    <string name="cl_107_night">Noc mogła się zacząć, zanim udało ci się zasnąć. W przypadku WHOOP 5.0 lub MG początek wyznacza teraz sygnał snu z samej opaski.</string>
+    <string name="cl_107_evening">Spokojny wieczór nie liczy się już jako noc, jeśli opaska nie wykryła wtedy snu.</string>
+    <string name="cl_107_again">Ostatnie trzy tygodnie zostaną raz przeliczone, więc niektóre wartości mogą się dziś zmienić.</string>
+    <string name="cl_107_bed">Godzina pod okręgiem na stronie Teraz to pora snu na dziś i od tej wersji jest to napisane.</string>
 </resources>

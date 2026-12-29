@@ -4929,7 +4929,7 @@ class WhoopBleClient(
                     log("Nap detection: recorded a ~${nap.durationS / 60}-min nap.")
                     return
                 }
-                val queued = !again && NapStore.enqueue(context, nap, nowSec)
+                val queued = !again && !NapDetector.bandSaysAwake(band) && NapStore.enqueue(context, nap, nowSec)
                 // Advance the mark past this nap's window so the same window isn't re-judged on the next
                 // overlapping offload — whether or not it newly queued (a dup the user already saw or
                 // dismissed is still "past"). NapStore's own dedup is the belt to this braces.

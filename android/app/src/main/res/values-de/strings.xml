@@ -2545,7 +2545,7 @@
     <string name="room_you">Du</string>
     <string name="dial_asleep">Schlaf</string>
     <string name="dial_workout">Training</string>
-    <string name="dial_bed">Bett %1$s</string>
+    <string name="dial_bed">Heute ins Bett %1$s</string>
     <string name="about_built_on_noop">Baut auf NOOP auf</string>
     <string name="app_icon_dusk">Dämmerung</string>
     <string name="mind_left">noch %1$s</string>
@@ -3433,4 +3433,9 @@
     <string name="cl_106_history">Wenn dein Armband verbunden ist, aber keine gespeicherten Daten herausgibt, sagt es die Jetzt-Seite und nennt, was du versuchen kannst.</string>
     <string name="cl_106_live">Die vier Werte eines laufenden Trainings stehen zu zweit untereinander und passen so auch auf ein schmales Handy.</string>
     <string name="cl_106_crash">Auf Android 8 bis 13 schlug der Import aus Health Connect fehl, und die App konnte sich schließen, sobald deine Schritte aus Health Connect freigegeben waren. Der Coach antwortete außerdem ohne deine Trainings. Alles drei ist behoben.</string>
+    <string name="cl_107_title">Die Nacht beginnt, wenn du schläfst</string>
+    <string name="cl_107_night">Eine Nacht konnte beginnen, während du noch wach lagst. Bei einem WHOOP 5.0 oder MG bestimmt jetzt das Schlafsignal des Armbands den Beginn.</string>
+    <string name="cl_107_evening">Ein ruhiger Abend zählt nicht mehr als Nacht, wenn du laut Armband wach warst.</string>
+    <string name="cl_107_again">Die letzten drei Wochen werden einmal neu berechnet, deshalb können sich heute einige deiner Werte ändern.</string>
+    <string name="cl_107_bed">Die Uhrzeit unter dem Kreis auf der Jetzt-Seite ist die Schlafenszeit für heute, und das steht nun auch da.</string>
 </resources>

@@ -1,5 +1,21 @@
 # Meridian changelog
 
+## 1.0.7 (December 2026)
+
+Installs over 1.0.1 to 1.0.6, and your data stays.
+
+**Fixed**
+- A night could start while you were still lying awake, because a still wrist looks the same either way. That made "Slept" too
+  long and Rest too high, and it shifted Charge. On a WHOOP 5.0 or MG, the strap's own sleep signal now sets the start.
+- A quiet evening could be stored as a night of its own. When the strap says you were awake, it no longer counts, and one that
+  is already stored is removed. Nights you edited are left alone. The nap question is no longer asked for such an evening.
+- An app update now calculates the last three weeks again once. Until now, old numbers stayed until new strap data came in.
+- The time below the circle on Now is the bedtime for tonight. It now says "Bed tonight".
+
+**Limits**
+- A WHOOP 4.0 does not send this sleep signal, so its nights are found as before.
+- The time you woke up is still an estimate.
+
 ## 1.0.6 (December 2026)
 
 Installs over 1.0.1 to 1.0.5, and your data stays.

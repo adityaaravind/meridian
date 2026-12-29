@@ -39,6 +39,10 @@ internal object IntelligencePersistence {
     suspend fun persistComputedWindow(repo: WhoopRepository, window: ComputedWindow, preserveUnscoredHistory: Boolean) {
         val windows = if (preserveUnscoredHistory) byScoredDay(window) else listOf(window)
         for (part in windows) part.persistInto(repo)
+        // A day scored again without any sleep keeps no Rest from a night that is no longer there.
+        for (daily in window.dailies) if (daily.totalSleepMin == null) {
+            repo.deleteMetricSeriesPoint(window.deviceId, daily.day, "sleep_performance")
+        }
     }
 
     private suspend fun ComputedWindow.persistInto(repo: WhoopRepository) =
@@ -178,6 +182,24 @@ internal object IntelligencePersistence {
             val snapshot = snapshots[computed[index].day] ?: continue
             computed[index] = computed[index].copy(hrv = snapshot.avgHrv, recovery = snapshot.recovery)
         }
+    }
+
+    /**
+     * Sleep has no window replacement, so a stored evening that detection no longer calls sleep would stay for
+     * good. Deletes a computed session this pass did not find again only when the strap's own state for it says
+     * awake ([SleepStager.bandCorrectedRun]). A night whose readings are gone, or that the user edited, is kept.
+     */
+    suspend fun dropSleepTheBandDenies(
+        repo: WhoopRepository, computedId: String, importedDeviceId: String, candidates: List<Pair<String, Int>>,
+        from: Long, to: Long, keptStarts: Set<Long>, diag: (String) -> Unit,
+    ): List<SleepSession> = repo.sleepSessionsForDevice(computedId, from, to, 4000).filter { s ->
+        !s.userEdited && s.startTs !in keptStarts && (candidates.map { it.first } + importedDeviceId).distinct().any { owner ->
+            val states = repo.sleepStateSamples(owner, s.startTs, s.endTs).map { it.ts to it.state }
+            SleepStager.bandCorrectedRun(SleepStager.Period("sleep", s.startTs, s.endTs), states) == null
+        }
+    }.onEach {
+        repo.deleteSleepSessionRowOnly(it)
+        diag("Sleep: removed a stored session of ${(it.endTs - it.startTs) / 60} min, the strap says awake")
     }
 
     suspend fun persistDetectedSleepDetails(

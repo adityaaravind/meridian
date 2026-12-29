@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 object AppChangelog {
 
     /** The newest release below. A test keeps it equal to `versionName`, so no version ships without its notes. */
-    const val CURRENT_VERSION = "1.0.6"
+    const val CURRENT_VERSION = "1.0.7"
 
     data class Release(
         val version: String,
@@ -36,6 +36,12 @@ object AppChangelog {
         get() = listOf(
             Release(
                 version = CURRENT_VERSION,
+                title = uiString(R.string.cl_107_title),
+                date = uiString(R.string.cl_100_date),
+                items = listOf(uiString(R.string.cl_107_night), uiString(R.string.cl_107_evening), uiString(R.string.cl_107_again), uiString(R.string.cl_107_bed)),
+            ),
+            Release(
+                version = "1.0.6",
                 title = uiString(R.string.cl_106_title),
                 date = uiString(R.string.cl_100_date),
                 items = listOf(uiString(R.string.cl_106_crash), uiString(R.string.cl_106_history), uiString(R.string.cl_106_live)),

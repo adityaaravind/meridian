@@ -1300,6 +1300,45 @@ object SleepStager {
     // Unlike the H8 consume confirm (which only ever KEEPS a whole borderline re-onset session), this
     // operates per EPOCH on the final hypnogram and only ever turns wake INTO sleep.
 
+    /** The strap must have reported its state in this share of a run's minutes before it may correct the run. */
+    const val bandMinCoverage: Double = 0.8
+
+    /** The strap must stay "asleep" this long (seconds) before sleep counts as begun. */
+    const val bandOnsetSustainS: Long = 10 * 60
+
+    /** The strap turns from "still" to "asleep" only after a wait. On the five sleeps this was measured on, pulse
+     *  and movement had settled 11 to 36 minutes earlier, so up to this much (seconds) of the "still" stretch
+     *  directly before "asleep" counts as sleep. */
+    const val bandStillLeadS: Long = 20 * 60
+
+    /**
+     * [p] corrected by the strap's OWN state (0 wake / 1 still / 2 asleep / 3 up). Stillness alone cannot tell
+     * lying awake from sleeping, so a night used to begin with an evening on the sofa. The start moves to where
+     * the strap first stays asleep. Null when the strap reported all along, never stayed asleep, and mostly said
+     * awake: that run was no sleep. A field stuck on one value proves nothing, so it never rejects a run.
+     * The end is left alone: after a wake-up the strap can keep saying "up" through sleep that goes on.
+     * Without enough states (a WHOOP 4.0 has none) [p] comes back unchanged. Mirrors Swift `bandCorrectedRun`.
+     */
+    internal fun bandCorrectedRun(p: Period, bandSleepState: List<Pair<Long, Int>>): Period? {
+        val inRun = bandSleepState.filter { it.first in p.start..p.end }.sortedBy { it.first }
+        val minutes = inRun.mapTo(HashSet()) { it.first / 60 }.size
+        if (inRun.isEmpty() || minutes < bandMinCoverage * (p.end - p.start) / 60.0) return p
+        var from = -1
+        for (i in inRun.indices) {
+            if (inRun[i].second != bandStateAsleep) { from = -1; continue }
+            if (from < 0 || inRun[i].first - inRun[i - 1].first > 120) from = i
+            if (inRun[i].first - inRun[from].first < bandOnsetSustainS) continue
+            var onset = from
+            while (onset > 0 && inRun[onset - 1].second == 1 && inRun[onset].first - inRun[onset - 1].first <= 120 &&
+                inRun[from].first - inRun[onset - 1].first <= bandStillLeadS) onset--
+            // Asleep from the run's very first reading: nothing to correct.
+            return if (onset == 0) p else p.copy(start = inRun[onset].first)
+        }
+        val awake = inRun.count { it.second == 0 || it.second == 3 }
+        val stuck = inRun.all { it.second == inRun[0].second }
+        return if (!stuck && awake * 2 >= inRun.size) null else p
+    }
+
     /**
      * Band sleep_state WAKE-veto. Given a staged hypnogram [stages] (StageSegments tiling `[start, end]`)
      * and the strap's OWN per-timestamp band sleep_state, reclassify INTERIOR wake epochs the strap itself
@@ -1515,10 +1554,10 @@ object SleepStager {
         tzOffsetSeconds: Long = 0L,
         wristOff: List<Pair<Long, Long>> = emptyList(),
         // The strap's OWN persisted v18 BAND sleep_state per timestamp (Interpreter's `(sb shr 4) and 3`:
-        // 0 wake / 1 still / 2 asleep / 3 up), consumed ONLY to confirm a borderline H7 morning re-onset
-        // (#531): a daytime block the strap itself scored predominantly "asleep" is kept even on a borderline
-        // HR dip. Default empty keeps pure-function callers/tests free of it; IntelligenceEngine passes the
-        // night window's persisted band state. It can only RESCUE a real-sleep block, never fabricate. Mirrors Swift.
+        // 0 wake / 1 still / 2 asleep / 3 up). It corrects where a run begins ([bandCorrectedRun]) and confirms a
+        // borderline H7 morning re-onset (#531): a daytime block the strap itself scored predominantly "asleep"
+        // is kept even on a borderline HR dip. Default empty keeps pure-function callers/tests free of it; IntelligenceEngine passes the
+        // night window's persisted band state. It never adds sleep. Mirrors Swift.
         bandSleepState: List<Pair<Long, Int>> = emptyList(),
         // 7.0.0 (default ON since #277/#351): which recipe stages an accepted night — the cardiorespiratory
         // [SleepStagerV2.stageSession] when true, V1's [stageSession] when false. DETECTION is unchanged
@@ -1772,30 +1811,37 @@ object SleepStager {
                     "daytime=true restingHR=${resting ?: -1} baseline=${baseline?.toInt() ?: -1} nightTail=false"))
                 continue
             }
+            val night = bandCorrectedRun(p, bandSleepState)
+            if (night == null) {
+                traceSink?.invoke(SleepStagerTrace.runLine(runIndex, p.start, p.end,
+                    SleepStagerTrace.Verdict.DROPPED, "bandAwake", "spanMin=$spanMin"))
+                continue
+            }
+            val nightResting = if (night.start == p.start) resting else sessionRestingHR(start = night.start, end = p.end, hr = hrS)
             val rawStages = if (useSleepStagerV2) {
-                SleepStagerV2.stageSession(start = p.start, end = p.end, grav = grav,
+                SleepStagerV2.stageSession(start = night.start, end = p.end, grav = grav,
                     hr = hrS, rr = rrS, resp = respS)
             } else {
-                stageSession(start = p.start, end = p.end, grav = grav,
+                stageSession(start = night.start, end = p.end, grav = grav,
                     hr = hrS, rr = rrS, resp = respS)
             }
             // Band sleep_state WAKE-veto: recover INTERIOR false-wake epochs the strap's OWN band
             // ([bandSleepState]) scored "asleep". No-op when the band is absent (WHOOP 4.0) or the flag is
             // off; stager-agnostic (corrects whichever hypnogram V1/V2 produced). Efficiency below is then
             // computed on the corrected stages, so a night NOOP over-called wake on reports true efficiency.
-            val stages = applyBandStateWakeVeto(rawStages, start = p.start, end = p.end,
+            val stages = applyBandStateWakeVeto(rawStages, start = night.start, end = p.end,
                 bandSleepState = bandSleepState)
-            val eff = efficiency(start = p.start, end = p.end, stages = stages)
-            val avgHrv = sessionAvgHRV(start = p.start, end = p.end, rr = rrS)
+            val eff = efficiency(start = night.start, end = p.end, stages = stages)
+            val avgHrv = sessionAvgHRV(start = night.start, end = p.end, rr = rrS)
             sessions.add(
                 DetectedSleep(
-                    start = p.start, end = p.end, efficiency = eff,
-                    stages = stages, restingHR = resting, avgHRV = avgHrv,
+                    start = night.start, end = p.end, efficiency = eff,
+                    stages = stages, restingHR = nightResting, avgHRV = avgHrv,
                 )
             )
-            traceSink?.invoke(SleepStagerTrace.runLine(runIndex, p.start, p.end,
+            traceSink?.invoke(SleepStagerTrace.runLine(runIndex, night.start, p.end,
                 SleepStagerTrace.Verdict.KEPT, "accepted",
-                "spanMin=$spanMin eff=${SleepStagerTrace.round2(eff)} restingHR=${resting ?: -1} daytime=$isDaytime"))
+                "spanMin=$spanMin eff=${SleepStagerTrace.round2(eff)} restingHR=${nightResting ?: -1} daytime=$isDaytime"))
             // #1210 shadow: the band wake-veto is dormant (default-off), but its recovered-vs-reverse ratio
             // can only come from banded nights. When a band stream is present, compute what the veto WOULD
             // recover and trace it — OUTPUT-NEUTRAL: `stages`/`eff` persisted above are the flag-gated
@@ -1805,12 +1851,12 @@ object SleepStager {
                 // cutoffTs = 0 on purpose: the shadow measures the FULL veto potential across EVERY banded
                 // night (history included) to build the validation distribution, independent of whatever
                 // new-nights cutoff the eventual flip uses.
-                val shadowStages = applyBandStateWakeVeto(rawStages, start = p.start, end = p.end,
+                val shadowStages = applyBandStateWakeVeto(rawStages, start = night.start, end = p.end,
                     bandSleepState = bandSleepState, enabled = true, cutoffTs = 0L)
-                val shadowEff = efficiency(start = p.start, end = p.end, stages = shadowStages)
-                val recoveredMin = (shadowEff - eff) * (p.end - p.start).toDouble() / 60.0
+                val shadowEff = efficiency(start = night.start, end = p.end, stages = shadowStages)
+                val recoveredMin = (shadowEff - eff) * (p.end - night.start).toDouble() / 60.0
                 if (recoveredMin >= 1.0) {
-                    traceSink(bandVetoShadowLine(startTs = p.start, recoveredMin = recoveredMin,
+                    traceSink(bandVetoShadowLine(startTs = night.start, recoveredMin = recoveredMin,
                         rawEff = eff, shadowEff = shadowEff))
                 }
             }

@@ -2559,7 +2559,7 @@
     <string name="room_you">You</string>
     <string name="dial_asleep">Asleep</string>
     <string name="dial_workout">Workout</string>
-    <string name="dial_bed">Bed %1$s</string>
+    <string name="dial_bed">Bed tonight %1$s</string>
     <string name="about_built_on_noop">Built on NOOP</string>
     <string name="app_icon_dusk">Dusk</string>
     <string name="mind_left">%1$s left</string>
@@ -3447,4 +3447,9 @@
     <string name="cl_106_history">If your strap is connected but hands out no stored history, the Now page says so and tells you what to try.</string>
     <string name="cl_106_live">The four figures of a running workout stand two by two, so they fit on a narrow phone.</string>
     <string name="cl_106_crash">On Android 8 to 13, the import from Health Connect failed, and the app could close once your Health Connect steps were shared. The coach also answered without your workouts. All three are fixed.</string>
+    <string name="cl_107_title">The night starts when you sleep</string>
+    <string name="cl_107_night">A night could start while you were still lying awake. On a WHOOP 5.0 or MG, the strap\'s own sleep signal now sets the start.</string>
+    <string name="cl_107_evening">A quiet evening no longer counts as a night when the strap says you were awake.</string>
+    <string name="cl_107_again">The last three weeks are calculated again once, so some of your numbers can change today.</string>
+    <string name="cl_107_bed">The time below the circle on Now is the bedtime for tonight, and now it says so.</string>
 </resources>

@@ -2505,7 +2505,7 @@
     <string name="room_you">你</string>
     <string name="dial_asleep">睡眠</string>
     <string name="dial_workout">锻炼</string>
-    <string name="dial_bed">就寝 %1$s</string>
+    <string name="dial_bed">今晚就寝 %1$s</string>
     <string name="about_built_on_noop">基于 NOOP 构建</string>
     <string name="app_icon_dusk">黄昏</string>
     <string name="mind_left">还剩 %1$s</string>
@@ -3383,4 +3383,9 @@
     <string name="cl_106_history">如果手环已连接但没有交出已存储的数据，“此刻”页会说明，并告诉你可以怎么做。</string>
     <string name="cl_106_live">正在进行的训练的四个数值改为两两排列，窄屏手机也放得下。</string>
     <string name="cl_106_crash">在 Android 8 至 13 上，从 Health Connect 导入会失败，共享 Health Connect 步数后应用可能会关闭，AI教练回答时也缺少你的训练记录。这三个问题均已修复。</string>
+    <string name="cl_107_title">睡着后才算夜晚开始</string>
+    <string name="cl_107_night">以前，你还醒着躺在床上时，夜晚就可能已开始计算。使用 WHOOP 5.0 或 MG 时，现在由手环自身的睡眠信号决定开始时间。</string>
+    <string name="cl_107_evening">如果手环显示你当时醒着，安静的晚间时光就不再算作一晚睡眠。</string>
+    <string name="cl_107_again">最近三周的数据会重新计算一次，因此今天你的部分数值可能会变化。</string>
+    <string name="cl_107_bed">“此刻”页圆环下方的时间是今晚的就寝时间，现在已写明。</string>
 </resources>

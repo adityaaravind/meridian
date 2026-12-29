@@ -2447,7 +2447,7 @@
     <string name="room_you">Вы</string>
     <string name="dial_asleep">Сон</string>
     <string name="dial_workout">Тренировка</string>
-    <string name="dial_bed">Отбой %1$s</string>
+    <string name="dial_bed">Сегодня отбой %1$s</string>
     <string name="about_built_on_noop">Основано на NOOP</string>
     <string name="app_icon_dusk">Закат</string>
     <string name="mind_left">осталось %1$s</string>
@@ -3355,4 +3355,9 @@
     <string name="cl_106_history">Если браслет подключён, но не отдаёт сохранённые данные, страница «Сейчас» сообщит об этом и подскажет, что делать.</string>
     <string name="cl_106_live">Четыре показателя текущей тренировки стоят по два в ряд и помещаются на узком экране.</string>
     <string name="cl_106_crash">На Android 8–13 импорт из Health Connect не работал, а приложение могло закрываться после открытия доступа к шагам из Health Connect. ИИ-тренер также отвечал без учёта ваших тренировок. Все три ошибки исправлены.</string>
+    <string name="cl_107_title">Ночь начинается со сном</string>
+    <string name="cl_107_night">Ночь могла начаться ещё до засыпания. С WHOOP 5.0 или MG начало теперь определяет сигнал сна самого браслета.</string>
+    <string name="cl_107_evening">Спокойный вечер больше не считается ночью, если по данным браслета сна не было.</string>
+    <string name="cl_107_again">Последние три недели один раз пересчитываются, поэтому сегодня некоторые значения могут измениться.</string>
+    <string name="cl_107_bed">Время под кругом на странице «Сейчас» — это отбой на сегодня, и теперь это указано.</string>
 </resources>

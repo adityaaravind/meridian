@@ -366,6 +366,9 @@ object NoopPrefs {
     const val KEY_HR_BROADCAST = "noop.hrBroadcast"
 
     const val KEY_ANALYZE_WATERMARK = "noop.analyzeWatermark"
+
+    /** Ends the stored mark, so that an app update, which may score the same data differently, scores it once more. */
+    private const val SCORED_BY = "@v${com.noop.BuildConfig.VERSION_CODE}"
     const val KEY_STEPS_MOTION_CACHE = "noop.stepsMotionCache.v1"
 
     /** "Power saving" (#477): when on, NOOP stretches its periodic strap-sync cadence (15 → 45 min) while
@@ -508,9 +511,10 @@ object NoopPrefs {
      *  moves it. Mirrors the Swift `analyzeWatermark` UserDefaults key. */
     fun analyzeWatermark(context: Context): String? =
         of(context).getString(KEY_ANALYZE_WATERMARK, null)
+            ?.takeIf { it.endsWith(SCORED_BY) }?.removeSuffix(SCORED_BY)
 
     fun setAnalyzeWatermark(context: Context, fingerprint: String) {
-        of(context).edit().putString(KEY_ANALYZE_WATERMARK, fingerprint).apply()
+        of(context).edit().putString(KEY_ANALYZE_WATERMARK, fingerprint + SCORED_BY).apply()
     }
 
     /** The persisted steps-calibration motion folds (see `StepsMotionCache`). A derived cache, so a missing

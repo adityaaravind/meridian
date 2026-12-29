@@ -2537,7 +2537,7 @@
     <string name="room_you">Tú</string>
     <string name="dial_asleep">Sueño</string>
     <string name="dial_workout">Entreno</string>
-    <string name="dial_bed">Cama %1$s</string>
+    <string name="dial_bed">Cama esta noche %1$s</string>
     <string name="about_built_on_noop">Basado en NOOP</string>
     <string name="app_icon_dusk">Ocaso</string>
     <string name="mind_left">quedan %1$s</string>
@@ -3427,4 +3427,9 @@
     <string name="cl_106_history">Si tu pulsera está conectada pero no entrega datos guardados, la página Ahora lo dice y te indica qué probar.</string>
     <string name="cl_106_live">Las cuatro cifras de un entrenamiento en curso van de dos en dos, así caben en un móvil estrecho.</string>
     <string name="cl_106_crash">En Android 8 a 13, la importación desde Health Connect fallaba y la app podía cerrarse al compartir tus pasos de Health Connect. Además, el Entrenador respondía sin tus entrenamientos. Las tres cosas están corregidas.</string>
+    <string name="cl_107_title">La noche empieza cuando te duermes</string>
+    <string name="cl_107_night">Una noche podía empezar antes de que te durmieras. Con un WHOOP 5.0 o MG, la señal de sueño de la propia pulsera marca ahora el inicio.</string>
+    <string name="cl_107_evening">Una tarde tranquila ya no cuenta como noche si la pulsera indica que no dormías.</string>
+    <string name="cl_107_again">Las últimas tres semanas se calculan de nuevo una vez, así que hoy pueden cambiar algunos de tus valores.</string>
+    <string name="cl_107_bed">La hora bajo el círculo de la página Ahora es la de acostarse esta noche, y así lo indica desde esta versión.</string>
 </resources>

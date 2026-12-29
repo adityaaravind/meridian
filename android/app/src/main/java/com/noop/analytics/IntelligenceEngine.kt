@@ -1106,7 +1106,8 @@ object IntelligenceEngine {
             // or an unbanded window → the guard falls back to the HR bar and no per-session state is persisted.
             // Fall back to the prior pass's persisted per-session state when the raw stream is absent (an older
             // DB banded before the v15 stream landed), so a legacy install keeps the H7 confirm. Mirrors Swift.
-            var bandSleepState = repo.sleepStateSamples(owner, from, to).map { it.ts to it.state }
+            // One reading a second over about 54 hours: the default limit cut the night itself off.
+            var bandSleepState = repo.sleepStateSamples(owner, from, to, STREAM_LIMIT).map { it.ts to it.state }
             if (bandSleepState.isEmpty()) {
                 bandSleepState = bandSleepStateSamples(repo, computedId, from, to)
             }
@@ -2075,6 +2076,8 @@ object IntelligenceEngine {
                     "session(s) re-banked under a shifted strap timebase; re-scoring the affected days.",
             )
         }
+        healDropped.addAll(IntelligencePersistence.dropSleepTheBandDenies(
+            repo, computedId, importedDeviceId, candidatePriorities, windowStart, nowSeconds, keptStarts, diag))
         // #2187 data-safety invariant: analytics reconciliation must never delete grandfathered detected
         // history and no longer inserts fresh generic rows. Only write real rows whose missing metrics were
         // enriched above. Turning detection off, a partial stream, or a failed/cancelled pass is therefore
