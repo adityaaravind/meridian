@@ -1,0 +1,27 @@
+{
+  "day": "2027-01-02",
+  "lines": {
+    "good_night": "Gold medal in lying down.",
+    "okay_night": "Average sleep. Above average excuses.",
+    "rough_night": "Be nice to the coffee machine today.",
+    "walk": "Your shoes think you moved out.",
+    "water": "Water: the original energy drink.",
+    "calm": "A new Meridian is out: see Updates",
+    "journal": "A new Meridian is out: see Updates",
+    "bed": "Future you is begging. Go to bed.",
+    "away": "We are not mad. We are a notification.",
+    "week": "Seven days walk into an app."
+  },
+  "fresh": {
+    "good_night": "Gold medal in lying down.",
+    "okay_night": "Average sleep. Above average excuses.",
+    "rough_night": "Be nice to the coffee machine today.",
+    "walk": "Your shoes think you moved out.",
+    "water": "Water: the original energy drink.",
+    "calm": "A pause. The one button nobody presses.",
+    "journal": "The journal is all ears. And buttons.",
+    "bed": "Future you is begging. Go to bed.",
+    "away": "We are not mad. We are a notification.",
+    "week": "Seven days walk into an app."
+  }
+}
